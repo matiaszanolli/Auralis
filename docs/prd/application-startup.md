@@ -1,6 +1,6 @@
 # Application startup — Product Requirements
 
-**Status**: PROPOSED (2026-11-25). Source launch, backend readiness, and packaged-backend supervision are implemented, and the source scenarios have a collected smoke. The Linux x64 `.deb`, AppImage, and Flatpak have passed startup and shutdown in Ubuntu 24.04. Windows and macOS artifact validation remains open.
+**Status**: PROPOSED (2026-11-25). Source launch, backend readiness, and packaged-backend supervision are implemented, and the source scenarios have a collected smoke. The Linux x64 `.deb`, AppImage, and Flatpak passed startup and shutdown in Ubuntu 24.04. The Windows x64 installer passed startup and shutdown in Windows Server 2025. macOS startup validation remains open.
 
 **Scope**: Startup, readiness, failure reporting, and shutdown for source-run web, Electron development, and packaged Electron. This is the first v1.5.1 recovery slice, covering REC-01 and REC-05.
 
@@ -138,3 +138,4 @@ No decisions required. The recovery plan supplies the ownership and readiness co
 | 4 | 2026-11-25 | Recorded the [Linux x64 `.deb` startup and shutdown result](../releases/RELEASE_CHECKLIST_1_5_1.md#working-state-blockers). | — |
 | 5 | 2026-11-25 | Recorded the Linux x64 AppImage startup and shutdown result using the FUSE runtime. | — |
 | 6 | 2026-11-25 | Recorded the Linux x64 Flatpak startup and shutdown result after fixing the bundled backend's extraction path. | — |
+| 7 | 2026-11-25 | Recorded Windows x64 installation, startup, shutdown, upgrade, and uninstall after fixing Windows release-build steps and the backend startup banner. | — |

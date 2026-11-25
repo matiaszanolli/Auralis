@@ -65,6 +65,18 @@ release validation passes.
     close and abrupt Electron exit each left no live app processes, Flatpak instance, or
     listener on port 8765.
     Package SHA-256: `78915eab5a0249aef04484bb8d6bd8a886dfd86069ad36c362db21cd5ffe43f7`.
+  - [x] **Windows x64 installer startup and shutdown** (2026-11-25, built from `5321465ff`).
+    The [Windows build](https://github.com/matiaszanolli/Auralis/actions/runs/45664320586)
+    produced the 1.5.1 NSIS installer. A standard user installed and launched it in an
+    offline Windows Server 2025 Standard Evaluation VM with Desktop Experience (build 26100).
+    The renderer had a restricted, lower-integrity Windows token. The window opened after
+    `/api/ready` returned HTTP 200 and a launch ID from Electron's sole backend process
+    tree. A fresh library database existed and `/api/version` returned 1.5.1. Window close and
+    abrupt Electron exit both left no live app processes or listener on port 8765.
+    Upgrading the published 1.2.0-beta.2 installer in place preserved a test profile marker.
+    The upgraded app also launched and shut down. Uninstall removed the registration and
+    installed executables.
+    Package SHA-256: `70bab48fe91a3675f9f844f7c5012790e3662d4ee5bf0ca6dcf21de6adeb7dd0`.
 - [x] **REC-02:** fresh and migrated databases both persist and reload fingerprints.
   *Verified 2026-11-22 (#6678). Fixed by #5530 (`fdbeba651`). Fresh schema:
   `tests/auralis/library/test_fingerprint_fresh_install_defaults_5530.py` and
