@@ -38,6 +38,11 @@ function buildBackendEnv(baseEnv, isDevelopment) {
   // Development: always on, so the :3000 renderer's origin is admitted.
   env.AURALIS_DEV_MODE = isDevelopment ? '1' : '0';
   env.AURALIS_PORT = String(APP_PORT);
+  if (!isDevelopment && baseEnv.FLATPAK_ID && baseEnv.XDG_CACHE_HOME) {
+    // Flatpak can mount both the wrapper's TMPDIR and /tmp with noexec.
+    // PyInstaller loads its extracted libraries from the app's private cache.
+    env.TMPDIR = baseEnv.XDG_CACHE_HOME;
+  }
   return env;
 }
 
