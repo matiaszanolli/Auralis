@@ -36,8 +36,8 @@ release validation passes.
   initialization, and a port collision that leaves the unrelated listener running.*
 - [ ] **REC-01, packaged Electron:** the packaged app owns its backend (`desktop/main.js`: launch ID
   checked against `/api/ready`, build-time backend digest #6527, backend exits with its parent
-  #6720) and shuts it down without orphans, in the default Chromium sandbox configuration, from the
-  installed artifacts.
+  #6720) and shuts it down without orphans from the installed artifacts using each package's
+  default renderer sandbox.
   - [x] **Linux x64 `.deb` startup and shutdown** (2026-11-25, locally built from `ba74625ee`).
     Installed version 1.5.1 with APT and launched as a regular user with a fresh profile in an
     Ubuntu 24.04.4 container under Xvfb. The container allowed unprivileged user namespaces.
@@ -55,6 +55,16 @@ release validation passes.
     existed and `/api/version` reported 1.5.1. Closing the window and killing Electron in a
     separate run each left no live children, listener on port 8765, or FUSE mount.
     Package SHA-256: `44624c1dc9009e33ec1c710aeb7252d3fe750d0ae8afe20020124be8bb1b3f9d`.
+  - [x] **Linux x64 Flatpak startup and shutdown** (2026-11-25, locally built from `6f58e22f5`).
+    Installed the version 1.5.1 bundle with the Freedesktop 25.08 runtime in an offline Ubuntu
+    24.04.4 VM. The bundled PyInstaller backend extracted into the Flatpak app cache, which
+    allowed it to load shared libraries on a system with `noexec` on its runtime directory and
+    `/tmp`. The app opened under Xvfb with Zypak's nested renderer sandbox and seccomp active.
+    From a fresh profile, `/api/ready` returned HTTP 200 with the launch ID of Electron's sole
+    backend child, a fresh library database existed, and `/api/version` returned 1.5.1. Window
+    close and abrupt Electron exit each left no live app processes, Flatpak instance, or
+    listener on port 8765.
+    Package SHA-256: `78915eab5a0249aef04484bb8d6bd8a886dfd86069ad36c362db21cd5ffe43f7`.
 - [x] **REC-02:** fresh and migrated databases both persist and reload fingerprints.
   *Verified 2026-11-22 (#6678). Fixed by #5530 (`fdbeba651`). Fresh schema:
   `tests/auralis/library/test_fingerprint_fresh_install_defaults_5530.py` and
