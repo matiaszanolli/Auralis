@@ -37,7 +37,16 @@ release validation passes.
 - [ ] **REC-01, packaged Electron:** the packaged app owns its backend (`desktop/main.js`: launch ID
   checked against `/api/ready`, build-time backend digest #6527, backend exits with its parent
   #6720) and shuts it down without orphans, in the default Chromium sandbox configuration, from the
-  installed artifacts. No installed artifact has been exercised yet.
+  installed artifacts.
+  - [x] **Linux x64 `.deb` startup and shutdown** (2026-11-25, locally built from `ba74625ee`).
+    Installed version 1.5.1 with APT and launched as a regular user with a fresh profile in an
+    Ubuntu 24.04.4 container under Xvfb. The container allowed unprivileged user namespaces.
+    Electron used its default configuration, and the renderer's own seccomp filter was active.
+    The window opened after `/api/ready` returned HTTP 200 with the launch ID of Electron's sole
+    backend child. A fresh library database existed and `/api/version` reported 1.5.1. Closing the
+    window completed backend shutdown. In a separate run, killing the Electron parent also
+    stopped its backend. Both runs left no live children or listener on port 8765.
+    Package SHA-256: `c62e0b38db8a3f20c13356fb708c488cc8e36f95709cd22470baf7fca6594b27`.
 - [x] **REC-02:** fresh and migrated databases both persist and reload fingerprints.
   *Verified 2026-11-22 (#6678). Fixed by #5530 (`fdbeba651`). Fresh schema:
   `tests/auralis/library/test_fingerprint_fresh_install_defaults_5530.py` and
