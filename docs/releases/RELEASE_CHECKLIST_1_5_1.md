@@ -47,6 +47,14 @@ release validation passes.
     window completed backend shutdown. In a separate run, killing the Electron parent also
     stopped its backend. Both runs left no live children or listener on port 8765.
     Package SHA-256: `c62e0b38db8a3f20c13356fb708c488cc8e36f95709cd22470baf7fca6594b27`.
+  - [x] **Linux x64 AppImage startup and shutdown** (2026-11-25, locally built from `ba74625ee`).
+    Launched the version 1.5.1 AppImage through its FUSE runtime as a regular user with a fresh
+    profile in an offline Ubuntu 24.04.4 VM under Xvfb. Chromium's renderer seccomp filter was
+    active with Electron's default configuration. The window opened after `/api/ready` returned
+    HTTP 200 with the launch ID of Electron's sole backend child. A fresh library database
+    existed and `/api/version` reported 1.5.1. Closing the window and killing Electron in a
+    separate run each left no live children, listener on port 8765, or FUSE mount.
+    Package SHA-256: `44624c1dc9009e33ec1c710aeb7252d3fe750d0ae8afe20020124be8bb1b3f9d`.
 - [x] **REC-02:** fresh and migrated databases both persist and reload fingerprints.
   *Verified 2026-11-22 (#6678). Fixed by #5530 (`fdbeba651`). Fresh schema:
   `tests/auralis/library/test_fingerprint_fresh_install_defaults_5530.py` and
