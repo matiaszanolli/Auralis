@@ -1,6 +1,6 @@
 # Application startup — Product Requirements
 
-**Status**: PROPOSED (2026-11-25). Source launch, backend readiness, and packaged-backend supervision are implemented, and the source scenarios have a collected smoke. The Linux x64 `.deb`, AppImage, and Flatpak passed startup and shutdown in Ubuntu 24.04. The Windows x64 installer passed startup and shutdown in Windows Server 2025. macOS startup validation remains open.
+**Status**: PROPOSED (2026-11-25). Source launch, backend readiness, and packaged-backend supervision are implemented, and the source scenarios have a collected smoke. Startup and shutdown passed on all v1.5.1 candidate formats, including Linux x64 `.deb`, AppImage, and Flatpak, the Windows x64 installer, and the macOS Apple Silicon DMG. The [release checklist](../releases/RELEASE_CHECKLIST_1_5_1.md) records the remaining release gates.
 
 **Scope**: Startup, readiness, failure reporting, and shutdown for source-run web, Electron development, and packaged Electron. This is the first v1.5.1 recovery slice, covering REC-01 and REC-05.
 
@@ -99,7 +99,7 @@ The snapshot below describes behavior at HEAD on 2026-11-23.
 | Clean startup and exit | On a prepared checkout, run the documented source entry points with a temporary home and an available port. Record child commands and PIDs, readiness, and shutdown. Covered by `test_source_launch_uses_one_backend_and_reaps_children`, which stops the run by launcher signal and by backend exit. | One backend is supervised, the client connects to its port, readiness precedes the success signal, no dependency installer runs, and all owned children exit. | `BOOT-RUN-001`, `BOOT-RUN-002`, `BOOT-RUN-003`, `BOOT-RUN-004`, `BOOT-RDY-001`, `BOOT-RDY-002`, `BOOT-STOP-001` |
 | Failed startup | Through the collected smoke, inject a required-child failure and a backend initialization failure in separate runs with a temporary home and database and an ephemeral port. Covered by the backend-exit case above and `test_backend_initialization_failure_cannot_report_ready`. | A failure result is visible, startup success is absent, and owned children exit. | `BOOT-RUN-005`, `BOOT-RDY-001`, `BOOT-RDY-002`, `BOOT-STOP-001`, `BOOT-STOP-003`, `BOOT-STOP-004` |
 | Port collision | Hold the selected port with an unrelated listener, then invoke the launcher. Covered by `test_port_collision_leaves_unrelated_listener_running`. | The launch reports failure and the listener remains reachable. | `BOOT-RUN-005`, `BOOT-STOP-002` |
-| Installed launch | Run the clean startup and exit scenario on the release candidates in the artifact checklist using a test profile. No automated coverage; a manual run per artifact. | Each candidate reaches readiness and leaves no child processes of the run behind. | `BOOT-RDY-002`, `BOOT-STOP-001` |
+| Installed launch | Run the clean startup and exit scenario on the release candidates using a test profile. Exercise normal quit and abrupt Electron exit, then record the results in the release checklist. | Each candidate reaches readiness and leaves no child processes of the run behind. | `BOOT-RDY-002`, `BOOT-STOP-001` |
 
 ## 8. Metrics
 
@@ -139,3 +139,4 @@ No decisions required. The recovery plan supplies the ownership and readiness co
 | 5 | 2026-11-25 | Recorded the Linux x64 AppImage startup and shutdown result using the FUSE runtime. | — |
 | 6 | 2026-11-25 | Recorded the Linux x64 Flatpak startup and shutdown result after fixing the bundled backend's extraction path. | — |
 | 7 | 2026-11-25 | Recorded Windows x64 installation, startup, shutdown, upgrade, and uninstall after fixing Windows release-build steps and the backend startup banner. | — |
+| 8 | 2026-11-25 | Recorded macOS Apple Silicon startup and shutdown and completed installed startup coverage across candidate formats. | — |

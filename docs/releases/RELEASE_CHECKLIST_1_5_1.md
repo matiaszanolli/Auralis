@@ -1,8 +1,8 @@
 # v1.5.1 Release Checklist
 
-**State:** Prepared, blocked. Product blockers REC-02 to REC-04 and the source launcher are
-verified. Open: the packaged and installed launch, the end-to-end working-state run, the
-repeated-run gates, and artifact validation.
+**State:** Prepared, blocked. Product blockers REC-02 to REC-04 and startup from source and
+packaged candidates are verified. The end-to-end working-state run, repeated-run gates, and
+final artifact validation remain open.
 
 **Rule:** Do not create or push `v1.5.1` until every release gate below is checked.
 
@@ -34,7 +34,7 @@ release validation passes.
   `tests/integration/test_application_startup.py` cover one backend owner, a ready URL printed only
   after `/api/ready` succeeds, backend and launcher exit reaping every child, failed
   initialization, and a port collision that leaves the unrelated listener running.*
-- [ ] **REC-01, packaged Electron:** the packaged app owns its backend (`desktop/main.js`: launch ID
+- [x] **REC-01, packaged Electron:** the packaged app owns its backend (`desktop/main.js`: launch ID
   checked against `/api/ready`, build-time backend digest #6527, backend exits with its parent
   #6720) and shuts it down without orphans from the installed artifacts using each package's
   default renderer sandbox.
@@ -77,6 +77,19 @@ release validation passes.
     The upgraded app also launched and shut down. Uninstall removed the registration and
     installed executables.
     Package SHA-256: `70bab48fe91a3675f9f844f7c5012790e3662d4ee5bf0ca6dcf21de6adeb7dd0`.
+  - [x] **macOS Apple Silicon DMG startup and shutdown** (2026-11-25, built from `5321465ff`).
+    Mounted the [build artifact](https://github.com/matiaszanolli/Auralis/actions/runs/45664320586)
+    read-only and copied the app to a temporary Applications directory on macOS 15.8.2 (24H232).
+    The [native smoke](https://github.com/matiaszanolli/Auralis/actions/runs/45704364045)
+    verified an arm64 app and backend and launched the app through Launch Services with
+    fresh profiles. A visible window followed HTTP 200 from `/api/ready` with a launch ID,
+    and the port listener belonged to Electron's sole backend process tree.
+    `/api/version` reported 1.5.1, a fresh library database existed, and the renderer
+    was under the macOS Seatbelt sandbox. Normal Quit completed backend shutdown.
+    Quit and abrupt Electron exit each left no live app processes or listener on port 8765.
+    The executable had a linker ad hoc signature. Gatekeeper rejected the bundle, which lacks
+    a Developer ID signature and notarization.
+    Package SHA-256: `30f28448d4ad82a564420c26cdf0e693609a4b125eee316b3a7eda98ccd96d88`.
 - [x] **REC-02:** fresh and migrated databases both persist and reload fingerprints.
   *Verified 2026-11-22 (#6678). Fixed by #5530 (`fdbeba651`). Fresh schema:
   `tests/auralis/library/test_fingerprint_fresh_install_defaults_5530.py` and
@@ -154,8 +167,8 @@ installed artifacts on their target systems.
 - [ ] The release commit contains no secrets, generated local databases, logs, or cache output.
 - [ ] Linux x64 AppImage, Flatpak, and `.deb` install and pass the working-state smoke.
 - [ ] Windows installer installs, launches, upgrades/uninstalls, and passes the smoke.
-- [ ] macOS Apple Silicon DMG launches and passes the smoke; unsigned and unnotarized
-  limitations are stated until signing credentials are configured.
+- [ ] macOS Apple Silicon DMG passes the full working-state smoke. State the Gatekeeper
+  limitation until the app bundle has a Developer ID signature and notarization.
 - [ ] Signing status is stated for each platform. Authenticode, Developer ID, and notarization
   are not configured (#4905), and `verifyUpdateCodeSignature`, `hardenedRuntime`, and
   `gatekeeperAssess` stay disabled in `desktop/package.json` until they are.
