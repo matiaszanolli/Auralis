@@ -10,12 +10,11 @@ from schemas import FingerprintVectorResponse, TrackResponse
 
 
 class AlbumTracksResponse(BaseModel):
-    """Track listing for one album, in the snake_case shape its consumer expects.
+    """Track listing for one album.
 
-    Deliberately snake_case while the sibling `GET /api/albums/{id}` is
-    camelCase — `useAlbumDetails.ts` reads the album-level keys directly here
-    and runs `tracks` through the frontend's canonical `transformTracks()`
-    (#4568).
+    snake_case like every other album response, `GET /api/albums/{id}` included
+    (`AlbumResponse`). `useAlbumDetails.ts` reads the album-level keys directly here and runs `tracks`
+    through the frontend's canonical `transformTracks()` (#4568).
     """
     album_id: int = Field(description="Album database ID")
     album_title: str | None = Field(default=None, description="Album title")

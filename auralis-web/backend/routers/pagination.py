@@ -18,14 +18,13 @@ def compute_has_more(offset: int, item_count: int, total: int) -> bool:
     """
     Whether more items remain beyond the current page.
 
-    The single source of truth for this formula (#4902): every paginated
-    router (albums, artists, tracks x2, playlists) calls it instead of
-    computing ``(offset + len(items)) < total`` inline. Each router's
+    The single source of truth for this formula (#4902): the paginated routers
+    reach it through :func:`paginated` (or directly, as ``artists.py`` does)
+    instead of computing ``(offset + len(items)) < total`` inline. Each list
     response is keyed by its own domain name ("albums"/"artists"/"tracks"/
-    "playlists"), not a generic "items" field, so a shared generic response
-    model would be a breaking frontend contract change, not a refactor
-    (#5054); ``artists.py::ArtistsListResponse`` shows the per-router-model
-    pattern.
+    "playlists"), not a generic "items" field, so its model subclasses
+    ``schemas.library.PaginatedResponse`` (#5499), which owns the shared
+    ``total``/``limit``/``offset``/``has_more`` fields, and adds that one list.
 
     Using ``item_count`` (the actual page length) rather than ``limit``
     handles partial last pages correctly.

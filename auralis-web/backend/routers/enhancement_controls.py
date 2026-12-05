@@ -150,7 +150,8 @@ async def set_enhancement_intensity(
     Adjust the enhancement intensity.
 
     Args:
-        body: JSON body with intensity value between 0.0 and 1.0 (clamped)
+        body: JSON body with a finite intensity between 0.0 and 1.0; anything else is
+            rejected with 422 by SetIntensityRequest, not clamped (#4600)
 
     Returns:
         dict: Status message and current settings
@@ -158,7 +159,7 @@ async def set_enhancement_intensity(
     Raises:
         HTTPException: If intensity change fails
     """
-    intensity = body.intensity  # already clamped by SetIntensityRequest
+    intensity = body.intensity  # validated by SetIntensityRequest (finite, 0.0-1.0): never clamp NaN here (#4600)
     old_intensity = enhancement_settings.get("intensity")
     enhancement_settings["intensity"] = intensity
     note_settings_change(enhancement_settings.get("preset"), intensity)  # reaches later seeks (#6568)
