@@ -95,12 +95,12 @@ class FingerprintNormalizer(NormalizerPersistenceMixin):
                 on process shutdown or a library reset.
 
         Returns:
-            True if successful, False if insufficient data or stopped early
+            True if successful, False if too few fingerprints (expected: DEBUG, #6488) or stopped
         """
         # Cheap count first, over the rows the reads below return -- not the table (#5716).
         total = fingerprint_repository.get_count(current_only=True)
         if total < min_samples:
-            error(f"Insufficient fingerprints for normalization: {total} < {min_samples}")
+            debug(f"Insufficient fingerprints for normalization: {total} < {min_samples}")
             return False
 
         info(f"Calculating normalization statistics from {total} fingerprints")

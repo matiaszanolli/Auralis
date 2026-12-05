@@ -151,7 +151,7 @@ class FingerprintSimilarity:
                 self.fitted = True
                 info("Similarity system ready")
             else:
-                error("Failed to fit similarity system")
+                debug("Similarity system not fitted on this pass (the normalizer logged why)")
 
             return success
 
