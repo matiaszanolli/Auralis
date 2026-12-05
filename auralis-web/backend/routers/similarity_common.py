@@ -154,6 +154,21 @@ async def enqueue_for_fingerprinting(track_id: int) -> bool:
     return added
 
 
+async def missing_fingerprint_detail(track_id: int) -> str:
+    """Enqueue a track that has no fingerprint and word the 404 detail by the real result.
+
+    The one wording for every missing-fingerprint 404 (#6458). #5518: the frontend's
+    classifySimilarityError keys its calm retryable state on the word "queued", which
+    was wrong when the queue rejected the track (full, or already being processed).
+    """
+    if await enqueue_for_fingerprinting(track_id):
+        return f"Track {track_id} does not have a fingerprint. Queued for background processing."
+    return (
+        f"Track {track_id} does not have a fingerprint. "
+        "Not queued — the background queue is busy; try again shortly."
+    )
+
+
 async def require_fingerprinted_tracks(repos: Any, *track_ids: int) -> None:
     """Assert every `track_id` exists and has a fingerprint, or raise a 404.
 
@@ -181,18 +196,4 @@ async def require_fingerprinted_tracks(repos: Any, *track_ids: int) -> None:
 
     for track_id in track_ids:
         if not await asyncio.to_thread(repos.fingerprints.exists, track_id):
-            # #5518: vary the message by the enqueue's real result — the
-            # frontend's classifySimilarityError keys on the word "queued"
-            # for its calm retryable state, which was wrong when the queue
-            # rejected the track (full, or already being processed).
-            queued = await enqueue_for_fingerprinting(track_id)
-            detail = (
-                f"Track {track_id} does not have a fingerprint. "
-                "Queued for background processing."
-                if queued
-                else (
-                    f"Track {track_id} does not have a fingerprint. "
-                    "Not queued — the background queue is busy; try again shortly."
-                )
-            )
-            raise NotFoundError("Track", detail=detail)
+            raise NotFoundError("Track", detail=await missing_fingerprint_detail(track_id))

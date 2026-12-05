@@ -13,7 +13,6 @@ Endpoints:
 """
 
 import asyncio
-import logging
 from typing import Annotated, Any
 from collections.abc import Callable
 
@@ -21,7 +20,6 @@ from fastapi import APIRouter, Depends, Path
 from pydantic import BaseModel, Field
 
 from auralis.analysis.fingerprint.schema import DIMENSION_NAMES
-from auralis.utils.logging import sanitize_log_value
 
 from player_state import track_album_title, track_artist_names
 from schemas import FingerprintVectorResponse
@@ -30,8 +28,7 @@ from .dependencies import with_error_handling
 from .errors import NotFoundError
 from .fingerprint_projection import project_fingerprint
 from .repo_deps import RepositoryFactoryDeps
-
-logger = logging.getLogger(__name__)
+from .similarity_common import missing_fingerprint_detail
 
 _repo_deps = RepositoryFactoryDeps("fingerprint_status")
 
@@ -101,46 +98,16 @@ async def get_track_fingerprint(
     Used by the Album Character Pane. Queues the track for background
     fingerprinting if no fingerprint is available yet.
     """
-    logger.info(f"🔍 GET /api/tracks/{track_id}/fingerprint - looking up fingerprint")
-
     track = await asyncio.to_thread(repos.tracks.get_by_id, track_id)
     if not track:
-        logger.warning(f"❌ Track {track_id} not found in database")
         raise NotFoundError("Track", track_id)
 
-    logger.info(
-        f"✓ Track found: {sanitize_log_value(track.title)} "
-        f"by {sanitize_log_value(track.artists)}"
-    )
-
     fp = await asyncio.to_thread(repos.fingerprints.get_by_track_id, track_id)
-    logger.info(f"🔍 Fingerprint lookup result: {'FOUND' if fp else 'NOT FOUND'}")
     if not fp:
-        queued = False
-        try:
-            from analysis.fingerprint_queue import get_fingerprint_queue
-            queue = get_fingerprint_queue()
-            if queue:
-                # Check the return value (#3816): enqueue() is False when the track is already
-                # queued/processing or the bounded queue is full, so "queued" would mislead.
-                # Offloaded like every enqueue from an `async def` (#4702): no sync queue work on
-                # the loop, even a sub-millisecond one, so the invariant stays uniform and greppable.
-                queued = await asyncio.to_thread(queue.enqueue, track_id)
-                if queued:
-                    logger.info(f"📋 Track {track_id} queued for background fingerprinting")
-                else:
-                    logger.debug(f"Track {track_id} not newly queued (already queued/processing, or queue full)")
-        except Exception as q_err:
-            logger.debug(f"Could not enqueue track {track_id}: {q_err}")
-        detail = (
-            f"Fingerprint not available for track {track_id}. Queued for generation."
-            if queued else
-            f"Fingerprint not available for track {track_id}. "
-            "Not queued (already pending, or the background queue is full) — try again shortly."
-        )
-        raise NotFoundError("Fingerprint", detail=detail)
+        # Polled by the album character pane: the shared helper enqueues and words the 404,
+        # and nothing here logs per request at INFO (#6458).
+        raise NotFoundError("Fingerprint", detail=await missing_fingerprint_detail(track_id))
 
-    logger.info(f"✅ Returning fingerprint for track {track_id}: LUFS={fp.lufs:.1f}, tempo={fp.tempo_bpm:.1f}")
     return {
         "track_id": track_id,
         "track_title": track.title,
