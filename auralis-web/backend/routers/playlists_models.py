@@ -6,7 +6,7 @@ Playlist router limits and request/response bodies (split from playlists.py, #58
 """
 
 from pydantic import BaseModel, Field
-from schemas import PlaylistResponse, QueueIndex, TrackId, TrackIdList, TrackResponse
+from schemas import PaginatedResponse, PlaylistResponse, QueueIndex, TrackId, TrackIdList, TrackResponse
 
 
 #: Playlist names and descriptions are free text but not unbounded — a name is
@@ -52,13 +52,9 @@ class ReorderTrackRequest(BaseModel):
     to_index: QueueIndex
 
 
-class PlaylistListResponse(BaseModel):
+class PlaylistListResponse(PaginatedResponse):
     """Paginated playlist listing."""
     playlists: list[PlaylistResponse] = Field(default_factory=list, description="Playlists in this page")
-    total: int = Field(description="Total playlists in the library")
-    limit: int = Field(description="Requested page size")
-    offset: int = Field(description="Number of playlists skipped")
-    has_more: bool = Field(description="True when further pages exist")
 
 
 class PlaylistDetailResponse(PlaylistResponse):
