@@ -1,8 +1,8 @@
 # v1.5.1 Release Checklist
 
-**State:** Prepared, blocked. Product blockers REC-02 to REC-04 and the source launcher are
-verified. Open: the packaged and installed launch, the end-to-end working-state run, the
-repeated-run gates, and artifact validation.
+**State:** Prepared, blocked. Product blockers REC-02 to REC-04 and startup from source and
+packaged candidates are verified. The end-to-end working-state run, repeated-run gates, and
+final artifact validation remain open.
 
 **Rule:** Do not create or push `v1.5.1` until every release gate below is checked.
 
@@ -34,10 +34,62 @@ release validation passes.
   `tests/integration/test_application_startup.py` cover one backend owner, a ready URL printed only
   after `/api/ready` succeeds, backend and launcher exit reaping every child, failed
   initialization, and a port collision that leaves the unrelated listener running.*
-- [ ] **REC-01, packaged Electron:** the packaged app owns its backend (`desktop/main.js`: launch ID
+- [x] **REC-01, packaged Electron:** the packaged app owns its backend (`desktop/main.js`: launch ID
   checked against `/api/ready`, build-time backend digest #6527, backend exits with its parent
-  #6720) and shuts it down without orphans, in the default Chromium sandbox configuration, from the
-  installed artifacts. No installed artifact has been exercised yet.
+  #6720) and shuts it down without orphans from the installed artifacts using each package's
+  default renderer sandbox.
+  - [x] **Linux x64 `.deb` startup and shutdown** (2026-11-25, locally built from `ba74625ee`).
+    Installed version 1.5.1 with APT and launched as a regular user with a fresh profile in an
+    Ubuntu 24.04.4 container under Xvfb. The container allowed unprivileged user namespaces.
+    Electron used its default configuration, and the renderer's own seccomp filter was active.
+    The window opened after `/api/ready` returned HTTP 200 with the launch ID of Electron's sole
+    backend child. A fresh library database existed and `/api/version` reported 1.5.1. Closing the
+    window completed backend shutdown. In a separate run, killing the Electron parent also
+    stopped its backend. Both runs left no live children or listener on port 8765.
+    Package SHA-256: `c62e0b38db8a3f20c13356fb708c488cc8e36f95709cd22470baf7fca6594b27`.
+  - [x] **Linux x64 AppImage startup and shutdown** (2026-11-25, locally built from `ba74625ee`).
+    Launched the version 1.5.1 AppImage through its FUSE runtime as a regular user with a fresh
+    profile in an offline Ubuntu 24.04.4 VM under Xvfb. Chromium's renderer seccomp filter was
+    active with Electron's default configuration. The window opened after `/api/ready` returned
+    HTTP 200 with the launch ID of Electron's sole backend child. A fresh library database
+    existed and `/api/version` reported 1.5.1. Closing the window and killing Electron in a
+    separate run each left no live children, listener on port 8765, or FUSE mount.
+    Package SHA-256: `44624c1dc9009e33ec1c710aeb7252d3fe750d0ae8afe20020124be8bb1b3f9d`.
+  - [x] **Linux x64 Flatpak startup and shutdown** (2026-11-25, locally built from `6f58e22f5`).
+    Installed the version 1.5.1 bundle with the Freedesktop 25.08 runtime in an offline Ubuntu
+    24.04.4 VM. The bundled PyInstaller backend extracted into the Flatpak app cache, which
+    allowed it to load shared libraries on a system with `noexec` on its runtime directory and
+    `/tmp`. The app opened under Xvfb with Zypak's nested renderer sandbox and seccomp active.
+    From a fresh profile, `/api/ready` returned HTTP 200 with the launch ID of Electron's sole
+    backend child, a fresh library database existed, and `/api/version` returned 1.5.1. Window
+    close and abrupt Electron exit each left no live app processes, Flatpak instance, or
+    listener on port 8765.
+    Package SHA-256: `78915eab5a0249aef04484bb8d6bd8a886dfd86069ad36c362db21cd5ffe43f7`.
+  - [x] **Windows x64 installer startup and shutdown** (2026-11-25, built from `5321465ff`).
+    The [Windows build](https://github.com/matiaszanolli/Auralis/actions/runs/45664320586)
+    produced the 1.5.1 NSIS installer. A standard user installed and launched it in an
+    offline Windows Server 2025 Standard Evaluation VM with Desktop Experience (build 26100).
+    The renderer had a restricted, lower-integrity Windows token. The window opened after
+    `/api/ready` returned HTTP 200 and a launch ID from Electron's sole backend process
+    tree. A fresh library database existed and `/api/version` returned 1.5.1. Window close and
+    abrupt Electron exit both left no live app processes or listener on port 8765.
+    Upgrading the published 1.2.0-beta.2 installer in place preserved a test profile marker.
+    The upgraded app also launched and shut down. Uninstall removed the registration and
+    installed executables.
+    Package SHA-256: `70bab48fe91a3675f9f844f7c5012790e3662d4ee5bf0ca6dcf21de6adeb7dd0`.
+  - [x] **macOS Apple Silicon DMG startup and shutdown** (2026-11-25, built from `5321465ff`).
+    Mounted the [build artifact](https://github.com/matiaszanolli/Auralis/actions/runs/45664320586)
+    read-only and copied the app to a temporary Applications directory on macOS 15.8.2 (24H232).
+    The [native smoke](https://github.com/matiaszanolli/Auralis/actions/runs/45704364045)
+    verified an arm64 app and backend and launched the app through Launch Services with
+    fresh profiles. A visible window followed HTTP 200 from `/api/ready` with a launch ID,
+    and the port listener belonged to Electron's sole backend process tree.
+    `/api/version` reported 1.5.1, a fresh library database existed, and the renderer
+    was under the macOS Seatbelt sandbox. Normal Quit completed backend shutdown.
+    Quit and abrupt Electron exit each left no live app processes or listener on port 8765.
+    The executable had a linker ad hoc signature. Gatekeeper rejected the bundle, which lacks
+    a Developer ID signature and notarization.
+    Package SHA-256: `30f28448d4ad82a564420c26cdf0e693609a4b125eee316b3a7eda98ccd96d88`.
 - [x] **REC-02:** fresh and migrated databases both persist and reload fingerprints.
   *Verified 2026-11-22 (#6678). Fixed by #5530 (`fdbeba651`). Fresh schema:
   `tests/auralis/library/test_fingerprint_fresh_install_defaults_5530.py` and
@@ -115,8 +167,8 @@ installed artifacts on their target systems.
 - [ ] The release commit contains no secrets, generated local databases, logs, or cache output.
 - [ ] Linux x64 AppImage, Flatpak, and `.deb` install and pass the working-state smoke.
 - [ ] Windows installer installs, launches, upgrades/uninstalls, and passes the smoke.
-- [ ] macOS Apple Silicon DMG launches and passes the smoke; unsigned and unnotarized
-  limitations are stated until signing credentials are configured.
+- [ ] macOS Apple Silicon DMG passes the full working-state smoke. State the Gatekeeper
+  limitation until the app bundle has a Developer ID signature and notarization.
 - [ ] Signing status is stated for each platform. Authenticode, Developer ID, and notarization
   are not configured (#4905), and `verifyUpdateCodeSignature`, `hardenedRuntime`, and
   `gatekeeperAssess` stay disabled in `desktop/package.json` until they are.

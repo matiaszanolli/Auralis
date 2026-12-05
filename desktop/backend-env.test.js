@@ -48,6 +48,21 @@ test('preserves other inherited env vars', () => {
   assert.equal(env.HOME, '/home/user');
 });
 
+test('uses the Flatpak app cache for the frozen backend', () => {
+  const base = {
+    FLATPAK_ID: 'com.auralis.desktop',
+    TMPDIR: '/run/user/1000/app/com.auralis.desktop',
+    XDG_CACHE_HOME: '/home/user/.var/app/com.auralis.desktop/cache',
+  };
+  assert.equal(buildBackendEnv(base, false).TMPDIR, base.XDG_CACHE_HOME);
+  assert.equal(buildBackendEnv(base, true).TMPDIR, base.TMPDIR);
+});
+
+test('keeps a native packaged backend’s inherited temporary directory', () => {
+  const base = { TMPDIR: '/custom/tmp', XDG_CACHE_HOME: '/home/user/.cache' };
+  assert.equal(buildBackendEnv(base, false).TMPDIR, base.TMPDIR);
+});
+
 // #6170: Electron health-checks, loads and trusts APP_ORIGIN, so the backend must not be moved off it.
 test('pins AURALIS_PORT to the port Electron loads, overriding an ambient value', () => {
   for (const isDev of [false, true]) {
