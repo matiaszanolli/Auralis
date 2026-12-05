@@ -161,7 +161,7 @@
     "auralis/io/loaders/ffmpeg_command.py": 111,
     "auralis/io/loaders/ffmpeg_loader.py": 217,
     "auralis/io/loaders/ffmpeg_path_guard.py": 48,
-    "auralis/io/loaders/ffmpeg_probe.py": 205,
+    "auralis/io/loaders/ffmpeg_probe.py": 195,
     "auralis/io/loaders/ffmpeg_process.py": 118,
     "auralis/library/artwork.py": 217,
     "auralis/library/artwork_tags.py": 96,

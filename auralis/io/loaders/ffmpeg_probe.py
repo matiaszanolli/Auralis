@@ -21,6 +21,7 @@ from .ffmpeg_process import (
     SUBPROCESS_TEXT_KWARGS,
     redact_subprocess_output,
 )
+from .ffprobe_output import parse_ffprobe_output
 
 # FFmpeg decodes untrusted media as an ambient, unversioned system binary
 # (#4344) — no minimum-version enforcement previously existed beyond a bare
@@ -175,21 +176,10 @@ def _probe_audio(file_path: Path) -> dict[str, Any]:
             )
             return result_dict
 
-        probe_data = json.loads(result.stdout)
-
-        duration = probe_data.get('format', {}).get('duration')
-        if duration:
-            result_dict['duration'] = float(duration)
-
-        for stream in probe_data.get('streams', []):
-            if stream.get('codec_type') == 'audio':
-                sr = stream.get('sample_rate')
-                ch = stream.get('channels')
-                if sr:
-                    result_dict['sample_rate'] = int(sr)
-                if ch:
-                    result_dict['channels'] = int(ch)
-                break
+        fields = parse_ffprobe_output(result.stdout)
+        result_dict.update(
+            duration=fields.duration, sample_rate=fields.sample_rate, channels=fields.channels
+        )
 
     # #4119: catch FileNotFoundError (ffprobe binary absent) so it does not
     # escape and get mislabeled ERROR_FFMPEG_CONVERSION by the caller; degrade

@@ -22,6 +22,7 @@ from ..utils.logging import Code, ModuleError, debug, warning
 from .formats import FFMPEG_FORMATS, SUPPORTED_FORMATS
 from .loaders import redact_subprocess_output
 from .loaders.ffmpeg_probe import check_ffprobe, ffprobe_command
+from .loaders.ffprobe_output import parse_ffprobe_output
 from .loaders.ffmpeg_process import FFPROBE_TIMEOUT_S, SUBPROCESS_TEXT_KWARGS
 
 logger = logging.getLogger(__name__)
@@ -143,40 +144,23 @@ def _get_info_with_ffprobe(file_path: Path) -> dict[str, Any]:
                 path=str(file_path),
             )
 
-        probe_data = json.loads(result.stdout)
-
-        # Find audio stream
-        audio_stream = None
-        for stream in probe_data.get('streams', []):
-            if stream.get('codec_type') == 'audio':
-                audio_stream = stream
-                break
-
-        if not audio_stream:
+        # Parsed by the same function as ffmpeg_loader._probe_audio, so an
+        # "N/A" field is None in both instead of 0 here and an exception there.
+        fields = parse_ffprobe_output(result.stdout)
+        if not fields.has_audio_stream:
             raise ModuleError("No audio stream found")
-
-        duration = float(probe_data.get('format', {}).get('duration', 0))
-
-        def safe_int(value: Any, default: int = 0) -> int:
-            """Convert to int, returning default for non-numeric values like 'N/A'."""
-            try:
-                return int(value)
-            except (ValueError, TypeError):
-                return default
-
-        sample_rate = safe_int(audio_stream.get('sample_rate', 0))
-        channels = safe_int(audio_stream.get('channels', 0))
 
         # The container's own claim is the only thing known here, and it can be
         # forged or corrupt — cap it exactly as the decode paths do (#5312).
-        _reject_oversize_probe(file_path, duration, sample_rate, channels)
+        _reject_oversize_probe(file_path, fields.duration, fields.sample_rate, fields.channels)
 
+        # This dict's contract reports an unknown number as 0.
         return {
-            'sample_rate': sample_rate,
-            'channels': channels,
-            'duration_seconds': duration,
-            'codec': audio_stream.get('codec_name', 'Unknown'),
-            'bit_rate': safe_int(audio_stream.get('bit_rate', 0))
+            'sample_rate': fields.sample_rate or 0,
+            'channels': fields.channels or 0,
+            'duration_seconds': fields.duration or 0.0,
+            'codec': fields.codec or 'Unknown',
+            'bit_rate': fields.bit_rate or 0,
         }
 
     except subprocess.TimeoutExpired:
