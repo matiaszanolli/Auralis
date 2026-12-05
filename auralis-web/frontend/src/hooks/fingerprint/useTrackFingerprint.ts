@@ -18,14 +18,7 @@ import type { AudioFingerprint } from '@/utils/fingerprintToGradient';
 import { APIRequestError, getOrNullOn404 } from '@/utils/apiRequest';
 import { hasFingerprintObject } from '@/api/responseGuards';
 import { QUERY_GC_TIME_MS, QUERY_STALE_TIME_MS } from '@/config/timing';
-
-/**
- * Failures that say "the backend is briefly unavailable", not "this request is
- * wrong": transport failure/timeout (0), 408, 429 and 502-504. A track that is
- * still queued for its fingerprint keeps being polled through these (#6064). A
- * plain 500 or any other 4xx stops polling and surfaces the error once (#4847).
- */
-const TRANSIENT_OUTAGE_STATUSES: ReadonlySet<number> = new Set([0, 408, 429, 502, 503, 504]);
+import { isTransientOutageStatus } from '@/utils/queryRetry';
 
 /** ~3 minutes of polling at the default 5 s interval before giving up (#5893). */
 const DEFAULT_MAX_PENDING_POLLS = 36;
@@ -131,7 +124,7 @@ export function useTrackFingerprint(
       // one dropped request used to end the polling for the whole session.
       if (query.state.status === 'error') {
         const error = query.state.error;
-        const transient = error instanceof APIRequestError && TRANSIENT_OUTAGE_STATUSES.has(error.statusCode);
+        const transient = error instanceof APIRequestError && isTransientOutageStatus(error.statusCode);
         // `data` is undefined (never fetched) or null (queued): both are still pending.
         return transient && !query.state.data ? retryInterval : false;
       }

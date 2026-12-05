@@ -10,10 +10,19 @@ import { APIRequestError } from '@/utils/apiRequest';
 import { isAbortError, toError } from '@/utils/errorGuards';
 import type { HttpStatusError } from '@/utils/httpError';
 
+/**
+ * "The backend is briefly unavailable", not "this request is wrong": transport
+ * failure or timeout (0), 408, 429 and 502-504. The subset of retryable statuses
+ * that also keeps a still-queued track fingerprint polling (#6064); a plain 500
+ * is retried once but ends that polling (#4847). The one classification (#6456).
+ */
+export function isTransientOutageStatus(status: number): boolean {
+  return status === 0 || status === 408 || status === 429 || (status >= 502 && status <= 504);
+}
+
 /** The HTTP-status half of the retry rule (see isRetryableError). */
 function isRetryableStatus(status: number): boolean {
-  if (status === 0 || status === 408 || status === 429) return true;
-  return status >= 500 && status !== 501;
+  return isTransientOutageStatus(status) || (status >= 500 && status !== 501);
 }
 
 /**

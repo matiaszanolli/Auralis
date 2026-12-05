@@ -8,7 +8,7 @@
 
 import { describe, it, expect } from 'vitest';
 
-import { isRetryableError } from '../queryRetry';
+import { isRetryableError, isTransientOutageStatus } from '../queryRetry';
 import { APIRequestError } from '../apiRequest';
 
 describe('isRetryableError (#4467)', () => {
@@ -74,5 +74,20 @@ describe('isRetryableError reads HttpStatusError.status (#5649)', () => {
   it('still falls back to transport wording for an error with no status', () => {
     expect(isRetryableError(new Error('Failed to fetch'))).toBe(true);
     expect(isRetryableError(new Error('Something else'))).toBe(false);
+  });
+});
+
+describe('isTransientOutageStatus (#6456)', () => {
+  it('is the transport/408/429/502-504 subset of the retryable statuses', () => {
+    for (const status of [0, 408, 429, 502, 503, 504]) {
+      expect(isTransientOutageStatus(status)).toBe(true);
+      expect(isRetryableError(new APIRequestError('x', status))).toBe(true);
+    }
+    // A plain 500 is retried once but is not an outage: it ends fingerprint polling (#4847).
+    expect(isTransientOutageStatus(500)).toBe(false);
+    expect(isRetryableError(new APIRequestError('x', 500))).toBe(true);
+    for (const status of [400, 404, 501, 505]) {
+      expect(isTransientOutageStatus(status)).toBe(false);
+    }
   });
 });

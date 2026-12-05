@@ -90,13 +90,8 @@ export function useAlbumFingerprint(
     staleTime: QUERY_STALE_TIME_MS, // fingerprints don't change often
     gcTime: QUERY_GC_TIME_MS,   // 30 minutes cache retention
     enabled: options?.enabled ?? true,
-    // Kept false, but the original rationale no longer applies: since #5122 a
-    // 404 resolves to `null` rather than throwing, so it was never going to be
-    // retried anyway. What `false` now suppresses is retrying a genuine 5xx.
-    // Settled decision, not a pending revisit: album art is decorative and
-    // every tile has a hash-gradient fallback, so retrying a failing endpoint
-    // once per visible album is not worth the request volume.
-    retry: false,
+    // No retry override: the app-wide shouldRetryQuery decides, as for the
+    // track fingerprint (#6064). A 404 resolves to null rather than throwing (#5122).
   });
 
   return {
@@ -230,9 +225,9 @@ export function useAlbumFingerprints(albumIds: number[]) {
         fetchAlbumFingerprintBatched(albumId, signal),
       staleTime: QUERY_STALE_TIME_MS,
       gcTime: QUERY_GC_TIME_MS,
-      // Same settled decision as the single-album hook: album art is
-      // decorative and every tile has a hash-gradient fallback.
-      retry: false,
+      // No retry override (#6456): since #5873 a page of tiles shares one batch
+      // request, so retrying a transient 503 costs one request per page, and
+      // without it the whole page stayed on the hash gradient until remount.
     })),
   });
 

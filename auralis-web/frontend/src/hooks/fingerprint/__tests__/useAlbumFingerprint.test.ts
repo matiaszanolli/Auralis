@@ -10,6 +10,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactNode, createElement } from 'react';
 import { useAlbumFingerprint, useAlbumFingerprints } from '../useAlbumFingerprint';
 import { DEFAULT_TIMEOUT_MS } from '@/utils/apiRequest';
+import { shouldRetryQuery } from '@/utils/queryRetry';
 
 const setupFetch = (response: any, status = 200) => {
   global.fetch = vi.fn().mockResolvedValue({
@@ -210,6 +211,55 @@ const failure = (status: number, detail?: string) => ({
   statusText: '',
   json: () =>
     detail ? Promise.resolve({ detail }) : Promise.reject(new Error('not json')),
+});
+
+describe('album fingerprints follow the app retry policy (#6456)', () => {
+  /** App.tsx's policy, without the backoff delay. */
+  function appPolicyWrapper() {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: shouldRetryQuery, retryDelay: 0 } },
+    });
+    return ({ children }: { children: ReactNode }) =>
+      createElement(QueryClientProvider, { client: queryClient }, children);
+  }
+
+  const unavailableOnce = (ok: (url: string) => Promise<unknown>) => {
+    let calls = 0;
+    return vi.fn().mockImplementation((url: string) => {
+      calls += 1;
+      if (calls === 1) {
+        return Promise.resolve({ ok: false, status: 503, statusText: 'Service Unavailable', json: () => Promise.resolve({}) });
+      }
+      return ok(url);
+    });
+  };
+
+  it('a page of tiles resolves after a transient 503 on the batch', async () => {
+    const fetchMock = unavailableOnce(batchFetch());
+    global.fetch = fetchMock;
+
+    const { result } = renderHook(() => useAlbumFingerprints([1, 2]), { wrapper: appPolicyWrapper() });
+
+    await waitFor(() => {
+      expect(result.current.fingerprints.get(1)).toEqual(mockAlbumFpResponse.fingerprint);
+    });
+    expect(result.current.fingerprints.get(2)).toEqual(mockAlbumFpResponse.fingerprint);
+    expect(fetchMock).toHaveBeenCalledTimes(2); // the retry is one request for the page, not one per tile
+  });
+
+  it('the single-album hook retries a transient 503 too', async () => {
+    const fetchMock = unavailableOnce(vi.fn().mockResolvedValue({
+      ok: true, status: 200, json: () => Promise.resolve(mockAlbumFpResponse),
+    }));
+    global.fetch = fetchMock;
+
+    const { result } = renderHook(() => useAlbumFingerprint(1), { wrapper: appPolicyWrapper() });
+
+    await waitFor(() => {
+      expect(result.current.fingerprint).toEqual(mockAlbumFpResponse.fingerprint);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe('useAlbumFingerprint error propagation (#5122)', () => {
