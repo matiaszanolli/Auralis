@@ -75,7 +75,9 @@ const SelectableTrackRow = ({
         checked={isSelected}
         onClick={handleCheckboxClick}
         size="small"
-        slotProps={{ input: { 'aria-label': `Select ${track.title}` } }}
+        // Pointer-only (#6409): the listbox is one Tab stop, and Ctrl/Cmd+Space on the focused
+        // option toggles selection, so a checkbox that is not an option is hidden from AT.
+        slotProps={{ input: { 'aria-label': `Select ${track.title}`, tabIndex: -1, 'aria-hidden': true } }}
       />
       <TrackContainer>
         <TrackRow

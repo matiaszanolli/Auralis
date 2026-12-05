@@ -87,7 +87,7 @@ describe('SelectableTrackRow', () => {
           />
       );
 
-      const checkbox = screen.getByRole('checkbox');
+      const checkbox = screen.getByRole('checkbox', { hidden: true });
       expect(checkbox).toBeInTheDocument();
     });
   });
@@ -104,7 +104,7 @@ describe('SelectableTrackRow', () => {
           />
       );
 
-      const checkbox = screen.getByRole('checkbox') as HTMLInputElement;
+      const checkbox = screen.getByRole('checkbox', { hidden: true }) as HTMLInputElement;
       expect(checkbox.checked).toBe(false);
     });
 
@@ -119,7 +119,7 @@ describe('SelectableTrackRow', () => {
           />
       );
 
-      const checkbox = screen.getByRole('checkbox') as HTMLInputElement;
+      const checkbox = screen.getByRole('checkbox', { hidden: true }) as HTMLInputElement;
       expect(checkbox.checked).toBe(true);
     });
 
@@ -137,7 +137,7 @@ describe('SelectableTrackRow', () => {
           />
       );
 
-      const checkbox = screen.getByRole('checkbox');
+      const checkbox = screen.getByRole('checkbox', { hidden: true });
       await user.click(checkbox);
 
       expect(onToggleSelect).toHaveBeenCalled();
@@ -157,7 +157,7 @@ describe('SelectableTrackRow', () => {
           />
       );
 
-      const checkbox = screen.getByRole('checkbox');
+      const checkbox = screen.getByRole('checkbox', { hidden: true });
       await user.click(checkbox);
 
       expect(onToggleSelect).toHaveBeenCalledWith(mockTrack.id, expect.any(Object));
@@ -177,7 +177,7 @@ describe('SelectableTrackRow', () => {
       );
 
       // Find the selectable container via checkbox's parent (MUI styled classes don't include component names)
-      const checkbox = screen.getByRole('checkbox');
+      const checkbox = screen.getByRole('checkbox', { hidden: true });
       const selectableContainer = checkbox.closest('.MuiBox-root');
       expect(selectableContainer).toBeInTheDocument();
     });
@@ -194,7 +194,7 @@ describe('SelectableTrackRow', () => {
       );
 
       // Find the selectable container via checkbox's parent (MUI styled classes don't include component names)
-      const checkbox = screen.getByRole('checkbox');
+      const checkbox = screen.getByRole('checkbox', { hidden: true });
       const selectableContainer = checkbox.closest('.MuiBox-root');
       expect(selectableContainer).toBeInTheDocument();
     });
@@ -216,7 +216,7 @@ describe('SelectableTrackRow', () => {
       );
 
       // Find the selectable container via checkbox's parent (MUI styled classes don't include component names)
-      const checkbox = screen.getByRole('checkbox');
+      const checkbox = screen.getByRole('checkbox', { hidden: true });
       const selectableContainer = checkbox.closest('.MuiBox-root');
       expect(selectableContainer).toBeInTheDocument();
       await user.click(selectableContainer!);
@@ -258,7 +258,7 @@ describe('SelectableTrackRow', () => {
           />
       );
 
-      const checkbox = screen.getByRole('checkbox');
+      const checkbox = screen.getByRole('checkbox', { hidden: true });
       await user.click(checkbox);
 
       // Click counter should be 1 (not propagated multiple times)
@@ -427,7 +427,7 @@ describe('SelectableTrackRow', () => {
       );
 
       // Use getAllByRole since MUI Checkbox uses actual input elements
-      const checkboxes = screen.getAllByRole('checkbox') as HTMLInputElement[];
+      const checkboxes = screen.getAllByRole('checkbox', { hidden: true }) as HTMLInputElement[];
       expect(checkboxes[0].checked).toBe(true);
       expect(checkboxes[1].checked).toBe(false);
     });
@@ -445,7 +445,7 @@ describe('SelectableTrackRow', () => {
           />
       );
 
-      const checkbox = screen.getByRole('checkbox');
+      const checkbox = screen.getByRole('checkbox', { hidden: true });
       expect(checkbox).toBeInTheDocument();
     });
 
@@ -463,10 +463,13 @@ describe('SelectableTrackRow', () => {
           />
       );
 
-      const checkbox = screen.getByRole('checkbox');
+      // The checkbox is pointer-only (#6409): Tab lands on the row, not on it. A focused checkbox
+      // (a click, a script) still toggles with Space.
+      const checkbox = screen.getByRole('checkbox', { hidden: true });
       await user.tab();
-      expect(checkbox).toHaveFocus();
+      expect(checkbox).not.toHaveFocus();
 
+      checkbox.focus();
       await user.keyboard(' '); // Space to toggle
 
       expect(onToggleSelect).toHaveBeenCalledWith(mockTrack.id, expect.anything());
@@ -508,7 +511,7 @@ describe('SelectableTrackRow', () => {
           />
       );
 
-      const checkbox = screen.getByRole('checkbox');
+      const checkbox = screen.getByRole('checkbox', { hidden: true });
 
       await user.click(checkbox);
       expect(onToggleSelect).toHaveBeenCalledTimes(1);
@@ -586,7 +589,7 @@ describe('SelectableTrackRow', () => {
       );
 
       // User selects track
-      const checkbox = screen.getByRole('checkbox');
+      const checkbox = screen.getByRole('checkbox', { hidden: true });
       await user.click(checkbox);
       expect(onToggleSelect).toHaveBeenCalled();
 
@@ -607,7 +610,7 @@ describe('SelectableTrackRow', () => {
       expect(onPlay).toHaveBeenCalledWith(1);
 
       // Selection still active
-      const updatedCheckbox = screen.getByRole('checkbox') as HTMLInputElement;
+      const updatedCheckbox = screen.getByRole('checkbox', { hidden: true }) as HTMLInputElement;
       expect(updatedCheckbox.checked).toBe(true);
     });
   });

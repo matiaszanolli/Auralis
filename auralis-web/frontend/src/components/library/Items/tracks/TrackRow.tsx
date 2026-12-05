@@ -138,6 +138,8 @@ const TrackRowComponent = ({
           // Their keyboard activation must reach the buttons themselves
           // (#5658) — only Enter/Space on the row starts playback.
           if (e.target !== e.currentTarget) return;
+          // Ctrl/Cmd+Space toggles selection (the list handles it), it does not play (#6409).
+          if (e.key === ' ' && (e.ctrlKey || e.metaKey)) return;
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
             handleRowClick();
@@ -183,6 +185,7 @@ const TrackRowComponent = ({
           onClick={handleMoreClick}
           size="small"
           aria-label={`More options for ${track.title}`}
+          tabIndex={-1} // the option's ContextMenu / Shift+F10 opens the same menu (#6409)
         >
           <MoreVert />
         </MoreButton>

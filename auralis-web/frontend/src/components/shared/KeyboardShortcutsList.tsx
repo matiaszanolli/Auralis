@@ -10,6 +10,16 @@ import {
   CategoryTitle,
 } from './KeyboardShortcutsHelp.styles';
 
+/**
+ * Keys that act on the focused row of a track list (#6409). They are handled by the list
+ * itself, not the global shortcut table, so they are listed here rather than derived.
+ */
+const TRACK_LIST_KEYS: ReadonlyArray<readonly [description: string, keys: string]> = [
+  ['Play the focused track', 'Enter'],
+  ['Select or deselect the focused track', 'Ctrl/⌘ + Space'],
+  ['Open the focused track\'s menu', 'Shift + F10'],
+];
+
 interface ShortcutCategory {
   category: string;
   shortcuts: ShortcutDefinition[];
@@ -53,6 +63,19 @@ export const KeyboardShortcutsList = ({
           ))}
         </CategorySection>
       ))}
+
+      <CategorySection elevation={0}>
+        <CategoryTitle>
+          <span>🎵</span>
+          Track list
+        </CategoryTitle>
+        {TRACK_LIST_KEYS.map(([description, keys]) => (
+          <ShortcutRow key={description}>
+            <ShortcutDescription>{description}</ShortcutDescription>
+            <ShortcutKey>{keys}</ShortcutKey>
+          </ShortcutRow>
+        ))}
+      </CategorySection>
 
       <Divider sx={{ my: 3, borderColor: tokens.colors.opacityScale.accent.ultraLight }} />
 

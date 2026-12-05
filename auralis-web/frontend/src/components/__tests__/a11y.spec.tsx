@@ -63,6 +63,7 @@ import { MediaCard } from '../shared/MediaCard';
 import { ClearQueueDialog } from '../player/QueuePanel/ClearQueueDialog';
 import { SettingsDialog } from '../settings/SettingsDialog';
 import { EditMetadataDialog } from '../library/EditMetadataDialog/EditMetadataDialog';
+import { TrackListViewContent } from '../library/Views/TrackListViewContent';
 
 const TRACK_STATE = {
   preloadedState: {
@@ -124,6 +125,44 @@ describe('a11y: QueuePanel (#4637)', () => {
   it('collapsed has no violations', async () => {
     const { container } = render(<QueuePanel collapsed onToggleCollapse={vi.fn()} />);
     await expectNoA11yViolations(container);
+  });
+});
+
+// The virtualizer measures a scroll element jsdom cannot lay out; render every row instead.
+vi.mock('@tanstack/react-virtual', () => ({
+  useVirtualizer: (opts: { count: number }) => ({
+    getVirtualItems: () =>
+      Array.from({ length: opts.count }, (_, i) => ({ index: i, size: 56, start: i * 56 })),
+    getTotalSize: () => opts.count * 56,
+    options: { scrollMargin: 0 },
+    scrollToIndex: vi.fn(),
+  }),
+}));
+
+describe('a11y: track list (#6409)', () => {
+  it('the listbox owns only options (no stray checkbox child)', async () => {
+    const tracks = Array.from({ length: 5 }, (_, i) => ({
+      id: i + 1, title: `Track ${i + 1}`, artist: 'A', album: 'B', duration: 180,
+      filepath: `/music/${i + 1}.flac`,
+    })) as unknown as Parameters<typeof TrackListViewContent>[0]['tracks'];
+    const { container } = render(
+      <TrackListViewContent
+        tracks={tracks}
+        hasMore={false}
+        isLoadingMore={false}
+        totalTracks={tracks.length}
+        isPlaying={false}
+        selectedTracks={new Set()}
+        isSelected={() => false}
+        onToggleSelect={vi.fn()}
+        onTrackPlay={vi.fn()}
+        onPause={vi.fn()}
+        onEditMetadata={vi.fn()}
+      />
+    );
+    const violations = await getA11yViolations(container);
+
+    expect(violations.map((v) => v.id)).not.toContain('aria-required-children');
   });
 });
 

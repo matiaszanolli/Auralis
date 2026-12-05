@@ -159,6 +159,15 @@ export const TrackListViewContent = ({
     // portalled MUI Menu rendered inside this listbox's component tree, so its
     // arrow keys arrive here. Only keys from inside the listbox DOM count (#6024).
     if (!e.currentTarget.contains(e.target as Node)) return;
+    // Ctrl/Cmd+Space on a focused option toggles its selection (#6409): the row's
+    // checkbox is out of the tab order, so this is its keyboard equivalent. Only
+    // the modifier flags are read, so the keyboard event stands in for the click.
+    if (e.key === ' ' && (e.ctrlKey || e.metaKey) && (e.target as HTMLElement).hasAttribute('data-track-index')) {
+      e.preventDefault();
+      const toggled = tracks[Number((e.target as HTMLElement).getAttribute('data-track-index'))];
+      if (toggled) onToggleSelect(toggled.id, e as unknown as MouseEvent);
+      return;
+    }
     let next = activeIndex;
     switch (e.key) {
       case 'ArrowDown':
@@ -181,7 +190,7 @@ export const TrackListViewContent = ({
     virtualizer.scrollToIndex(next, { align: 'auto' });
     shouldFocusRef.current = true;
     setActiveIndex(next);
-  }, [activeIndex, tracks.length, virtualizer]);
+  }, [activeIndex, tracks, virtualizer, onToggleSelect]);
 
   // Keep the roving stop in sync with whatever row actually has DOM focus
   // (e.g. a mouse click) -- a row with tabIndex=-1 is still click-focusable,

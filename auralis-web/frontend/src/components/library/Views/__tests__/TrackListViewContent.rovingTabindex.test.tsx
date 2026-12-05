@@ -141,3 +141,52 @@ describe('TrackListViewContent roving tabindex + aria-selected (#5011)', () => {
     expect(second).toHaveAttribute('tabindex', '-1');
   });
 });
+
+describe('TrackListViewContent is one Tab stop, with keyboard equivalents for row controls (#6409)', () => {
+  const manyTracks = Array.from({ length: 30 }, (_, i) => makeTrack(i + 1));
+
+  function renderMany(handlers: { onToggleSelect?: () => void; onTrackPlay?: () => void } = {}) {
+    render(
+      <TrackListViewContent
+        tracks={manyTracks}
+        hasMore={false}
+        isLoadingMore={false}
+        totalTracks={manyTracks.length}
+        isPlaying={false}
+        selectedTracks={new Set()}
+        isSelected={() => false}
+        onToggleSelect={handlers.onToggleSelect ?? vi.fn()}
+        onTrackPlay={handlers.onTrackPlay ?? vi.fn()}
+        onPause={vi.fn()}
+        onEditMetadata={vi.fn()}
+      />
+    );
+  }
+
+  it('exactly one element in the listbox has tabIndex >= 0 for 30 rows', () => {
+    renderMany();
+
+    const listbox = screen.getByRole('listbox');
+    const stops = Array.from(
+      listbox.querySelectorAll<HTMLElement>('button, input, [tabindex]')
+    ).filter((el) => el.tabIndex >= 0);
+
+    expect(stops).toHaveLength(1);
+    expect(stops[0]).toHaveAttribute('role', 'option');
+  });
+
+  it('Ctrl+Space on the focused option toggles that track, and does not play it', async () => {
+    const user = userEvent.setup();
+    const onTrackPlay = vi.fn();
+    const onToggleSelect = vi.fn();
+    renderMany({ onToggleSelect, onTrackPlay });
+
+    screen.getByRole('option', { name: /Track 3 by/ }).focus();
+    await user.keyboard('{Control>} {/Control}');
+
+    expect(onToggleSelect).toHaveBeenCalledTimes(1);
+    expect(onToggleSelect.mock.calls[0][0]).toBe(3);
+    expect(onToggleSelect.mock.calls[0][1]).toMatchObject({ ctrlKey: true });
+    expect(onTrackPlay).not.toHaveBeenCalled();
+  });
+});

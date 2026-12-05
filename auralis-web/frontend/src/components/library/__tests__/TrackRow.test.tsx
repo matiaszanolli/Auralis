@@ -178,7 +178,7 @@ describe('TrackRow', () => {
       );
 
       expect(screen.getByRole('option')).toHaveAttribute('aria-selected', 'true');
-      expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+      expect(screen.queryByRole('checkbox', { hidden: true })).not.toBeInTheDocument();
     });
   });
 
@@ -348,16 +348,32 @@ describe('TrackRow', () => {
     });
 
     it('reveals the play button when it holds keyboard focus (#5342)', async () => {
+      // The styled component standalone, like the more-options test below: in the row the
+      // button is no longer a Tab stop (#6409), so the CSS rule is exercised directly.
+      const { PlayButton } = await import('../Items/tracks/TrackRow.styles');
       const user = userEvent.setup();
-      render(<TrackRow track={mockTrack} index={0} onPlay={vi.fn()} />);
+      render(<PlayButton aria-label="Play Test Track">x</PlayButton>);
 
       const playButton = screen.getByRole('button', { name: /Play Test Track/ });
       expect(getComputedStyle(playButton).opacity).toBe('0');
 
-      await user.tab(); // -> row
-      await user.tab(); // -> play button
+      await user.tab();
       expect(playButton).toHaveFocus();
       expect(getComputedStyle(playButton).opacity).toBe('1');
+    });
+
+    it('leaves the Play and More buttons out of the Tab order: the row is the one stop (#6409)', async () => {
+      const user = userEvent.setup();
+      render(<TrackRow track={mockTrack} index={0} tabIndex={0} onPlay={vi.fn()} />);
+
+      await user.tab();
+      expect(screen.getByRole('option')).toHaveFocus();
+      expect(screen.getByRole('button', { name: /Play Test Track/ })).toHaveAttribute('tabindex', '-1');
+      expect(screen.getByRole('button', { name: /More options for Test Track/ })).toHaveAttribute('tabindex', '-1');
+
+      await user.tab();
+      expect(screen.getByRole('option')).not.toHaveFocus();
+      expect(document.body).toHaveFocus();
     });
 
     it('reveals the more-options button when it holds keyboard focus (#5342)', async () => {
