@@ -5,7 +5,7 @@ Playlist list / read / create / update / delete handlers (split from playlists.p
 :license: AGPL-3.0-or-later (dual-licensed, see LICENSE / COMMERCIAL_LICENSE.md)
 """
 
-from fastapi import Depends, Path
+from fastapi import Depends, Path, Response
 from typing import Annotated, Any
 from websocket.outbound_messages import broadcast_typed
 import asyncio
@@ -14,7 +14,7 @@ from .dependencies import with_error_handling
 from .errors import BadRequestError, InternalServerError, NotFoundError
 from .pagination import limit_query, offset_query, paginated
 from .playlists_deps import _get_connection_manager, _repo_deps
-from .playlists_models import CreatePlaylistRequest, UpdatePlaylistRequest
+from .playlists_models import CreatePlaylistRequest, PlaylistDetailResponse, UpdatePlaylistRequest
 from .serializers_library import serialize_playlist, serialize_playlists
 
 
@@ -52,32 +52,38 @@ async def get_playlists(
     return paginated("playlists", serialize_playlists(playlists), total, offset, limit)
 
 
+def _encoded_playlist_detail(repos: Any, playlist_id: int) -> bytes | None:
+    """Load, serialize, validate and JSON-encode one playlist with all its tracks; None if absent."""
+    playlist = repos.playlists.get_by_id(playlist_id)
+    if not playlist:
+        return None
+    playlist_dict = serialize_playlist(playlist)
+    playlist_dict['tracks'] = [track.to_dict() for track in playlist.tracks]
+    return PlaylistDetailResponse.model_validate(playlist_dict).model_dump_json(by_alias=True).encode()
+
+
 @with_error_handling("get playlist")
 async def get_playlist(
     playlist_id: Annotated[int, Path(ge=1)],
     repos: Any = Depends(_repo_deps.get_repos),
-) -> dict[str, Any]:
+) -> Response:
     """
     Get playlist by ID with all tracks.
 
-    Args:
-        playlist_id: Playlist ID
-
-    Returns:
-        dict: Playlist data with full track details
+    A playlist may hold up to MAX_TRACK_ID_LIST (50,000) tracks, and "play
+    playlist" needs every one, so the body is not paged. Instead the per-track
+    to_dict(), the PlaylistDetailResponse validation and the JSON encoding, about
+    a second of CPU at 20,000 tracks, all run in a worker thread; returning
+    the encoded Response skips FastAPI's second pass on the event loop (#6455).
+    `response_model` stays on the route for the OpenAPI schema.
 
     Raises:
         HTTPException: If the library is not available or playlist not found
     """
-    playlist = await asyncio.to_thread(repos.playlists.get_by_id, playlist_id)
-    if not playlist:
+    body = await asyncio.to_thread(_encoded_playlist_detail, repos, playlist_id)
+    if body is None:
         raise NotFoundError("Playlist")
-
-    playlist_dict = serialize_playlist(playlist)
-    # Add full track details
-    playlist_dict['tracks'] = [track.to_dict() for track in playlist.tracks]
-
-    return playlist_dict
+    return Response(content=body, media_type="application/json")
 
 
 @with_error_handling("create playlist")
