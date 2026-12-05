@@ -54,7 +54,7 @@ export const MediaCardInfo = ({
           fontFamily: tokens.typography.fontFamily.header,  // Manrope for track/album titles
           fontWeight: tokens.typography.fontWeight.semibold,
           fontSize: tokens.typography.fontSize.sm,
-          color: isPlaying ? tokens.colors.accent.primary : themeVars.textPrimary,
+          color: isPlaying ? themeVars.accentText : themeVars.textPrimary,
           overflow: 'hidden',
           textOverflow: 'ellipsis',
           whiteSpace: 'nowrap',

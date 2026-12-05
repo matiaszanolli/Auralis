@@ -104,7 +104,8 @@ const darkSemanticTheme: SemanticTheme = {
   borderDefault: tokens.colors.opacityScale.white.light,
   borderStrong: tokens.colors.border.medium,
   accent: tokens.colors.accent.primary,
-  accentText: tokens.colors.accent.primary,
+  // Text needs 4.5:1 on every dark surface level; the brand fill is 3.4-4.2:1 (#6408).
+  accentText: tokens.colors.accent.primaryLight,
   accentHover: tokens.colors.accent.primaryLight,
   accentSoft: tokens.colors.opacityScale.accent.light,
   onAccent: tokens.colors.text.primaryFull,

@@ -44,7 +44,7 @@ export const EnhancementLabel = styled(Box, {
 })<{ $isEnabled: boolean }>(({ $isEnabled }) => ({
   fontSize: tokens.typography.fontSize.xs,
   fontWeight: tokens.typography.fontWeight.medium,
-  color: $isEnabled ? tokens.colors.accent.primary : themeVars.textMuted,
+  color: $isEnabled ? themeVars.accentText : themeVars.textMuted,
   textTransform: 'uppercase',
   letterSpacing: '0.5px',
   transition: tokens.transitions.color,

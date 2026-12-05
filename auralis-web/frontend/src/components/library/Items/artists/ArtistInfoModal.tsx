@@ -126,7 +126,7 @@ const styles = {
   statValue: {
     fontSize: tokens.typography.fontSize.lg,
     fontWeight: tokens.typography.fontWeight.bold,
-    color: tokens.colors.accent.primary,
+    color: themeVars.accentText,
   },
 
   statDivider: {

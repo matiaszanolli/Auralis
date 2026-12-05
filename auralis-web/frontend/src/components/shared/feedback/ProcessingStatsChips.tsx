@@ -56,7 +56,7 @@ export const ProcessingStatsChips = ({
           sx={{
             height: '22px',
             backgroundColor: tokens.colors.opacityScale.accent.veryLight,
-            color: tokens.colors.accent.primary,
+            color: themeVars.accentText,
             fontSize: tokens.typography.fontSize.xs,
             '& .MuiChip-icon': {
               color: tokens.colors.accent.primary,

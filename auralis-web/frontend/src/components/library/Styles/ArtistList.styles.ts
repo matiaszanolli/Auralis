@@ -56,7 +56,7 @@ export const StyledListItemButton = styled(ButtonBase)({
     transform: 'translateY(-1px)',
 
     '& .artist-name': {
-      color: tokens.colors.accent.primary,
+      color: themeVars.accentText,
     },
   },
 

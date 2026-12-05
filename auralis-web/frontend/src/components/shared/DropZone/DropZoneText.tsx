@@ -20,7 +20,7 @@ export const DropZoneText = ({ isDragging, scanning }: DropZoneTextProps) => {
         variant="h6"
         sx={{
           fontWeight: tokens.typography.fontWeight.semibold,
-          color: isDragging ? tokens.colors.accent.primary : themeVars.textPrimary,
+          color: isDragging ? themeVars.accentText : themeVars.textPrimary,
           mb: 1,
           transition: tokens.transitions.color,
         }}

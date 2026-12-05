@@ -6,6 +6,7 @@
 
 import { Box, TableRow, styled } from '@mui/material';
 import { tokens } from '@/design-system';
+import { themeVars } from '@/theme/semanticTheme';
 
 /**
  * StyledTableRow - Interactive table row with hover effects and current track highlighting
@@ -22,11 +23,12 @@ export const StyledTableRow = styled(TableRow)({
   },
   '&.current-track': {
     backgroundColor: tokens.colors.opacityScale.accent.lighter,
+    // accentText, not the brand fill: the fill is 4.08:1 on the light canvas (#6408).
     '& .track-number': {
-      color: tokens.colors.accent.primary
+      color: themeVars.accentText
     },
     '& .track-title': {
-      color: tokens.colors.accent.primary,
+      color: themeVars.accentText,
       fontWeight: tokens.typography.fontWeight.bold
     }
   }

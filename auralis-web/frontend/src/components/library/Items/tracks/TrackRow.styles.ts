@@ -72,7 +72,7 @@ export const RowContainer = styled(Box)<{ iscurrent?: string }>(
       },
 
       '& .track-title': {
-        color: themeVars.accent,
+        color: themeVars.accentText,
       },
 
       '& .track-row-art': {

@@ -28,7 +28,7 @@ export const DialogTabs = styled(Tabs)({
     minHeight: 48,
     color: themeVars.textSecondary,
     '&.Mui-selected': {
-      color: tokens.colors.accent.primary
+      color: themeVars.accentText
     }
   },
   '& .MuiTabs-indicator': {

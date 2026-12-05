@@ -82,7 +82,7 @@ export const StyledListItemButton = styled(ListItemButton)({
   '&:hover': {
     backgroundColor: tokens.colors.opacityScale.accent.ultraLight,
     '& .result-title': {
-      color: tokens.colors.accent.primary
+      color: themeVars.accentText
     }
   }
 });
@@ -97,7 +97,7 @@ export const TypeChip = styled(Chip)({
   fontWeight: tokens.typography.fontWeight.semibold,
   '&.track': {
     backgroundColor: tokens.colors.opacityScale.accent.light,
-    color: tokens.colors.accent.primary
+    color: themeVars.accentText
   },
   '&.album': {
     backgroundColor: tokens.colors.opacityScale.accent.standard,

@@ -117,7 +117,7 @@ export const ActionButton = styled(IconButton)({
   height: '28px',
   color: themeVars.textSecondary,
   '&:hover': {
-    color: tokens.colors.accent.primary,
+    color: themeVars.accentText,
     background: tokens.colors.opacityScale.accent.veryLight,
   },
   '& .MuiSvgIcon-root': {
@@ -133,7 +133,7 @@ export const AddButton = styled(IconButton)({
   height: '28px',
   color: themeVars.textSecondary,
   '&:hover': {
-    color: tokens.colors.accent.primary,
+    color: themeVars.accentText,
     background: tokens.colors.opacityScale.accent.veryLight,
   },
   '& .MuiSvgIcon-root': {

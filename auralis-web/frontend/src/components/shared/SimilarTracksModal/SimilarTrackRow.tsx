@@ -103,7 +103,7 @@ export const SimilarTrackRow = ({ track, rank, isLast, onClick }: SimilarTrackRo
         <Typography sx={{
           fontSize: tokens.typography.fontSize.sm,  // 13px
           fontWeight: tokens.typography.fontWeight.medium,
-          color: tokens.colors.accent.primary,
+          color: themeVars.accentText,
           marginBottom: tokens.spacing.xs,          // 4px
         }}>
           {(track.similarityScore * 100).toFixed(0)}% match

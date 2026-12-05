@@ -57,7 +57,7 @@ export const ArtistDetailTabsSection = ({
               transform: 'scale(1.02)',                       // Scale-based hover (Design Language §5)
             },
             '&.Mui-selected': {
-              color: tokens.colors.accent.primary,
+              color: themeVars.accentText,
               fontWeight: tokens.typography.fontWeight.bold,
             },
           },

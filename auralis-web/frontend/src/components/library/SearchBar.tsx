@@ -233,7 +233,7 @@ const styles = {
   },
 
   queryHighlight: {
-    color: tokens.colors.accent.primary,
+    color: themeVars.accentText,
     fontWeight: tokens.typography.fontWeight.bold,
   },
 };

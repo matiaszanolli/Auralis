@@ -257,10 +257,10 @@ describe('light-mode text and aurora fills meet WCAG AA (#5675)', () => {
     }
   });
 
-  it('dark mode keeps its own colours: accentText stays the brand accent and status text is unchanged', () => {
+  it('dark mode keeps its own colours: accentText is the lighter accent tint and status text is unchanged', () => {
     const dark = getSemanticTheme('dark');
 
-    expect(dark.accentText).toBe(dark.accent);
+    expect(dark.accentText).toBe(tokens.colors.accent.primaryLight);
     expect(dark.success).toBe(tokens.colors.semantic.success);
     expect(dark.error).toBe(tokens.colors.semantic.error);
   });

@@ -55,7 +55,7 @@ export const DropIndicator = styled(Box)({
 });
 
 export const DropIndicatorText = styled(Typography)({
-  color: tokens.colors.accent.primary,
+  color: themeVars.accentText,
   fontWeight: tokens.typography.fontWeight.semibold,
   fontSize: tokens.typography.fontSize.base,
 });

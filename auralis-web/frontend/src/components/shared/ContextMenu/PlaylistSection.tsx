@@ -37,7 +37,7 @@ const PlaylistMenuItem = styled(MenuItem)({
 
 const CreateNewMenuItem = styled(MenuItem)({
   fontSize: tokens.typography.fontSize.sm,
-  color: tokens.colors.accent.primary,
+  color: themeVars.accentText,
   // 48px is a nesting indent for sub-items, not a spacing step — kept
   // literal deliberately (#4663); the rest map to the scale exactly.
   padding: `${tokens.spacing.cluster} ${tokens.spacing.group} ${tokens.spacing.cluster} 48px`,

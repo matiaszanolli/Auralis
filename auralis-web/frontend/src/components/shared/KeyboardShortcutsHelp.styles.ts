@@ -29,7 +29,7 @@ export const ShortcutKey = styled(Box)(() => ({
   fontFamily: tokens.typography.fontFamily.mono,
   fontSize: tokens.typography.fontSize.base,
   fontWeight: tokens.typography.fontWeight.bold,
-  color: tokens.colors.accent.primary,
+  color: themeVars.accentText,
   minWidth: '80px',
   textAlign: 'center',
   boxShadow: tokens.shadows.sm,
@@ -41,7 +41,7 @@ export const ShortcutDescription = styled(Typography)(() => ({
 }));
 
 export const CategoryTitle = styled(Typography)(() => ({
-  color: tokens.colors.accent.primary,
+  color: themeVars.accentText,
   fontWeight: tokens.typography.fontWeight.bold,
   fontSize: tokens.typography.fontSize.md,
   marginBottom: tokens.spacing.sm,
