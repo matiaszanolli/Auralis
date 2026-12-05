@@ -19,23 +19,23 @@ import type { AudioFingerprint } from '@/utils/fingerprintToGradient';
 // ---------------------------------------------------------------------------
 
 vi.mock('../FloatingParticles', () => ({
-  FloatingParticles: () => <div data-testid="floating-particles" />,
+  FloatingParticles: ({ isAnimating }: any) => <div data-testid="floating-particles" data-animating={String(isAnimating)} />,
 }));
 
 vi.mock('../WaveformVisualization', () => ({
-  WaveformVisualization: () => <div data-testid="waveform-visualization" />,
+  WaveformVisualization: ({ isAnimating }: any) => <div data-testid="waveform-visualization" data-animating={String(isAnimating)} />,
 }));
 
 vi.mock('../GlowingArc', () => ({
-  GlowingArc: () => <div data-testid="glowing-arc" />,
+  GlowingArc: ({ isAnimating }: any) => <div data-testid="glowing-arc" data-animating={String(isAnimating)} />,
 }));
 
 vi.mock('../CharacterTags', () => ({
-  CharacterTags: () => <div data-testid="character-tags" />,
+  CharacterTags: ({ isAnimating }: any) => <div data-testid="character-tags" data-animating={String(isAnimating)} />,
 }));
 
 vi.mock('../EnergyField', () => ({
-  EnergyField: () => <div data-testid="energy-field" />,
+  EnergyField: ({ isAnimating }: any) => <div data-testid="energy-field" data-animating={String(isAnimating)} />,
 }));
 
 vi.mock('../RotatingDescription', () => ({
@@ -86,8 +86,14 @@ vi.mock('@/hooks/fingerprint', () => ({
   useTrackFingerprint: (...args: any[]) => mockUseTrackFingerprint(...args),
 }));
 
+let mockDecay = { isAnimating: false, intensity: 0, isPlaying: false };
 vi.mock('../usePlaybackWithDecay', () => ({
-  usePlaybackWithDecay: () => ({ isAnimating: false, intensity: 0, isPlaying: false }),
+  usePlaybackWithDecay: () => mockDecay,
+}));
+
+let mockShowVisualizations = true;
+vi.mock('@/hooks/shared/useShowVisualizations', () => ({
+  useShowVisualizations: () => mockShowVisualizations,
 }));
 
 // ---------------------------------------------------------------------------
@@ -212,6 +218,8 @@ describe('AlbumCharacterPane', () => {
     // Default Redux state
     mockIsPlaying = false;
     mockCurrentTrack = null;
+    mockDecay = { isAnimating: false, intensity: 0, isPlaying: false };
+    mockShowVisualizations = true;
   });
 
   // -------------------------------------------------------------------------
@@ -304,6 +312,33 @@ describe('AlbumCharacterPane', () => {
       expect(screen.getByTestId('energy-field')).toBeInTheDocument();
       expect(screen.getByTestId('rotating-description')).toBeInTheDocument();
       expect(screen.getByTestId('floating-particles')).toBeInTheDocument();
+    });
+
+    describe('Show visualizations switch (#6463)', () => {
+      const animated = ['waveform-visualization', 'glowing-arc', 'character-tags', 'energy-field'];
+
+      it('animates the pane while playing with visualizations on', () => {
+        mockDecay = { isAnimating: true, intensity: 1, isPlaying: true };
+
+        render(<AlbumCharacterPane fingerprint={makeFakeFingerprint()} />);
+
+        for (const id of animated) {
+          expect(screen.getByTestId(id)).toHaveAttribute('data-animating', 'true');
+        }
+        expect(screen.getByTestId('floating-particles')).toHaveAttribute('data-animating', 'true');
+      });
+
+      it('stops every animation and drops the particles with visualizations off', () => {
+        mockDecay = { isAnimating: true, intensity: 1, isPlaying: true };
+        mockShowVisualizations = false;
+
+        render(<AlbumCharacterPane fingerprint={makeFakeFingerprint()} />);
+
+        for (const id of animated) {
+          expect(screen.getByTestId(id)).toHaveAttribute('data-animating', 'false');
+        }
+        expect(screen.queryByTestId('floating-particles')).not.toBeInTheDocument();
+      });
     });
 
     it('shows "Album Character" heading when displaying album fingerprint', () => {
