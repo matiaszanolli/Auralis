@@ -234,6 +234,12 @@ class AudioFileManager:
         AudioPlayer.cleanup() polled its abort flag once and then cleared the audio, so a load or
         advance from another thread that was past the poll, mid-decode, installed its buffer after
         the clear. Every swap checks ``closed`` inside this same lock and bails.
+
+        A gapless advance refused here has already committed its queue step, and that is left as
+        is on purpose: the queue lives only in this player, nothing persists or restores it, and
+        close() runs only from the backend's shutdown and startup-rollback teardown
+        (``config/startup/rollback.py``), after which the player is discarded. Undoing the step
+        would need a shuffle-aware inverse of ``advance_if_next_matches`` for a state nobody reads.
         """
         with self._audio_lock:
             self.closed = True
