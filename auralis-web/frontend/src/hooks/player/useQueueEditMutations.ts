@@ -50,7 +50,7 @@ export function useQueueEditMutations({ runMutation, snapshot }: QueueMutationRu
           dispatch(reduxSetQueue(tracks));
           dispatch(reduxSetCurrentIndex(startIndex));
         },
-        () => post('/api/player/queue', { tracks: tracks.map((t) => t.id), start_index: startIndex }),
+        () => post('/api/player/queue', { track_ids: tracks.map((t) => t.id), start_index: startIndex }),
         'QUEUE_SET_ERROR'
       ),
     [post, dispatch, runEdit]

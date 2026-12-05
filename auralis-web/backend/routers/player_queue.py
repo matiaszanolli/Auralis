@@ -53,7 +53,7 @@ async def set_queue(
 ) -> dict[str, Any]:
     """Set the playback queue (updates single source of truth)."""
     try:
-        return await service.set_queue(request.tracks, request.start_index)
+        return await service.set_queue(request.track_ids, request.start_index)
     except ServiceError as e:
         raise_for_service_error(e, "set queue")
 

@@ -36,7 +36,7 @@ describe('QueueService', () => {
       await setQueue(trackIds);
 
       expect(mockPost).toHaveBeenCalledWith('/api/player/queue', {
-        tracks: trackIds,
+        track_ids: trackIds,
         start_index: 0,
       });
     });
@@ -48,7 +48,7 @@ describe('QueueService', () => {
       await setQueue(trackIds, 2);
 
       expect(mockPost).toHaveBeenCalledWith('/api/player/queue', {
-        tracks: trackIds,
+        track_ids: trackIds,
         start_index: 2,
       });
     });
@@ -59,7 +59,7 @@ describe('QueueService', () => {
       await setQueue([42]);
 
       expect(mockPost).toHaveBeenCalledWith('/api/player/queue', {
-        tracks: [42],
+        track_ids: [42],
         start_index: 0,
       });
     });
@@ -71,7 +71,7 @@ describe('QueueService', () => {
       await setQueue(manyTracks, 50);
 
       const callArg = mockPost.mock.calls[0][1];
-      expect(callArg.tracks).toHaveLength(100);
+      expect(callArg.track_ids).toHaveLength(100);
       expect(callArg.start_index).toBe(50);
     });
 
@@ -81,7 +81,7 @@ describe('QueueService', () => {
       await setQueue([]);
 
       expect(mockPost).toHaveBeenCalledWith('/api/player/queue', {
-        tracks: [],
+        track_ids: [],
         start_index: 0,
       });
     });

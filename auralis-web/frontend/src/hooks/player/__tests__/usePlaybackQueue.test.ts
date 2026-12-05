@@ -239,7 +239,7 @@ describe('usePlaybackQueue', () => {
     });
 
     expect(mockPost).toHaveBeenCalledWith('/api/player/queue', {
-      tracks: [1, 2, 3],
+      track_ids: [1, 2, 3],
       start_index: 0,
     });
   });
@@ -271,7 +271,7 @@ describe('usePlaybackQueue', () => {
     });
 
     expect(mockPost).toHaveBeenCalledWith('/api/player/queue', {
-      tracks: [1, 2, 3],
+      track_ids: [1, 2, 3],
       start_index: 2,
     });
   });

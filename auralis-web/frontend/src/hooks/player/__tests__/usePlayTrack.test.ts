@@ -51,7 +51,7 @@ describe('usePlayTrack', () => {
 
     expect(mockPost).toHaveBeenCalledWith(
       '/api/player/queue',
-      { tracks: [42], start_index: 0 },
+      { track_ids: [42], start_index: 0 },
       expect.objectContaining({ signal: expect.any(AbortSignal) })
     );
     expect(mockStartTrack).toHaveBeenCalledWith(42);

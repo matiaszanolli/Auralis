@@ -40,7 +40,7 @@ async def get_fingerprint_queue_status() -> dict[str, Any]:
 
     Returns queue statistics including:
     - queued: Number of tracks waiting in queue
-    - processing: Track ID currently being processed (or null)
+    - processing_track_id: Track ID currently being processed (or null)
     - completed: Number of fingerprints generated
     - failed: Number of failed generation attempts
     - is_running: Whether the background worker is active
@@ -65,8 +65,8 @@ async def get_fingerprint_queue_status() -> dict[str, Any]:
             }
 
         stats = await asyncio.to_thread(queue.get_stats)
-        stats["available"] = True
-        return stats
+        processing = stats.pop("processing", None)  # the queue's own name; on the wire an id, not a count (#6485)
+        return {**stats, "processing_track_id": processing, "available": True}
 
     except Exception as e:
         # Same #3331 leak class as the HTTPException paths but via a

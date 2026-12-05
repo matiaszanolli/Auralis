@@ -53,7 +53,7 @@ export const usePlayTrack = () => {
         // #3953: only stream if the queue POST succeeded — it throws otherwise.
         await post(
           ENDPOINTS.QUEUE,
-          { tracks: [track.id], start_index: 0 },
+          { track_ids: [track.id], start_index: 0 },
           { signal: controller.signal }
         );
 

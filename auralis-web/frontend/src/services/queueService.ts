@@ -44,7 +44,7 @@ export interface QueueResponse {
  */
 export async function setQueue(trackIds: number[], startIndex: number = 0): Promise<void> {
   await post(ENDPOINTS.QUEUE, {
-    tracks: trackIds,
+    track_ids: trackIds,
     start_index: startIndex,
   });
 }

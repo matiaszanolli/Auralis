@@ -19,7 +19,7 @@ class FingerprintQueueStatusResponse(BaseModel):
     """
     available: bool = Field(description="False when the queue is absent or errored")
     queued: int | None = Field(default=None, description="Tracks waiting in the queue")
-    processing: int | None = Field(default=None, description="Track ID being processed, if any")
+    processing_track_id: int | None = Field(default=None, description="Track ID being processed, if any")
     completed: int | None = Field(default=None, description="Fingerprints generated")
     failed: int | None = Field(default=None, description="Failed generation attempts")
     started_at: str | None = Field(default=None, description="Worker start time (ISO 8601)")

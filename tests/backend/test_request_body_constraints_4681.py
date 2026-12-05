@@ -92,12 +92,12 @@ def test_out_of_range_values_are_rejected(model, payload, field):
 class TestLengthBounds:
     def test_a_pathological_queue_payload_is_refused(self):
         with pytest.raises(ValidationError):
-            SetQueueRequest(tracks=list(range(1, MAX_TRACK_ID_LIST + 2)))
+            SetQueueRequest(track_ids=list(range(1, MAX_TRACK_ID_LIST + 2)))
 
     def test_a_realistic_play_all_still_fits(self):
         """The bound must not break the frontend's real setQueue payload."""
-        request = SetQueueRequest(tracks=list(range(1, 5001)))
-        assert len(request.tracks) == 5000
+        request = SetQueueRequest(track_ids=list(range(1, 5001)))
+        assert len(request.track_ids) == 5000
 
     def test_playlist_name_length_is_bounded(self):
         with pytest.raises(ValidationError):
@@ -125,14 +125,14 @@ class TestLengthBounds:
 
 class TestValidRequestsStillPass:
     def test_queue_boundaries(self):
-        assert SetQueueRequest(tracks=[1, 2], start_index=0).start_index == 0
+        assert SetQueueRequest(track_ids=[1, 2], start_index=0).start_index == 0
         assert MoveQueueTrackRequest(from_index=0, to_index=0).to_index == 0
         assert AddTrackToQueueRequest(track_id=1, position=0).position == 0
         assert AddTrackToQueueRequest(track_id=1).position is None
         assert LoadTrackRequest(track_id=1).track_id == 1
 
     def test_an_empty_queue_is_a_legitimate_clear(self):
-        assert SetQueueRequest(tracks=[]).tracks == []
+        assert SetQueueRequest(track_ids=[]).track_ids == []
 
     def test_playlist_creation_defaults(self):
         request = CreatePlaylistRequest(name="Mix")

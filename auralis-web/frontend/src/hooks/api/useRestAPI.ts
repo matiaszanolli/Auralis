@@ -7,7 +7,7 @@
  * Usage:
  *   const api = useRestAPI();
  *   const response = await api.get<PlayerState>('/api/player/status');
- *   await api.post('/api/player/queue', { tracks: ['/music/song.wav'], start_index: 0 });
+ *   await api.post('/api/player/queue', { track_ids: [1, 2, 3], start_index: 0 });
  */
 
 import { isAbortError } from '@/utils/errorGuards';

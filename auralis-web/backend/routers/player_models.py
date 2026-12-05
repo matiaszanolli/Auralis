@@ -9,15 +9,23 @@ of routers/player.py, which re-exports every name here.
 """
 
 import math
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
 
 from player_state import TrackInfo
 from schemas import QueueIndex, QueueIndexList, RepeatMode, TrackId, TrackIdList
 
 
 class SetQueueRequest(BaseModel):
-    """Request model for setting the playback queue"""
-    tracks: TrackIdList
+    """Request model for setting the playback queue.
+
+    ``track_ids`` is the spelling every other id-list body uses (#6485). ``tracks`` is accepted as a
+    deprecated alias for one release (``track_ids`` wins when both are sent); it names a list of ids
+    here but full track objects in the responses, which is what the rename removes.
+    """
+    model_config = ConfigDict(populate_by_name=True)
+
+    track_ids: TrackIdList = Field(validation_alias=AliasChoices("track_ids", "tracks"))
     start_index: QueueIndex = 0
 
 
