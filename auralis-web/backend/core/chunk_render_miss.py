@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from core.chunk_content_profile import store_processor_profile
 from core.encoding import WAVEncoderError
 
 from .chunk_stream_state import (
@@ -123,6 +124,8 @@ def render_chunk(
         _invalidate_after_post_dsp_failure(processor, chunk_index)
         raise
     processor._dsp_state_advanced = False
+    if fallback is None:
+        store_processor_profile(processor)  # feeds /api/processing/parameters (#6468)
 
     if chunk_path:
         logger.info(f"Chunk {chunk_index} processed and saved to {Path(chunk_path).name}")

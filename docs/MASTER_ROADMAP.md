@@ -173,7 +173,7 @@ that need a decision before work starts are listed first.
 | Engine and state-manager divergence: queue pointer follows no frontend navigation, state bypasses on `load_file()`/gapless, whole-queue deep copies, four track-changing locks | #5937, #6379, #5960, #6082 |
 | Transport edge cases: `stop()` then `play()` during auto-advance, terminal ERROR after gapless, failure after audio swap, negative `start_index`, `enable_auto_mastering` does not enable the stage | #6375, #6376, #6377, #6378, #6380 |
 | Production `load_file()` decodes and fingerprints for nothing | #5708 |
-| `StreamlinedCacheWorker` does no work; `get_wav_chunk_path` has no caller | #5959, #6468 |
+| `StreamlinedCacheWorker` does no work | #5959 |
 | WebSocket handlers: rejected `play_enhanced` overwrites shared settings, seek/preset rejections omit `command`, `track_id` bounds, write-only stream state, `handle_play_normal` bookkeeping, single-flight follower polls forever, `teardown_connection` swallows cancellation | #6466, #6479, #6478, #6464, #5076, #6491, #6461 |
 | Job queue: cancelled jobs keep their slot, temp files swept only as a side effect | #6473, #6475 |
 | Upload quota cannot be released | #6453 |

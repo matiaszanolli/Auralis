@@ -51,7 +51,8 @@ window with context from a `SeekableSource`, runs the leased `HybridProcessor` t
 `AudioProcessingPipeline`, smooths level across the boundary (`level_manager.py`), trims to the
 emitted segment (`chunk_segment_extraction.py`) and writes it to the on-disk cache. The
 `chunk_*` modules are its collaborators; `chunk_streaming.py` holds the entry points
-(`process_chunk`, `process_chunk_safe`, `get_wav_chunk_path`).
+(`process_chunk`, `process_chunk_safe`), and a cache miss renders through `chunk_render_miss.py`,
+which also records the content profile `/api/processing/parameters` reports.
 
 - Analysis is whole-track, rendering is per chunk: the fingerprint and mastering targets are
   resolved once per track (`core/mastering_target_service.py`), and chunks only render against that

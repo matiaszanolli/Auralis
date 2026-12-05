@@ -1,10 +1,10 @@
 """Regression tests for unbounded chunk_idx reaching the uncached full-file-decode
 fallback (#4342).
 
-get_wav_chunk_path() only enforced chunk_index >= 0, and load_chunk_from_file's
+The chunk entry point only enforced chunk_index >= 0, and load_chunk_from_file's
 soundfile-seek-past-EOF exception path fell through to a full load_audio()
 decode of the entire file just to return 100ms of silence — a small-request ->
-large-work amplifier. get_wav_chunk_path() now rejects chunk_index >=
+large-work amplifier. process_chunk() now rejects chunk_index >=
 total_chunks up front, and load_chunk_from_file bails out on an empty/inverted
 load window before ever attempting a read, so the full-decode fallback is never
 reached for an out-of-range index.
@@ -105,7 +105,7 @@ class TestGetWavChunkPathRejectsOutOfRange:
 
         with patch("auralis.io.unified_loader.load_audio") as mock_load_audio:
             with pytest.raises(ValueError, match="out of range"):
-                processor.get_wav_chunk_path(processor.total_chunks + 100)
+                processor.process_chunk(processor.total_chunks + 100)
 
         mock_load_audio.assert_not_called()
 
@@ -121,7 +121,7 @@ class TestGetWavChunkPathRejectsOutOfRange:
         )
 
         with pytest.raises(ValueError, match="out of range"):
-            processor.get_wav_chunk_path(-1)
+            processor.process_chunk(-1)
 
     def test_valid_chunk_index_still_succeeds(self, temp_audio_dir):
         import core.chunked_processor as cp
@@ -134,7 +134,7 @@ class TestGetWavChunkPathRejectsOutOfRange:
             track_id=1, filepath=str(filepath), preset="adaptive", intensity=1.0
         )
 
-        wav_path = processor.get_wav_chunk_path(0)
+        wav_path, _audio = processor.process_chunk(0)
         assert Path(wav_path).exists()
 
 

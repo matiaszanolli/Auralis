@@ -120,7 +120,7 @@ def process_chunk_core(
     processor: "ChunkedAudioProcessor", chunk_index: int
 ) -> np.ndarray:
     """
-    Core chunk processing logic (shared by process_chunk and get_wav_chunk_path).
+    Core chunk processing logic (the DSP step of a process_chunk cache miss).
 
     DELEGATES TO: AudioProcessingPipeline.process_audio() (Phase 1 refactoring).
     This is a thin wrapper that:

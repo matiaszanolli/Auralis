@@ -2,8 +2,8 @@
 # -*- coding: utf-8 -*-
 
 """
-get_wav_chunk_path() encode+persist NaN/Inf guard (#4895)
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Chunk encode+persist NaN/Inf guard (#4895)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 ChunkedAudioProcessor had two independent encode-WAV-and-persist call paths:
 process_chunk() went through WAVEncoder.encode_and_save() (validates
@@ -14,7 +14,8 @@ which had no isfinite/empty-array check at all and would silently persist a
 NaN/Inf-poisoned WAV to the on-disk cache.
 
 Fixed by routing get_wav_chunk_path() through the same guarded
-WAVEncoder.encode_and_save() primitive process_chunk() already used.
+WAVEncoder.encode_and_save() primitive process_chunk() already used; #6468 then
+deleted get_wav_chunk_path() outright, so these tests hold the guard on process_chunk().
 
 :copyright: (C) 2026 Auralis Team
 :license: AGPL-3.0-or-later (dual-licensed, see LICENSE / COMMERCIAL_LICENSE.md)
@@ -62,67 +63,32 @@ def processor(test_audio_file):
     )
 
 
-class TestGetWavChunkPathRejectsNonFiniteAudio:
-    """The isfinite guard must apply on the get_wav_chunk_path() path too."""
+class TestProcessChunkRejectsNonFiniteAudio:
+    """A NaN/Inf render raises before anything reaches the on-disk cache."""
 
-    def test_nan_audio_raises_value_error_not_silent_write(self, processor):
-        nan_chunk = np.full((4410, 2), np.nan, dtype=np.float32)
+    @pytest.mark.parametrize("value", [np.nan, np.inf])
+    def test_non_finite_audio_raises_instead_of_writing(self, processor, value):
+        bad_chunk = np.full((4410, 2), value, dtype=np.float32)
 
-        with patch.object(processor, "_process_chunk_core", return_value=nan_chunk), \
+        with patch.object(processor, "_process_chunk_core", return_value=bad_chunk), \
              patch(
                  "core.chunk_segment_extraction.extract_chunk_segment",
-                 return_value=nan_chunk,
-             ):
-            with pytest.raises(ValueError, match="non-finite"):
-                processor.get_wav_chunk_path(0)
-
-        wav_chunk_path = processor._get_chunk_path(0)
-        assert not wav_chunk_path.exists(), (
-            "a NaN-poisoned WAV was written to the on-disk cache instead of "
-            "raising before the write"
-        )
-
-    def test_inf_audio_raises_value_error_not_silent_write(self, processor):
-        inf_chunk = np.full((4410, 2), np.inf, dtype=np.float32)
-
-        with patch.object(processor, "_process_chunk_core", return_value=inf_chunk), \
-             patch(
-                 "core.chunk_segment_extraction.extract_chunk_segment",
-                 return_value=inf_chunk,
-             ):
-            with pytest.raises(ValueError, match="non-finite"):
-                processor.get_wav_chunk_path(0)
-
-        wav_chunk_path = processor._get_chunk_path(0)
-        assert not wav_chunk_path.exists()
-
-    def test_process_chunk_has_the_same_guard(self, processor):
-        """Confirms process_chunk() already rejected this — the regression
-        this test guards is get_wav_chunk_path() lacking parity with it."""
-        nan_chunk = np.full((4410, 2), np.nan, dtype=np.float32)
-
-        with patch.object(processor, "_process_chunk_core", return_value=nan_chunk), \
-             patch(
-                 "core.chunk_segment_extraction.extract_chunk_segment",
-                 return_value=nan_chunk,
+                 return_value=bad_chunk,
              ):
             with pytest.raises(ValueError, match="non-finite"):
                 processor.process_chunk(0)
 
+        assert not processor._get_chunk_path(0).exists(), (
+            "a non-finite WAV was written to the on-disk cache instead of raising before the write"
+        )
 
-class TestGetWavChunkPathStillEncodesFiniteAudio:
-    """Regression guard: normal audio must still produce a valid WAV via
-    both call paths, byte-identical in the samples they carry."""
 
-    def test_finite_audio_round_trips_through_get_wav_chunk_path(self, processor):
-        wav_chunk_path = Path(processor.get_wav_chunk_path(0))
-        assert wav_chunk_path.exists()
-        assert wav_chunk_path.stat().st_size > 44  # more than just a WAV header
-
-    def test_process_chunk_and_get_wav_chunk_path_produce_playable_audio(self, processor):
+class TestProcessChunkStillEncodesFiniteAudio:
+    def test_finite_audio_round_trips_to_a_playable_wav(self, processor):
         from auralis.io.unified_loader import load_audio
 
-        process_chunk_path, _ = processor.process_chunk(0)
-        audio, sr = load_audio(process_chunk_path)
+        chunk_path, _ = processor.process_chunk(0)
+        assert Path(chunk_path).stat().st_size > 44  # more than just a WAV header
+        audio, sr = load_audio(chunk_path)
         assert np.isfinite(audio).all()
         assert sr == processor.sample_rate

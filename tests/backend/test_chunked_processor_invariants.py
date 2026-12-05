@@ -510,28 +510,6 @@ def test_process_chunk_reuses_on_disk_wav_with_empty_memory_cache(processor, tes
     assert path2 == path1, "Must serve the existing on-disk WAV, not a reprocessed one"
 
 
-@pytest.mark.integration
-def test_process_chunk_and_get_wav_chunk_path_share_one_cache_key(processor):
-    """
-    INVARIANT (#4792): a chunk cached via process_chunk() must be visible to
-    get_wav_chunk_path() and vice versa — they used to derive two different
-    cache-dict keys (get_chunk_cache_key vs get_wav_cache_key) for what is
-    the exact same on-disk WAV file, so a hit under one was invisible to the
-    other.
-    """
-    from unittest.mock import patch
-
-    process_chunk_path, _ = processor.process_chunk(0)
-
-    with patch(
-        "core.audio_processing_pipeline.AudioProcessingPipeline.process_audio"
-    ) as mock_process_audio:
-        wav_chunk_path = processor.get_wav_chunk_path(0)
-
-    mock_process_audio.assert_not_called()
-    assert wav_chunk_path == process_chunk_path
-
-
 # ============================================================================
 # Level Smoothing Invariant Tests (P1 Priority)
 # ============================================================================

@@ -169,8 +169,6 @@ class ChunkedAudioProcessor(StreamProcessorLeaseMixin):
         # durable success or invalidates the pooled processor (#5274).
         self._dsp_state_advanced = False
         self._dsp_fallback: str | None = None  # why the last render is a DSP fallback, not a mastered chunk (#6444)
-        # Serialises get_wav_chunk_path()'s check→process→cache cycle per chunk.
-        self._sync_cache_lock = threading.Lock()
 
         # Weighted mastering-profile recommendation cache (real-time UI display).
         self.mastering_recommendation: MasteringRecommendation | None = None
@@ -242,7 +240,7 @@ class ChunkedAudioProcessor(StreamProcessorLeaseMixin):
         return chunk_render.smooth_level_transition(self, chunk, chunk_index)
 
     def _process_chunk_core(self, chunk_index: int) -> np.ndarray:
-        """Shared core of process_chunk/get_wav_chunk_path. Delegates to chunk_render (#4245)."""
+        """The DSP step of a process_chunk cache miss. Delegates to chunk_render (#4245)."""
         return chunk_render.process_chunk_core(self, chunk_index)
 
     def process_chunk(
@@ -263,7 +261,3 @@ class ChunkedAudioProcessor(StreamProcessorLeaseMixin):
     def get_mastering_recommendation(self, confidence_threshold: float = 0.4) -> Any | None:
         """Weighted mastering profile recommendation. Delegates to chunk_mastering (#4245)."""
         return compute_mastering_recommendation(self, confidence_threshold)
-
-    def get_wav_chunk_path(self, chunk_index: int) -> str:
-        """PRIMARY output method: process a chunk directly to WAV. Delegates to chunk_streaming (#4245)."""
-        return chunk_streaming.get_wav_chunk_path(self, chunk_index)

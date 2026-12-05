@@ -49,11 +49,10 @@ class ChunkCacheManager(ChunkDiskPruneMixin):
     "{track}_{sig}_" and "{track}_{sig}_{preset}_{intensity}_" prefixes
     still match every chunk of a track.
 
-    One key format, deliberately: both process_chunk() and
-    get_wav_chunk_path() in ChunkedAudioProcessor resolve to the exact same
-    on-disk file via WAVEncoder.get_chunk_path(), so a second WAV-specific
-    key would make a hit recorded by one caller invisible to the other and
-    leave the on-disk tier write-only from process_chunk()'s side (#4792).
+    One key format, deliberately: process_chunk()'s in-memory and on-disk
+    tiers resolve to the exact same file via WAVEncoder.get_chunk_path(), so
+    a second WAV-specific key would make a hit recorded under one invisible
+    to the other (#4792).
     Do not split get_chunk_cache_key.
 
     The cache dictionary is shared across instances and typically lives in

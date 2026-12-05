@@ -4,12 +4,11 @@
 a look-ahead chunk was already rendering could not stop the executor thread,
 which then wrote the chunk to the durable, stream-identity-less on-disk cache
 with gain smoothed against the abandoned stream's LevelManager — and a later
-disk hit is never re-smoothed (#4669). Both rendering entry points now re-check
-the event right before the durable write.
+disk hit is never re-smoothed (#4669). The render path re-checks the event right
+before the durable write.
 """
 
 import threading
-from pathlib import Path
 from unittest.mock import Mock
 
 import numpy as np
@@ -17,7 +16,7 @@ import pytest
 
 # tests/backend/conftest.py puts auralis-web/backend on sys.path.
 from core import chunk_streaming
-from core.chunk_streaming import ChunkCancelledError
+from core.chunk_stream_state import ChunkCancelledError
 from tests.backend.test_chunk_dsp_cancellation_4815 import _make_processor
 
 
@@ -35,10 +34,7 @@ def _rendering_processor(event: threading.Event, *, cancel_during_dsp: bool) -> 
     processor.total_duration = 15.0
     processor.file_signature = "sig"
     processor._dsp_fallback = None
-    processor._sync_cache_lock = threading.RLock()
-    processor._get_chunk_path = Mock(return_value=Path("/tmp/v4_track_1_chunk_1.wav"))
     processor._wav_encoder.encode_and_save_from_path = Mock(return_value="/tmp/chunk_1.wav")
-    processor._wav_encoder.encode_and_save = Mock()
     processor._path_cache.store = Mock()
     processor._processor_factory.discard_lease = Mock()
 
@@ -54,7 +50,6 @@ def _rendering_processor(event: threading.Event, *, cancel_during_dsp: bool) -> 
 
 def _assert_nothing_persisted(processor: Mock) -> None:
     processor._wav_encoder.encode_and_save_from_path.assert_not_called()
-    processor._wav_encoder.encode_and_save.assert_not_called()
     processor._path_cache.store.assert_not_called()
 
 
@@ -87,33 +82,13 @@ class TestProcessChunk:
         assert path == "/tmp/chunk_1.wav"
         processor._path_cache.store.assert_called_once_with(1, "/tmp/chunk_1.wav")
 
-
-class TestGetWavChunkPath:
-    def test_render_cancelled_mid_dsp_is_not_persisted(self):
-        processor = _rendering_processor(threading.Event(), cancel_during_dsp=True)
-
-        with pytest.raises(ChunkCancelledError):
-            chunk_streaming.get_wav_chunk_path(processor, chunk_index=1)
-
-        _assert_nothing_persisted(processor)
-        processor._processor_factory.discard_lease.assert_not_called()
-
     def test_already_cancelled_stream_skips_dsp(self):
         event = threading.Event()
         event.set()
         processor = _rendering_processor(event, cancel_during_dsp=False)
 
         with pytest.raises(ChunkCancelledError):
-            chunk_streaming.get_wav_chunk_path(processor, chunk_index=1)
+            chunk_streaming.process_chunk(processor, chunk_index=1, locked=False)
 
         processor._process_chunk_core.assert_not_called()
         _assert_nothing_persisted(processor)
-
-    def test_uncancelled_render_is_still_persisted(self):
-        processor = _rendering_processor(threading.Event(), cancel_during_dsp=False)
-
-        path = chunk_streaming.get_wav_chunk_path(processor, chunk_index=1)
-
-        assert path == "/tmp/v4_track_1_chunk_1.wav"
-        processor._wav_encoder.encode_and_save.assert_called_once()
-        processor._path_cache.store.assert_called_once()

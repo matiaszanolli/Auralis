@@ -29,7 +29,7 @@ import pytest
 
 # tests/backend/conftest.py puts auralis-web/backend on sys.path.
 from core import chunk_streaming
-from core.chunk_streaming import ChunkCancelledError
+from core.chunk_stream_state import ChunkCancelledError
 from core.audio_stream_controller import AudioStreamController, ws_id as _ws_id
 from ws_handlers.context import StreamState
 from ws_handlers.playback_commands import _cancel_prior_task

@@ -17,7 +17,6 @@ _ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_ROOT / "auralis-web" / "backend"))
 
 from core.audio_processing_pipeline import AudioProcessingPipeline  # noqa: E402
-from core.chunk_stream_state import DspFallbackError  # noqa: E402
 from core.chunked_processor import ChunkedAudioProcessor  # noqa: E402
 
 from auralis.io.saver import save as save_audio  # noqa: E402
@@ -97,19 +96,6 @@ def test_a_chunk_that_trims_to_nothing_is_not_persisted(processor):
     assert audio.shape[0] > 0
     assert processor._lookup_cached_chunk(0) is None
     assert not processor._get_chunk_path(0).exists()
-
-
-def test_get_wav_chunk_path_refuses_to_publish_a_fallback_as_the_durable_file(processor):
-    broken = MagicMock()
-    broken.process.side_effect = lambda audio: None
-
-    with patch.object(processor, "hybrid_processor", return_value=broken):
-        with pytest.raises(DspFallbackError):
-            processor.get_wav_chunk_path(0)
-
-    assert not processor._get_chunk_path(0).exists()
-    assert processor._lookup_cached_chunk(0) is None
-    assert processor.processor is None, "the leased processor was not discarded"
 
 
 class TestApplyEnhancementReportsFallbacks:

@@ -1,9 +1,7 @@
 """Regression tests for the unsynchronized _last_content_profiles write (#4341).
 
-ChunkedAudioProcessor.get_wav_chunk_path wrote the module-global
-_last_content_profiles[self.preset.lower()] with no lock — the write sat
-AFTER the `with self._sync_cache_lock:` block closed, while it runs inside
-asyncio.to_thread workers across concurrent streams. The visualizer endpoint
+The chunk render wrote the module-global _last_content_profiles[preset] with
+no lock, from asyncio.to_thread workers across concurrent streams. The visualizer endpoint
 (get_last_content_profile) reads the same dict from the event-loop thread.
 Both sites are now guarded by a dedicated module-level _last_content_profiles_lock.
 """
@@ -120,9 +118,9 @@ class TestReadWriteGuarded:
 
 
 class TestEndToEndWriteSite:
-    """Exercise the real get_wav_chunk_path write site (not just the module
-    dict directly), confirming it still populates _last_content_profiles
-    end-to-end after the locking change."""
+    """The live render path (process_chunk -> render_chunk) populates the profile the
+    /api/processing/parameters endpoint reads (#6468). It used to be written only by
+    get_wav_chunk_path, which nothing in production called, so live playback left it empty."""
 
     @pytest.fixture
     def temp_audio_dir(self):
@@ -130,10 +128,11 @@ class TestEndToEndWriteSite:
         yield temp_dir
         shutil.rmtree(temp_dir, ignore_errors=True)
 
-    def test_get_wav_chunk_path_populates_last_content_profile(self, temp_audio_dir):
+    def test_process_chunk_populates_last_content_profile(self, temp_audio_dir, monkeypatch):
         import core.chunked_processor as cp
         import core.chunk_content_profile as ccp
 
+        monkeypatch.setattr(ccp, "_last_content_profiles", {})
         audio = _create_test_audio(2.0)
         filepath = temp_audio_dir / "test_audio.wav"
         save_audio(str(filepath), audio, 44100, subtype='PCM_16')
@@ -141,14 +140,26 @@ class TestEndToEndWriteSite:
         processor = cp.ChunkedAudioProcessor(
             track_id=1, filepath=str(filepath), preset="adaptive", intensity=1.0
         )
+        processor.process_chunk(0)
 
-        processor.get_wav_chunk_path(0)
+        stored = ccp.get_last_content_profile("adaptive")
+        assert isinstance(stored, dict) and stored
+        assert stored == processor.processor.last_content_profile
 
-        # The real HybridProcessor sets its own last_content_profile during
-        # processing (whatever stub we set beforehand gets overwritten), so
-        # just confirm the write site populated the module dict end-to-end.
-        if processor.processor is not None and getattr(
-            processor.processor, 'last_content_profile', None
-        ):
-            stored = ccp.get_last_content_profile("adaptive")
-            assert isinstance(stored, dict)
+    def test_a_dsp_fallback_does_not_publish_a_profile(self, monkeypatch):
+        import core.chunk_content_profile as ccp
+        from core.chunk_render_miss import render_chunk
+        from unittest.mock import Mock
+
+        monkeypatch.setattr(ccp, "_last_content_profiles", {})
+        processor = Mock()
+        processor.preset = "adaptive"
+        processor.processor.last_content_profile = {"genre": "rock"}
+        processor._dsp_fallback = "non-finite"
+        processor._process_chunk_core.return_value = np.zeros((4410, 2), dtype=np.float32)
+        processor._cancel_event = None
+        processor._smooth_level_transition.side_effect = lambda chunk, _i: chunk
+
+        render_chunk(processor, 0)
+
+        assert ccp.get_last_content_profile("adaptive") is None

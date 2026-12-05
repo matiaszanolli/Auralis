@@ -60,3 +60,16 @@ def get_last_content_profile(preset: str) -> dict[str, Any] | None:
     if isinstance(value, dict):
         return value
     return None
+
+
+def store_processor_profile(chunked: Any) -> None:
+    """Record the content profile a ChunkedAudioProcessor's DSP just used, under its preset.
+
+    Called by the live render path (``chunk_render_miss.render_chunk``) after a mastered, non-fallback
+    render, so ``/api/processing/parameters`` reflects what playback is doing (#6468); it was only
+    ever written by a second render pipeline that nothing in production called.
+    """
+    hybrid = getattr(chunked, 'processor', None)
+    profile = getattr(hybrid, 'last_content_profile', None) if hybrid is not None else None
+    if profile and chunked.preset is not None:
+        store_content_profile(chunked.preset, profile)
