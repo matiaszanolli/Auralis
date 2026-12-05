@@ -1,11 +1,11 @@
 /**
- * A row's context menu must not drive the listbox or the row selection (#6024)
+ * A row's context menu must not drive the grid or the row selection (#6024)
  * ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
  *
  * TrackRow renders <ContextMenu> (a MUI Menu portalled to document.body) as a
- * sibling of its row, so it sits inside the listbox in the REACT tree. React
+ * sibling of its row, so it sits inside the grid in the REACT tree. React
  * synthetic events bubble along that tree, not the DOM, so every keydown and click
- * in the open menu reached the listbox's arrow-key handler (stealing focus into the
+ * in the open menu reached the grid's arrow-key handler (stealing focus into the
  * list) and the row container's click handler (toggling selection).
  */
 
@@ -48,12 +48,12 @@ function renderList(onToggleSelect = vi.fn()) {
 }
 
 function openMenuOnFirstRow() {
-  fireEvent.contextMenu(screen.getByRole('option', { name: /Track 1/ }));
+  fireEvent.contextMenu(screen.getByRole('row', { name: /Track 1/ }));
   return screen.getByRole('menu');
 }
 
 describe('context menu events do not leak into the track list', () => {
-  it('arrow keys inside the open menu do not move focus into the listbox', () => {
+  it('arrow keys inside the open menu do not move focus into the grid', () => {
     renderList();
     const menu = openMenuOnFirstRow();
     const item = within(menu).getAllByRole('menuitem')[0];
@@ -61,7 +61,7 @@ describe('context menu events do not leak into the track list', () => {
     fireEvent.keyDown(item, { key: 'ArrowDown' });
     fireEvent.keyDown(item, { key: 'End' });
 
-    const rows = screen.getAllByRole('option', { hidden: true });
+    const rows = screen.getAllByRole('row', { hidden: true });
     expect(rows.every((row) => row !== document.activeElement)).toBe(true);
     // The roving stop did not move off the first row.
     expect(rows[0]).toHaveAttribute('tabindex', '0');
@@ -78,20 +78,20 @@ describe('context menu events do not leak into the track list', () => {
     expect(onToggleSelect).not.toHaveBeenCalled();
   });
 
-  it('keyboard navigation inside the listbox still works', () => {
+  it('keyboard navigation inside the grid still works', () => {
     renderList();
-    const first = screen.getByRole('option', { name: /Track 1/ });
+    const first = screen.getByRole('row', { name: /Track 1/ });
     first.focus();
 
     fireEvent.keyDown(first, { key: 'ArrowDown' });
 
-    expect(screen.getByRole('option', { name: /Track 2/ })).toHaveAttribute('tabindex', '0');
+    expect(screen.getByRole('row', { name: /Track 2/ })).toHaveAttribute('tabindex', '0');
   });
 
   it('clicking a row still toggles its selection', () => {
     const onToggleSelect = renderList();
 
-    fireEvent.click(screen.getByRole('option', { name: /Track 2/ }));
+    fireEvent.click(screen.getByRole('row', { name: /Track 2/ }));
 
     expect(onToggleSelect).toHaveBeenCalledTimes(1);
   });

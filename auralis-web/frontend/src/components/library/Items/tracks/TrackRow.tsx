@@ -1,4 +1,5 @@
-import { KeyboardEvent, memo } from 'react';
+import { KeyboardEvent, MouseEvent, ReactNode, memo } from 'react';
+import { Box } from '@mui/material';
 import MoreVert from '@mui/icons-material/MoreVert';
 import { ContextMenu } from '@/components/shared/ContextMenu';
 import {
@@ -8,6 +9,7 @@ import {
   TrackNumber,
   MoreButton,
 } from './TrackRow.styles';
+import { SelectableContainer, TrackContainer } from './SelectableTrackRow.styles';
 import TrackRowPlayButton from './TrackRowPlayButton';
 import TrackRowAlbumArt from './TrackRowAlbumArt';
 import TrackRowMetadata from './TrackRowMetadata';
@@ -27,15 +29,15 @@ interface TrackRowProps {
   /** Batch-selection state (#5011) — reflected as aria-selected, distinct
    *  from roving-tabindex focus below. */
   isSelected?: boolean;
-  /** Roving-tabindex focus stop (#5011): exactly one row in the listbox is
+  /** Roving-tabindex focus stop (#5011): exactly one row in the grid is
    *  tabIndex=0 at a time; the rest are -1 so Tab enters/exits the list in
-   *  one stop while ArrowUp/ArrowDown/Home/End move focus between options,
-   *  per the WAI-ARIA APG listbox pattern. Defaults to 0 for callers (e.g.
-   *  existing tests) that don't manage roving focus. */
+   *  one stop while the arrow keys move focus (useTrackGridNavigation).
+   *  Defaults to 0 for callers (e.g. existing tests) that don't manage it. */
   tabIndex?: number;
-  /** Size of the whole list, for aria-setsize/aria-posinset: a virtualized listbox mounts only
-   *  the visible rows, so AT cannot count the rest (#5672). */
-  setSize?: number;
+  /** The batch-selection checkbox, rendered as the row's first cell. */
+  selectionControl?: ReactNode;
+  /** Click anywhere on the row frame, including around the track (selection). */
+  onFrameClick?: (event: MouseEvent) => void;
   onPlay: (trackId: number) => void;
   onPause?: () => void;
   onDoubleClick?: (trackId: number) => void;
@@ -55,7 +57,8 @@ const TrackRowComponent = ({
   isCurrent = false,
   isSelected = false,
   tabIndex = 0,
-  setSize,
+  selectionControl,
+  onFrameClick,
   onPlay,
   onPause,
   onDoubleClick,
@@ -118,27 +121,26 @@ const TrackRowComponent = ({
 
   return (
     <>
-      <RowContainer
+      {/* The grid row (#6409): it takes the focus and owns every cell, the checkbox included. */}
+      <SelectableContainer
+        isSelected={isSelected}
         tabIndex={tabIndex}
-        role="option"
-        // The label replaces the option's content for AT, so the playing state
-        // must be in it as well as in aria-current (#6068).
+        role="row"
+        // The label names the row for AT, so the playing state must be in it
+        // as well as in aria-current (#6068).
         aria-label={`${track.title} by ${track.artist}${isCurrent ? ', now playing' : ''}`}
         aria-current={isCurrent ? 'true' : undefined}
         aria-selected={isSelected}
-        aria-setsize={setSize}
-        aria-posinset={setSize === undefined ? undefined : index + 1}
+        aria-rowindex={index + 1}
         data-track-index={index}
-        iscurrent={isCurrentStr}
-        onClick={handleRowClick}
-        onDoubleClick={handleRowDoubleClick}
+        onClick={onFrameClick}
         onContextMenu={handleTrackContextMenu}
         onKeyDown={(e: KeyboardEvent) => {
-          // Keydown from the nested Play/More buttons bubbles to the row.
-          // Their keyboard activation must reach the buttons themselves
-          // (#5658) — only Enter/Space on the row starts playback.
+          // Keydown from the row's controls bubbles here. Their keyboard
+          // activation must reach the controls themselves (#5658) — only
+          // Enter/Space on the row starts playback.
           if (e.target !== e.currentTarget) return;
-          // Ctrl/Cmd+Space toggles selection (the list handles it), it does not play (#6409).
+          // Ctrl/Cmd+Space toggles selection (the grid handles it), it does not play (#6409).
           if (e.key === ' ' && (e.ctrlKey || e.metaKey)) return;
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
@@ -146,50 +148,65 @@ const TrackRowComponent = ({
           }
         }}
       >
-        {isCurrent && <ActiveIndicator />}
+        {selectionControl && (
+          <Box role="gridcell" aria-colindex={1} sx={{ display: 'flex' }}>
+            {selectionControl}
+          </Box>
+        )}
+        <TrackContainer>
+          <RowContainer
+            iscurrent={isCurrentStr}
+            onClick={handleRowClick}
+            onDoubleClick={handleRowDoubleClick}
+          >
+            {isCurrent && <ActiveIndicator />}
 
-        {/* Track Number / Play Button */}
-        <TrackNumberBox>
-          <TrackNumber className="track-number" iscurrent={isCurrentStr}>
-            {index + 1}
-          </TrackNumber>
-          <TrackRowPlayButton
-            isCurrent={isCurrent}
-            isPlaying={isPlaying}
-            onClick={handlePlayClick}
-            trackTitle={track.title}
-          />
-        </TrackNumberBox>
+            {/* Track Number / Play Button */}
+            <TrackNumberBox role="gridcell" aria-colindex={2}>
+              <TrackNumber className="track-number" iscurrent={isCurrentStr}>
+                {index + 1}
+              </TrackNumber>
+              <TrackRowPlayButton
+                isCurrent={isCurrent}
+                isPlaying={isPlaying}
+                onClick={handlePlayClick}
+                trackTitle={track.title}
+              />
+            </TrackNumberBox>
 
-        {/* Album Art Thumbnail */}
-        <TrackRowAlbumArt
-          albumArt={rowArtworkUrl}
-          title={track.title}
-          album={track.album}
-          shouldShowImage={shouldShowImage(rowArtworkUrl)}
-          onImageError={handleImageError}
-        />
+            {/* Album Art Thumbnail */}
+            <TrackRowAlbumArt
+              albumArt={rowArtworkUrl}
+              title={track.title}
+              album={track.album}
+              shouldShowImage={shouldShowImage(rowArtworkUrl)}
+              onImageError={handleImageError}
+            />
 
-        {/* Track Metadata - Title, Artist, Album, Duration */}
-        <TrackRowMetadata
-          title={track.title}
-          artist={track.artist}
-          album={track.album}
-          duration={formatDuration(track.duration)}
-          isCurrent={isCurrent}
-        />
+            {/* Track Metadata - Title, Artist, Album, Duration */}
+            <TrackRowMetadata
+              title={track.title}
+              artist={track.artist}
+              album={track.album}
+              duration={formatDuration(track.duration)}
+              isCurrent={isCurrent}
+            />
 
-        {/* More Button */}
-        <MoreButton
-          className="more-button"
-          onClick={handleMoreClick}
-          size="small"
-          aria-label={`More options for ${track.title}`}
-          tabIndex={-1} // the option's ContextMenu / Shift+F10 opens the same menu (#6409)
-        >
-          <MoreVert />
-        </MoreButton>
-      </RowContainer>
+            {/* More Button */}
+            <Box role="gridcell" aria-colindex={6} sx={{ display: 'flex', flexShrink: 0 }}>
+              <MoreButton
+                className="more-button"
+                onClick={handleMoreClick}
+                size="small"
+                aria-label={`More options for ${track.title}`}
+                tabIndex={-1} // reached with the arrow keys, not Tab (#6409)
+              >
+                <MoreVert />
+              </MoreButton>
+            </Box>
+          </RowContainer>
+        </TrackContainer>
+      </SelectableContainer>
 
       {/* Unified Track Context Menu */}
       <ContextMenu

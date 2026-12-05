@@ -15,6 +15,8 @@ import {
  * itself, not the global shortcut table, so they are listed here rather than derived.
  */
 const TRACK_LIST_KEYS: ReadonlyArray<readonly [description: string, keys: string]> = [
+  ['Move between tracks', '↑ / ↓'],
+  ['Reach the focused track\'s checkbox, Play and More controls', '← / →'],
   ['Play the focused track', 'Enter'],
   ['Select or deselect the focused track', 'Ctrl/⌘ + Space'],
   ['Open the focused track\'s menu', 'Shift + F10'],

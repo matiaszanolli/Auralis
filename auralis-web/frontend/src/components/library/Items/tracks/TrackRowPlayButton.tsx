@@ -26,7 +26,7 @@ const TrackRowPlayButtonComponent = ({
   const label = trackTitle ? `${action} ${trackTitle}` : action;
 
   return (
-    // tabIndex -1 (#6409): Enter on the focused option plays; the listbox is one Tab stop.
+    // tabIndex -1 (#6409): Enter on the focused row plays; the grid is one Tab stop.
     <PlayButton onClick={onClick} size="small" className="play-button" aria-label={label} tabIndex={-1}>
       {isCurrent && isPlaying ? <Pause /> : <PlayArrow />}
     </PlayButton>

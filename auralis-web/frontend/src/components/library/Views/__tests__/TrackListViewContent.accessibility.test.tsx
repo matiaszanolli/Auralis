@@ -13,7 +13,7 @@ vi.mock('@tanstack/react-virtual', () => ({
 
 vi.mock('@/components/library/Items/tracks/SelectableTrackRow', () => ({
   default: ({ track }: { track: LibraryTrack }) => (
-    <div role="option" aria-label={`${track.title} by ${track.artist}`} />
+    <div role="row" aria-label={`${track.title} by ${track.artist}`} />
   ),
 }));
 
@@ -27,7 +27,7 @@ const track = {
 } as LibraryTrack;
 
 describe('TrackListViewContent accessibility', () => {
-  it('owns every track option with a labelled listbox (#4906)', () => {
+  it('owns every track row with a labelled grid (#4906)', () => {
     render(
       <TrackListViewContent
         tracks={[track]}
@@ -44,9 +44,10 @@ describe('TrackListViewContent accessibility', () => {
       />
     );
 
-    const listbox = screen.getByRole('listbox', { name: 'Track list' });
-    const option = screen.getByRole('option', { name: 'Semantic Song by Accessible Artist' });
-    expect(listbox).toContainElement(option);
-    expect(listbox).toHaveAttribute('aria-multiselectable', 'true');
+    const grid = screen.getByRole('grid', { name: 'Track list' });
+    const row = screen.getByRole('row', { name: 'Semantic Song by Accessible Artist' });
+    expect(grid).toContainElement(row);
+    expect(grid).toHaveAttribute('aria-multiselectable', 'true');
+    expect(grid).toHaveAttribute('aria-rowcount', '1');
   });
 });

@@ -18,7 +18,7 @@
 
 import { MouseEvent, memo, useCallback } from 'react';
 import TrackRow from './TrackRow';
-import { SelectableContainer, StyledCheckbox, TrackContainer } from './SelectableTrackRow.styles';
+import { StyledCheckbox } from './SelectableTrackRow.styles';
 import { useTrackRowSelection } from './useTrackRowSelection';
 
 import type { LibraryTrack as Track } from '@/types/domain';
@@ -29,8 +29,6 @@ interface SelectableTrackRowProps {
   isSelected: boolean;
   /** Roving-tabindex focus stop (#5011) — see TrackRow's doc. */
   tabIndex?: number;
-  /** Whole-list size for aria-setsize — see TrackRow (#5672). */
-  setSize?: number;
   onToggleSelect: (trackId: number, event: MouseEvent) => void;
   isPlaying?: boolean;
   isCurrent?: boolean;
@@ -45,7 +43,6 @@ const SelectableTrackRow = ({
   index,
   isSelected,
   tabIndex,
-  setSize,
   onToggleSelect,
   isPlaying,
   isCurrent,
@@ -66,35 +63,29 @@ const SelectableTrackRow = ({
   });
 
   return (
-    <SelectableContainer
+    <TrackRow
+      track={track}
+      index={index}
+      isPlaying={isPlaying}
+      isCurrent={isCurrent}
       isSelected={isSelected}
-      onClick={handleContainerClick}
-    >
-      <StyledCheckbox
-        className={`selection-checkbox ${isSelected ? 'visible' : ''}`}
-        checked={isSelected}
-        onClick={handleCheckboxClick}
-        size="small"
-        // Pointer-only (#6409): the listbox is one Tab stop, and Ctrl/Cmd+Space on the focused
-        // option toggles selection, so a checkbox that is not an option is hidden from AT.
-        slotProps={{ input: { 'aria-label': `Select ${track.title}`, tabIndex: -1, 'aria-hidden': true } }}
-      />
-      <TrackContainer>
-        <TrackRow
-          track={track}
-          index={index}
-          isPlaying={isPlaying}
-          isCurrent={isCurrent}
-          isSelected={isSelected}
-          tabIndex={tabIndex}
-          setSize={setSize}
-          onPlay={onPlay}
-          onPause={onPause}
-          onEditMetadata={onEditMetadata}
-          onFindSimilar={onFindSimilar}
+      tabIndex={tabIndex}
+      onPlay={onPlay}
+      onPause={onPause}
+      onEditMetadata={onEditMetadata}
+      onFindSimilar={onFindSimilar}
+      onFrameClick={handleContainerClick}
+      selectionControl={
+        <StyledCheckbox
+          className={`selection-checkbox ${isSelected ? 'visible' : ''}`}
+          checked={isSelected}
+          onClick={handleCheckboxClick}
+          size="small"
+          // Out of the Tab order (#6409): ArrowRight from the row reaches it.
+          slotProps={{ input: { 'aria-label': `Select ${track.title}`, tabIndex: -1 } }}
         />
-      </TrackContainer>
-    </SelectableContainer>
+      }
+    />
   );
 };
 

@@ -3,7 +3,7 @@
  *
  * The roving tabIndex=0 sat on activeIndex (initially 0). After wheel/scrollbar
  * scrolling unmounted that row, every mounted row was tabIndex=-1 and Tab
- * skipped the whole listbox.
+ * skipped the whole list.
  */
 
 import { describe, it, expect, vi } from 'vitest';
@@ -49,7 +49,7 @@ function list() {
   );
 }
 
-const tabStops = () => screen.getAllByRole('option').filter((o) => o.getAttribute('tabindex') === '0');
+const tabStops = () => screen.getAllByRole('row').filter((o) => o.getAttribute('tabindex') === '0');
 
 describe('TrackListViewContent tab stop after scrolling (#6069)', () => {
   it('has one tab stop on the first row while the active row is mounted', () => {

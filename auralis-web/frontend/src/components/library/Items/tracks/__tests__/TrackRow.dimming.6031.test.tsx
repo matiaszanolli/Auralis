@@ -34,7 +34,7 @@ describe('TrackRow dimming (#6031)', () => {
     const css = emotionCss();
 
     expect(css).toMatch(/:hover \.track-row-art\{[^}]*opacity:1/);
-    expect(css).toMatch(/:focus-within \.track-row-art\{[^}]*opacity:1/);
+    expect(css).toMatch(/:focus-within [^{]*\.track-row-art\{[^}]*opacity:1/);
   });
 
   it('adds no opacity to the artist or album text', () => {

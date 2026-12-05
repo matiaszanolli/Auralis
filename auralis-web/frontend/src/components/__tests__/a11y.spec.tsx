@@ -140,7 +140,7 @@ vi.mock('@tanstack/react-virtual', () => ({
 }));
 
 describe('a11y: track list (#6409)', () => {
-  it('the listbox owns only options (no stray checkbox child)', async () => {
+  it('has no violations: row controls sit in gridcells, not inside an option', async () => {
     const tracks = Array.from({ length: 5 }, (_, i) => ({
       id: i + 1, title: `Track ${i + 1}`, artist: 'A', album: 'B', duration: 180,
       filepath: `/music/${i + 1}.flac`,
@@ -160,9 +160,7 @@ describe('a11y: track list (#6409)', () => {
         onEditMetadata={vi.fn()}
       />
     );
-    const violations = await getA11yViolations(container);
-
-    expect(violations.map((v) => v.id)).not.toContain('aria-required-children');
+    await expectNoA11yViolations(container);
   });
 });
 

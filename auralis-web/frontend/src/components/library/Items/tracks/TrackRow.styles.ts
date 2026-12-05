@@ -89,12 +89,12 @@ export const RowContainer = styled(Box)<{ iscurrent?: string }>(
       transform: 'translateX(2px) scale(0.995)',
     },
 
-    // Keyboard focus ring (fixes #2805: WCAG 2.1.1 keyboard accessibility)
-    '&:focus-visible': {
+    // Keyboard focus ring (#2805, WCAG 2.1.1). The grid row around this box takes the focus.
+    '[role="row"]:focus-visible &': {
       outline: `2px solid ${themeVars.accent}`,
       outlineOffset: '2px',
     },
-    '&:focus-within .track-row-art': {  // keyboard focus undims like hover (#6031)
+    '[role="row"]:focus-within & .track-row-art': {  // keyboard focus undims like hover (#6031)
       opacity: 1,
     },
   })

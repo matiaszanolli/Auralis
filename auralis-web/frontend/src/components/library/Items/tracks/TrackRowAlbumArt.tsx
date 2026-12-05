@@ -24,7 +24,8 @@ const TrackRowAlbumArtComponent = ({
   onImageError,
 }: TrackRowAlbumArtProps) => {
   return (
-    <AlbumArtThumbnail className="track-row-art">
+    // Decorative: the row and its title cell already name the track.
+    <AlbumArtThumbnail className="track-row-art" aria-hidden="true">
       {shouldShowImage && albumArt ? (
         <img src={albumArt} alt={album || title} onError={onImageError} loading="lazy" />
       ) : (

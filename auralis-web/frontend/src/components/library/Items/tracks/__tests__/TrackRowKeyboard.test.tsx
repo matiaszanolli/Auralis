@@ -34,7 +34,7 @@ describe('TrackRow keyboard activation (#5658)', () => {
     const onPlay = vi.fn();
     render(<TrackRow track={track} index={0} onPlay={onPlay} />);
 
-    const row = screen.getByRole('option', { name: 'Test Track by Test Artist' });
+    const row = screen.getByRole('row', { name: 'Test Track by Test Artist' });
     row.focus();
     await userEvent.keyboard('{Enter}');
 
@@ -45,7 +45,7 @@ describe('TrackRow keyboard activation (#5658)', () => {
     const onPlay = vi.fn();
     render(<TrackRow track={track} index={0} onPlay={onPlay} />);
 
-    const row = screen.getByRole('option', { name: 'Test Track by Test Artist' });
+    const row = screen.getByRole('row', { name: 'Test Track by Test Artist' });
     row.focus();
     await userEvent.keyboard(' ');
 
@@ -93,17 +93,17 @@ describe('TrackRow keyboard activation (#5658)', () => {
 });
 
 describe('TrackRow current-track marker (#6068)', () => {
-  it('marks the current track with aria-current and ", now playing" in the option name', () => {
+  it('marks the current track with aria-current and ", now playing" in the row name', () => {
     render(<TrackRow track={track} index={0} onPlay={vi.fn()} isCurrent />);
 
-    const row = screen.getByRole('option', { name: 'Test Track by Test Artist, now playing' });
+    const row = screen.getByRole('row', { name: 'Test Track by Test Artist, now playing' });
     expect(row).toHaveAttribute('aria-current', 'true');
   });
 
   it('does not mark other tracks', () => {
     render(<TrackRow track={track} index={0} onPlay={vi.fn()} />);
 
-    expect(screen.getByRole('option', { name: 'Test Track by Test Artist' })).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('row', { name: 'Test Track by Test Artist' })).not.toHaveAttribute('aria-current');
   });
 });
 

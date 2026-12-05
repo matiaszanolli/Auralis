@@ -91,7 +91,7 @@ describe('TrackListViewContent focus retry bounds (#5634)', () => {
     const { container } = renderList();
 
     // Navigate to the last row (index 4), which the mock never renders.
-    fireEvent.keyDown(container.querySelector('[role="listbox"]')!, { key: 'End' });
+    fireEvent.keyDown(container.querySelector('[role="grid"]')!, { key: 'End' });
     await flushFrames(20);
 
     expect(rafSpy).toHaveBeenCalledTimes(5); // MAX_FOCUS_RETRY_FRAMES, not unbounded
@@ -101,7 +101,7 @@ describe('TrackListViewContent focus retry bounds (#5634)', () => {
     const cancelSpy = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
     const { container, unmount } = renderList();
 
-    fireEvent.keyDown(container.querySelector('[role="listbox"]')!, { key: 'End' });
+    fireEvent.keyDown(container.querySelector('[role="grid"]')!, { key: 'End' });
     expect(rafCallbacks.length).toBeGreaterThan(0);
 
     unmount();

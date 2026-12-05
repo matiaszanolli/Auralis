@@ -25,18 +25,18 @@ const TrackRowMetadataComponent = ({
 
   return (
     <>
-      <TrackInfo>
+      <TrackInfo role="gridcell" aria-colindex={3}>
         <TrackTitle iscurrent={isCurrentStr}>{title}</TrackTitle>
         <TrackArtist>{artist}</TrackArtist>
       </TrackInfo>
 
       {album && (
-        <TrackAlbum data-testid="track-album" sx={{ display: { xs: 'none', md: 'block' } }}>
+        <TrackAlbum role="gridcell" aria-colindex={4} data-testid="track-album" sx={{ display: { xs: 'none', md: 'block' } }}>
           {album}
         </TrackAlbum>
       )}
 
-      <TrackDuration>{duration}</TrackDuration>
+      <TrackDuration role="gridcell" aria-colindex={5}>{duration}</TrackDuration>
     </>
   );
 };

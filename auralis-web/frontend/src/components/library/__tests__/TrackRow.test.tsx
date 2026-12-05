@@ -146,7 +146,7 @@ describe('TrackRow', () => {
         <TrackRow track={mockTrack} index={0} onPlay={vi.fn()} />
       );
 
-      expect(screen.getByRole('img', { name: mockTrack.album })).toBeInTheDocument();
+      expect(screen.getByRole('img', { name: mockTrack.album, hidden: true })).toBeInTheDocument();
     });
 
     it('should render selection checkbox', () => {
@@ -165,7 +165,7 @@ describe('TrackRow', () => {
 
       expect(screen.queryByTestId('track-context-menu')).not.toBeInTheDocument();
 
-      fireEvent.contextMenu(screen.getByRole('option'));
+      fireEvent.contextMenu(screen.getByRole('row'));
 
       expect(screen.getByTestId('track-context-menu')).toBeInTheDocument();
     });
@@ -177,7 +177,7 @@ describe('TrackRow', () => {
         <TrackRow track={mockTrack} index={0} onPlay={vi.fn()} isSelected />
       );
 
-      expect(screen.getByRole('option')).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByRole('row')).toHaveAttribute('aria-selected', 'true');
       expect(screen.queryByRole('checkbox', { hidden: true })).not.toBeInTheDocument();
     });
   });
@@ -191,7 +191,7 @@ describe('TrackRow', () => {
         <TrackRow track={mockTrack} onPlay={onPlay} index={0} />
       );
 
-      await user.click(screen.getByRole('option'));
+      await user.click(screen.getByText(mockTrack.title));
 
       expect(onPlay).toHaveBeenCalledWith(mockTrack.id);
     });
@@ -204,7 +204,7 @@ describe('TrackRow', () => {
         <TrackRow track={mockTrack} onPlay={vi.fn()} onDoubleClick={onDoubleClick} index={0} />
       );
 
-      await user.dblClick(screen.getByRole('option'));
+      await user.dblClick(screen.getByText(mockTrack.title));
 
       expect(onDoubleClick).toHaveBeenCalledWith(mockTrack.id);
     });
@@ -232,7 +232,7 @@ describe('TrackRow', () => {
         <TrackRow track={mockTrack} index={0} onPlay={vi.fn()} />
       );
 
-      await user.hover(screen.getByRole('option'));
+      await user.hover(screen.getByRole('row'));
 
       // The play and more-options controls are reachable while hovering
       expect(screen.getByRole('button', { name: /play/i })).toBeInTheDocument();
@@ -318,7 +318,7 @@ describe('TrackRow', () => {
       );
 
       await user.tab();
-      expect(screen.getByRole('option')).toHaveFocus();
+      expect(screen.getByRole('row')).toHaveFocus();
     });
 
     it('reflects isSelected via aria-selected (#5011)', () => {
@@ -326,7 +326,7 @@ describe('TrackRow', () => {
         <TrackRow track={mockTrack} index={0} isSelected onPlay={vi.fn()} />
       );
 
-      expect(screen.getByRole('option')).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByRole('row')).toHaveAttribute('aria-selected', 'true');
     });
 
     it('defaults aria-selected to false when isSelected is not passed', () => {
@@ -334,17 +334,17 @@ describe('TrackRow', () => {
         <TrackRow track={mockTrack} index={0} onPlay={vi.fn()} />
       );
 
-      expect(screen.getByRole('option')).toHaveAttribute('aria-selected', 'false');
+      expect(screen.getByRole('row')).toHaveAttribute('aria-selected', 'false');
     });
 
     it('supports the roving-tabindex tabIndex prop (#5011)', () => {
       const { rerender } = render(
         <TrackRow track={mockTrack} index={0} tabIndex={-1} onPlay={vi.fn()} />
       );
-      expect(screen.getByRole('option')).toHaveAttribute('tabindex', '-1');
+      expect(screen.getByRole('row')).toHaveAttribute('tabindex', '-1');
 
       rerender(<TrackRow track={mockTrack} index={0} tabIndex={0} onPlay={vi.fn()} />);
-      expect(screen.getByRole('option')).toHaveAttribute('tabindex', '0');
+      expect(screen.getByRole('row')).toHaveAttribute('tabindex', '0');
     });
 
     it('reveals the play button when it holds keyboard focus (#5342)', async () => {
@@ -367,12 +367,12 @@ describe('TrackRow', () => {
       render(<TrackRow track={mockTrack} index={0} tabIndex={0} onPlay={vi.fn()} />);
 
       await user.tab();
-      expect(screen.getByRole('option')).toHaveFocus();
+      expect(screen.getByRole('row')).toHaveFocus();
       expect(screen.getByRole('button', { name: /Play Test Track/ })).toHaveAttribute('tabindex', '-1');
       expect(screen.getByRole('button', { name: /More options for Test Track/ })).toHaveAttribute('tabindex', '-1');
 
       await user.tab();
-      expect(screen.getByRole('option')).not.toHaveFocus();
+      expect(screen.getByRole('row')).not.toHaveFocus();
       expect(document.body).toHaveFocus();
     });
 

@@ -17,6 +17,8 @@ export const SelectableContainer = styled(Box, {
   border: isSelected ? `1px solid ${tokens.colors.opacityScale.accent.strong}` : '1px solid transparent',
   transition: tokens.transitions.hover_out,
   cursor: 'pointer',
+  // The row's focus ring is drawn on the track box (TrackRow.styles).
+  '&:focus-visible': { outline: 'none' },
   '&:hover': {
     backgroundColor: isSelected ? tokens.colors.opacityScale.accent.standard : tokens.colors.opacityScale.accent.ultraLight,
     '& .selection-checkbox': {

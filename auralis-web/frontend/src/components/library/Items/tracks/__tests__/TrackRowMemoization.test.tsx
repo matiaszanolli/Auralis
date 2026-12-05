@@ -387,7 +387,7 @@ describe('TrackRow Memoization', () => {
         />
       );
 
-      expect(screen.getByRole('img')).toBeInTheDocument();
+      expect(screen.getByRole('img', { hidden: true })).toBeInTheDocument();
 
       // Re-render with exact same props
       rerender(
@@ -401,7 +401,7 @@ describe('TrackRow Memoization', () => {
       );
 
       // Component should still be in the document
-      expect(screen.getByRole('img')).toBeInTheDocument();
+      expect(screen.getByRole('img', { hidden: true })).toBeInTheDocument();
     });
 
     it('should re-render when albumArt changes', () => {
@@ -415,7 +415,7 @@ describe('TrackRow Memoization', () => {
         />
       );
 
-      const img1 = screen.getByRole('img');
+      const img1 = screen.getByRole('img', { hidden: true });
       expect(img1).toHaveAttribute('src', 'http://example.com/art1.jpg');
 
       rerender(
@@ -428,7 +428,7 @@ describe('TrackRow Memoization', () => {
         />
       );
 
-      const img2 = screen.getByRole('img');
+      const img2 = screen.getByRole('img', { hidden: true });
       expect(img2).toHaveAttribute('src', 'http://example.com/art2.jpg');
     });
 
@@ -443,7 +443,7 @@ describe('TrackRow Memoization', () => {
         />
       );
 
-      expect(screen.getByRole('img')).toBeInTheDocument();
+      expect(screen.getByRole('img', { hidden: true })).toBeInTheDocument();
 
       rerender(
         <TrackRowAlbumArt
@@ -455,7 +455,7 @@ describe('TrackRow Memoization', () => {
         />
       );
 
-      expect(screen.queryByRole('img')).not.toBeInTheDocument();
+      expect(screen.queryByRole('img', { hidden: true })).not.toBeInTheDocument();
     });
 
     it('should not re-render when onImageError callback changes', () => {
@@ -472,7 +472,7 @@ describe('TrackRow Memoization', () => {
         />
       );
 
-      const img1 = screen.getByRole('img');
+      const img1 = screen.getByRole('img', { hidden: true });
 
       rerender(
         <TrackRowAlbumArt
@@ -485,7 +485,7 @@ describe('TrackRow Memoization', () => {
       );
 
       // Should not re-render - image should be same element
-      expect(screen.getByRole('img')).toBe(img1);
+      expect(screen.getByRole('img', { hidden: true })).toBe(img1);
     });
   });
 
