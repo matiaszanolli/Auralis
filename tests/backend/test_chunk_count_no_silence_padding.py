@@ -15,8 +15,8 @@ showed ~49 % of durations affected (e.g. a 21 s track emitted 25 s).
 ``content_chunk_count`` now counts only chunks that carry new content, so the
 penultimate chunk is correctly the last chunk and no silence is padded.
 
-These tests model the IDEAL (non-capped) context trim — the ``max_trim_fraction``
-cap on very short final buffers is a separate concern (BE-CP-2 / #3807).
+These tests model the full CONTEXT_DURATION trim, which ``trim_context()``
+performs unconditionally since #3807 removed the ``max_trim_fraction`` cap.
 
 :license: AGPL-3.0-or-later (dual-licensed, see LICENSE / COMMERCIAL_LICENSE.md)
 """

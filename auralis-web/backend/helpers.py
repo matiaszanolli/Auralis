@@ -11,8 +11,8 @@ Small shared utilities used across the backend:
 Do not grow helper clusters ahead of production callers: a pagination /
 batch-operation / filter-search / cache-response cluster here once had zero
 production callers (tests only) while routers shipped ad-hoc dict literals
-for the same concepts (#4606). `routers/pagination.py` is a separate dead
-pagination implementation, tracked by #3892.
+for the same concepts (#4606). Router pagination lives in
+`routers/pagination.py`, which the paginated routers import (#4902).
 
 :copyright: (C) 2024 Auralis Team
 :license: AGPL-3.0-or-later (dual-licensed, see LICENSE / COMMERCIAL_LICENSE.md)

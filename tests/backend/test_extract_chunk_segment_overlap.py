@@ -97,8 +97,9 @@ def test_middle_chunks_tile_source_gaplessly():
     """
     total_duration = 100.0
     total_chunks = 10
-    # Use chunk 0 and several middle chunks (exclude the last chunk, whose
-    # trim-cap behaviour is tracked separately under BE-CP-2 / #3804).
+    # Use chunk 0 and several middle chunks. The last chunk takes the separate
+    # is_last branch (remaining content only); test_trim_context_short_tracks.py
+    # covers it.
     segments = [_extract(i, total_chunks, total_duration) for i in range(0, 6)]
     reconstructed = np.vstack(segments)[:, 0]
 
