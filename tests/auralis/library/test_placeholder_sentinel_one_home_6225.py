@@ -11,10 +11,9 @@ stats follow the constant when it changes, which is the drift the split
 could not guarantee.
 """
 
-import pytest
 from sqlalchemy import func, select
 
-from auralis.library.models import Track, TrackFingerprint
+from auralis.library.models import TrackFingerprint
 from auralis.library.repositories import (
     fingerprint_scheduler_repository as scheduler,
 )
@@ -76,14 +75,17 @@ def test_stats_and_scheduler_use_the_shared_constant(library_database, tmp_path,
     _insert_fp(db, t2, lufs=PLACEHOLDER_LUFS_SENTINEL)
 
     # Real behaviour first: the placeholder is excluded from the stats'
-    # notion of a valid row.
+    # notion of a valid row. The stats repo reads the shared predicates in
+    # fingerprint_shared and keeps no copy of the value to drift (#6451).
     assert _count(db, PLACEHOLDER_LUFS_SENTINEL) == 1
+    stats = stats_repo.FingerprintStatsRepository(db.SessionLocal).get_fingerprint_stats()
+    assert stats['fingerprinted'] == 1
+    assert not hasattr(stats_repo, 'PLACEHOLDER_LUFS_SENTINEL')
 
     # Drift guard: move the sentinel and the same predicate follows it —
     # under the new value the freshly-inserted -123.0 row is the placeholder
     # and the old -100.0 sentinel row counts as a real fingerprint.
     monkeypatch.setattr(scheduler, 'PLACEHOLDER_LUFS_SENTINEL', -123.0)
-    monkeypatch.setattr(stats_repo, 'PLACEHOLDER_LUFS_SENTINEL', -123.0)
     _insert_fp(db, _add_track(db, tmp_path, 'newplaceholder'), lufs=-123.0)
     assert _count(db, -123.0) == 2  # -14.0 and the old -100.0 row
 

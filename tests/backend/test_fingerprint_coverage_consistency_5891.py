@@ -18,7 +18,7 @@ from routers.fingerprint_status import get_fingerprinting_status
 pytestmark = pytest.mark.asyncio
 
 # 10 tracks: 6 current, 3 outdated (an older algorithm version), 1 never fingerprinted.
-STATS = {"total": 10, "fingerprinted": 9, "current": 6, "outdated": 3, "pending": 1, "progress_percent": 60}
+STATS = {"total": 10, "fingerprinted": 9, "current": 6, "outdated": 3, "pending": 4, "progress_percent": 60}
 
 
 def _repos(stats=STATS):

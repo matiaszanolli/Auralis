@@ -57,6 +57,20 @@ def _current_fingerprint_clause() -> Any:
     )
 
 
+def _outdated_fingerprint_clause() -> Any:
+    """WHERE-clause condition matching complete rows from an older algorithm version.
+
+    Excludes the claim placeholder and the ``fingerprint_version = 0`` claim the
+    outdated-row worker writes while it recomputes a row: both are in progress.
+    The stats counter and the batch enqueue share it (#6451).
+    """
+    return and_(
+        TrackFingerprint.lufs != PLACEHOLDER_LUFS_SENTINEL,
+        TrackFingerprint.fingerprint_version > 0,
+        TrackFingerprint.fingerprint_version < FINGERPRINT_ALGORITHM_VERSION,
+    )
+
+
 def _validate_fingerprint_columns(cols: list[str]) -> None:
     """Raise ValueError if any column name is not in the allowed whitelist.
 

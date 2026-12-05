@@ -51,7 +51,7 @@ async def test_the_route_fetches_at_most_the_queue_capacity(limit, fetched, drop
     from routers import fingerprint_queue as route
 
     repos = MagicMock()
-    repos.fingerprint_stats.get_fingerprint_stats.return_value = {"total": 12, "fingerprinted": 2, "pending": 10}
+    repos.fingerprint_stats.get_fingerprint_stats.return_value = {"total": 12, "fingerprinted": 2, "current": 2, "pending": 10}
     repos.fingerprints.get_missing_fingerprint_ids.side_effect = lambda limit: list(range(1, limit + 1))
     queue = MagicMock(MAX_QUEUE_SIZE=3)
     queue.enqueue_many.side_effect = lambda ids: (len(ids), 0, 0)

@@ -20,12 +20,12 @@ class" check when composed together on the facade.
 :license: AGPL-3.0-or-later (dual-licensed, see LICENSE / COMMERCIAL_LICENSE.md)
 """
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import selectinload
 
 from ..models import Track, TrackFingerprint
 from .base import BaseRepository
-from .fingerprint_shared import _current_fingerprint_clause
+from .fingerprint_shared import _current_fingerprint_clause, _outdated_fingerprint_clause
 
 # get_by_track_id carries the Track the row describes, so a caller can tell whether the file on
 # disk is still the one that was analysed: the fingerprint row records no signature of its own (#6446).
@@ -219,8 +219,10 @@ class FingerprintQueryMixin(BaseRepository):
             return count > 0
 
     def get_missing_fingerprint_ids(self, limit: int | None = None) -> list[int]:
-        """Ids of tracks with no fingerprint row, in id order, at most ``limit`` of them.
+        """Ids of tracks to fingerprint, in id order, at most ``limit`` of them.
 
+        A track qualifies when it has no row or an outdated one (#6451); a row the
+        worker is computing (placeholder or version-0 claim) is left to it.
         Ids only (#6509): the batch enqueue used just ``track.id`` but loaded every column of every
         row, lyrics and comments included, for a whole library of which the queue takes 5,000.
         """
@@ -229,7 +231,7 @@ class FingerprintQueryMixin(BaseRepository):
                 TrackFingerprint,
                 Track.id == TrackFingerprint.track_id
             ).where(
-                TrackFingerprint.id.is_(None)
+                or_(TrackFingerprint.id.is_(None), _outdated_fingerprint_clause())
             ).order_by(Track.id)  # deterministic under LIMIT (#5715)
 
             if limit is not None:

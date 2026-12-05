@@ -12,8 +12,7 @@ Statistics and crash-recovery cleanup for fingerprints.
 from sqlalchemy import func, select
 
 from ...utils.logging import info
-from ...__version__ import FINGERPRINT_ALGORITHM_VERSION
-from .fingerprint_shared import PLACEHOLDER_LUFS_SENTINEL
+from .fingerprint_shared import _current_fingerprint_clause, _outdated_fingerprint_clause
 from ..models import Track, TrackFingerprint
 from .base import BaseRepository
 from .fingerprint_scheduler_repository import release_claims
@@ -26,40 +25,26 @@ class FingerprintStatsRepository(BaseRepository):
         """Get overall fingerprint statistics.
 
         Returns:
-            Dict with 'total', 'fingerprinted', 'current', 'outdated',
-            'pending', and 'progress_percent' counts.
+            Dict with 'total', 'fingerprinted' (current + outdated), 'current',
+            'outdated', 'pending', and 'progress_percent' counts. 'pending' is
+            every track without a current fingerprint, outdated rows included
+            (#5891, #6451): the status route and enqueue-all both read it.
         """
         with self._session_scope() as session:
             total_tracks = session.execute(
                 select(func.count(Track.id))
             ).scalar_one_or_none() or 0
 
-            # Fully-computed fingerprints at the current algorithm version,
-            # excluding new-track placeholder rows (lufs=-100.0) and stale
-            # outdated-claim sentinels (fingerprint_version=0).
+            # The same predicates exists() and the batch enqueue use (#6225, #6451).
             current_count = session.execute(
-                select(func.count(TrackFingerprint.id))
-                .where(
-                    # Sentinel exclusion is _current_fingerprint_clause()'s
-                    # first condition (#6225) — one home for the predicate.
-                    TrackFingerprint.lufs != PLACEHOLDER_LUFS_SENTINEL,
-                    TrackFingerprint.fingerprint_version == FINGERPRINT_ALGORITHM_VERSION,
-                )
+                select(func.count(TrackFingerprint.id)).where(_current_fingerprint_clause())
             ).scalar_one_or_none() or 0
-
-            # Outdated fingerprints: present but computed with an older version
             outdated_count = session.execute(
-                select(func.count(TrackFingerprint.id))
-                .where(
-                    TrackFingerprint.lufs != PLACEHOLDER_LUFS_SENTINEL,
-                    TrackFingerprint.fingerprint_version > 0,
-                    TrackFingerprint.fingerprint_version < FINGERPRINT_ALGORITHM_VERSION,
-                )
+                select(func.count(TrackFingerprint.id)).where(_outdated_fingerprint_clause())
             ).scalar_one_or_none() or 0
 
-            # "fingerprinted" = any valid row (current or outdated)
             fingerprinted_count = current_count + outdated_count
-            pending_count = max(0, total_tracks - fingerprinted_count)
+            pending_count = max(0, total_tracks - current_count)
             progress_percent = int((current_count / max(1, total_tracks)) * 100)
 
             return {

@@ -369,6 +369,8 @@ def mock_repository_factory():
         return_value={
             'total': 0,
             'fingerprinted': 0,
+            'current': 0,
+            'outdated': 0,
             'pending': 0,
             'progress_percent': 0
         }

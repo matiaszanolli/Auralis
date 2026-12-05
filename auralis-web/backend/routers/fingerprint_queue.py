@@ -142,8 +142,8 @@ async def enqueue_all_missing_fingerprints(
     # Get fingerprint stats
     stats = await asyncio.to_thread(repos.fingerprint_stats.get_fingerprint_stats)
     total_tracks = stats['total']
-    already_fingerprinted = stats['fingerprinted']
-    pending = stats['pending']
+    already_fingerprinted = stats['current']
+    pending = stats['pending']  # outdated rows included, as on the status route (#6451)
 
     if pending == 0:
         return {
