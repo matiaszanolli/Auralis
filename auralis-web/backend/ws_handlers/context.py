@@ -71,3 +71,6 @@ class WSDeps:
     stream_audio: Callable[..., Any]
     stream_normal: Callable[..., Any]
     stream_from_position: Callable[..., Any]
+    # Builds the PlaybackService that records the renderer's pause/resume reports (#6725);
+    # returns None while the player is not initialised.
+    get_playback_service: Callable[[], Any] | None = None

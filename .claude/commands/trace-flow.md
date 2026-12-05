@@ -43,7 +43,7 @@ Document each step with `file:line` references.
 
 Trace the request through:
 
-1. **Router**: Which endpoint receives the request? Path, method, handler function. Routes are registered with `router.add_api_route(...)` inside each router's `create_*_router()` factory, not with decorators, and the handler is often in a sibling submodule (`player_queue.py`, `player_playback.py`, ...) — grep the path string, then follow the handler name. A WebSocket command enters at `dispatch_message` in `auralis-web/backend/ws_handlers/connection.py` instead; enhanced and seek streams then run through the shared lifecycle in `auralis-web/backend/core/stream_enhanced_lifecycle.py`, and every stream teardown goes through `detach_stream` in `auralis-web/backend/ws_handlers/stream_cancel.py` (#6214, #6292).
+1. **Router**: Which endpoint receives the request? Path, method, handler function. Routes are registered with `router.add_api_route(...)` inside each router's `create_*_router()` factory, not with decorators, and the handler is often in a sibling submodule (`player_queue.py`, `player_playback.py`, ...) — grep the path string, then follow the handler name. A WebSocket command enters at `dispatch_message` in `auralis-web/backend/ws_handlers/connection.py` instead; enhanced and seek streams then run through the shared lifecycle in `auralis-web/backend/core/stream_enhanced_lifecycle.py`, and the play/seek stream task is registered by `attach_stream` and every teardown goes through `detach_stream`, both in `auralis-web/backend/ws_handlers/stream_cancel.py` (#6214, #6292, #6625).
 2. **Validation**: How is the request validated? Pydantic model.
 3. **Service**: Which service layer processes the request? Business logic.
 4. **Engine Call**: How does the backend invoke the audio engine? Parameters.
@@ -73,7 +73,7 @@ For EVERY boundary crossing (frontend->backend, backend->engine, etc.), document
 ```
 | Boundary | Sender | Receiver | Data Format | Transform | Error Handling |
 |----------|--------|----------|-------------|-----------|----------------|
-| FE -> BE | auralis-web/frontend/src/hooks/player/usePlayTrack.ts::usePlayTrack | auralis-web/backend/routers/player_queue.py::set_queue | POST JSON {tracks, start_index} | none (body already snake_case) | post() throws -> error toast |
+| FE -> BE | auralis-web/frontend/src/hooks/player/usePlayTrack.ts::usePlayTrack | auralis-web/backend/routers/player_queue.py::set_queue | POST JSON {track_ids, start_index} | none (body already snake_case) | post() throws -> error toast |
 | BE -> Service | auralis-web/backend/routers/player_queue.py::set_queue | auralis-web/backend/services/queue_set_mixin.py::set_queue | track ids | ids -> library rows | ServiceError -> raise_for_service_error -> HTTPException |
 | Service -> Engine | auralis-web/backend/services/queue_set_mixin.py::set_queue | auralis/player/queue_loading.py::set_queue | list of filepaths + start_index | row -> filepath | engine call off-loop (asyncio.to_thread) |
 | BE -> FE | auralis-web/backend/routers/player_queue.py::set_queue | auralis-web/frontend/src/hooks/player/usePlayTrack.ts::usePlayTrack | JSON dict | none | non-2xx -> post() throws |

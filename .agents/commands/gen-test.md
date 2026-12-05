@@ -31,7 +31,7 @@ Read the found test files and note:
 - Import patterns and fixtures used — import (and `patch()`) each symbol from the module that defines it, not a re-export: #5775 and #5827 removed the re-exports and compat shims that kept old test import paths alive, and the #5831–#5841 splits moved code into sibling modules and mixins, so a path copied from an older test can fail at collection or patch the wrong name
 - Assertion style (pytest asserts, parametrize, etc.)
 - Mock patterns (unittest.mock, monkeypatch, etc.)
-- Marker usage (`@pytest.mark.regression`, domain markers from `pytest.ini`; `--strict-markers` is on, so an unregistered marker is a collection error, and a test that needs the developer's personal library takes `local_library`, not an ambient skip, #6242)
+- Marker usage (`@pytest.mark.regression`, domain markers from `pytest.ini`; `--strict-markers` is on, so an unregistered marker is a collection error, and a test that needs the developer's personal library carries the `local_library` marker, skipped unless `AURALIS_LOCAL_LIBRARY_TESTS=1`, not an ambient path-sniffing skip, #6242; a test under `tests/performance`, `tests/load_stress` or `tests/stress` is auto-marked `slow` and runs only in the nightly job, #6708)
 - Setup/teardown patterns
 
 ## Step 3: Generate Tests
@@ -74,7 +74,7 @@ assert np.all(output >= -1.0) and np.all(output <= 1.0), "Output exceeds [-1.0, 
 - MUST fail if the fix is reverted — test the exact condition that caused the bug
 - Reference the issue number in test name and docstring
 - Include the minimal reproduction case from the issue
-- Assert the specific value or behaviour, never only `is not None`, `assert True` or `len(x) >= 0`, and never leave a `test_*` with no assertion: `scripts/check_weak_assertions.py` (default and `--zero` modes, run in `backend-tests.yml`) fails on new offenders, and a baseline only shrinks (#5154, #5807, #6237)
+- Assert the specific value or behaviour, never only `is not None`, `assert True` or `len(x) >= 0`, and never leave a `test_*` with no assertion: `scripts/check_weak_assertions.py` (default and `--zero` modes, run in `backend-tests.yml`) fails on new offenders, and a baseline only shrinks (#5154, #5807, #6237). A test named for a rejection (`invalid`, `negative`...) asserts the one status it expects, not a `status_code in [...]` set that admits a 2xx (#6499); a hard runtime dependency is imported, not wrapped in an `importorskip`/skip guard that cannot fire (#6655)
 - Do not pin behaviour by reading source text (`inspect.getsource`, grep of a module) or by asserting on a `Mock` you configured yourself; call the real code (#6244, #6238)
 
 ### Frontend Tests (Vitest)
@@ -84,7 +84,7 @@ assert np.all(output >= -1.0) and np.all(output <= 1.0), "Output exceeds [-1.0, 
 - Use `userEvent` for user interactions, not `fireEvent`
 - Test component behavior, not implementation details
 - Include loading, error, and empty states
-- Assert a specific value, not presence (`toBeDefined` / `toBeTruthy` / `not.toBeNull`) and never leave an `it` with no assertion: `pnpm run test:weak` (`scripts/check-weak-tests.mjs`, a `frontend-test.yml` step, empty baseline) fails on new offenders (#5682)
+- Assert a specific value, not presence (`toBeDefined` / `toBeTruthy` / `not.toBeNull`) and never leave an `it` with no assertion: `pnpm run test:weak` (`auralis-web/frontend/scripts/check-weak-tests.mjs`, a `frontend-test.yml` step; it also scans `*.spec.tsx` and `it.each` bodies, #6472) fails on new offenders (#5682), including an assertion inside an `if` with no `else`: query with `getBy*` and assert unconditionally (#6659)
 - A REST call the spec makes needs an MSW handler (`src/test/mocks/handlers.ts` carries defaults for the common endpoints); `setup.ts` fails the test in `afterEach` on an `/api` request nothing answers (#5681)
 
 ```typescript
@@ -106,7 +106,7 @@ Run the generated tests to confirm they pass:
 python -m pytest <test-file> -vv -s 2>&1 | tail -40
 
 # Frontend
-cd auralis-web/frontend && pnpm run test:run -- <test-file> 2>&1 | tail -40
+cd auralis-web/frontend && pnpm run test:memory -- <test-file> 2>&1 | tail -40
 ```
 
 If generating a regression test, also verify it WOULD fail without the fix:

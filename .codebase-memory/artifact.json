@@ -1,11 +1,11 @@
 {
     "schema_version": 1,
-    "commit": "a800893e0908991dd7ec11347be0d650104406e3",
-    "indexed_at": "2026-10-17T00:35:35Z",
+    "commit": "5ed3ce26848ee6e67d1713fdf7fbfe68909ffd76",
+    "indexed_at": "2026-12-05T16:46:02Z",
     "project": "mnt-data-src-matchering",
-    "nodes": 0,
-    "edges": 0,
-    "original_size": 102400,
-    "compressed_size": 1396,
+    "nodes": 48336,
+    "edges": 173449,
+    "original_size": 128778240,
+    "compressed_size": 24776230,
     "compression_level": 3
 }

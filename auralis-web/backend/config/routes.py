@@ -104,6 +104,7 @@ def setup_routers(app: FastAPI, deps: dict[str, Any]) -> None:
         get_repository_factory=get_component('repository_factory'),
         get_enhancement_settings=lambda: enhancement_settings,
         get_state_manager=get_component('player_state_manager'),
+        get_audio_player=get_component('audio_player'),
     )
     app.include_router(system_router)
     logger.debug("✅ System router registered")

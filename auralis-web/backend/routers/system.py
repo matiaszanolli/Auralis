@@ -2,8 +2,7 @@
 System Router - WebSocket
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
-WebSocket endpoint for real-time communication.
-Health and version endpoints have been moved to routers/health.py.
+WebSocket endpoint for real-time communication; health routes live in routers/health.py.
 """
 
 import asyncio
@@ -94,6 +93,7 @@ async def websocket_endpoint(
             stream_audio=stream_audio,
             stream_normal=stream_normal,
             stream_from_position=stream_from_position,
+            get_playback_service=deps.playback_service,
         )
 
         # A frame that fails validation is charged to the rate limiter and, once
@@ -198,10 +198,11 @@ def create_system_router(
     get_repository_factory: Callable[..., Any] | None = None,
     get_state_manager: Callable[..., Any] | None = None,
     get_enhancement_settings: Callable[[], dict[str, Any]] | None = None,
+    get_audio_player: Callable[..., Any] | None = None,
 ) -> APIRouter:
     """Create system router (WebSocket endpoint only).
 
-    Health and version routes are registered separately via create_health_router().
+    Health routes are registered separately via create_health_router().
     """
     # Fresh router per factory call (#4361); the handler reaches this call's
     # collaborators through RouterDeps rather than closure capture (#5832).
@@ -211,6 +212,7 @@ def create_system_router(
         get_repository_factory,
         get_state_manager,
         get_enhancement_settings,
+        get_audio_player,
     )
     router = APIRouter(tags=["system"], dependencies=[Depends(_deps.bind(deps))])
     router.add_api_websocket_route("/ws", websocket_endpoint)

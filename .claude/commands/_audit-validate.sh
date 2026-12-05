@@ -18,7 +18,7 @@
 # same ratchet the project already runs for both test suites:
 #
 #   STRICT scope  — .claude/** plus every living doc (the living_docs list
-#                   below: README, CLAUDE.md, ARCHITECTURE.md, FIRST_TIME_SETUP,
+#                   below: README, CLAUDE.md, AGENTS.md, ARCHITECTURE.md, FIRST_TIME_SETUP,
 #                   the backend READMEs, and docs/ outside archive/, audits/ and
 #                   the historical release notes). ANY stale ref fails, exit 1.
 #                   This half is wired into CI (.github/workflows/path-references.yml).
@@ -157,6 +157,7 @@ shopt -s nullglob globstar
 living_docs=(
     README.md
     CLAUDE.md
+    AGENTS.md
     ARCHITECTURE.md
     FIRST_TIME_SETUP.md
     auralis-web/README.md

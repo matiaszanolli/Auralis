@@ -22,10 +22,10 @@ Determine scope from arguments:
 
 | Component | Path |
 |-----------|------|
-| Core Pipeline | `auralis/core/hybrid_processor.py`, `hybrid_stage_dispatch.py` (input contract), `processing/` (the shipped app path → `mode_dispatch.py` → `ContinuousMode`); offline CLI only (#4873, reached from `auto_master.py`): `simple_mastering.py`, `stages/` (12 stage modules + the shared `hf_budget.py` helper) |
+| Core Pipeline | `auralis/core/hybrid_processor.py`, `hybrid_stage_dispatch.py` (input contract; `finish_mode_output`, the one limiter + sample-count + finite tail of every mode, #6618), `processing/` (the shipped app path → `mode_dispatch.py` → `ContinuousMode`), `mastering_branches/`, `dsp/` (stage implementations); offline CLI only (#4873, reached from `auto_master.py`): `simple_mastering.py`, `stages/` (12 stage modules + the shared `hf_budget.py` and `deficit_boost.py` helpers) |
 | Optimizer wrapper | `auralis/optimization/performance_optimizer.py` — wraps `AdaptiveMode.process` at import time (#5142), so it sits in the audio path |
-| DSP Modules | `auralis/dsp/eq/psychoacoustic_eq.py`, `auralis/dsp/dynamics/`, `auralis/dsp/basic.py` (the old *advanced_dynamics.py* was deleted in #6201) |
-| Audio I/O | `auralis/io/unified_loader.py`, `results.py` |
+| DSP Modules | `auralis/dsp/eq/psychoacoustic_eq.py`, `auralis/dsp/dynamics/`, `auralis/dsp/basic.py`, `auralis/dsp/dc_blocker.py`, `auralis/dsp/utils/` (conversion, filters, loudness targets) (the old *advanced_dynamics.py* was deleted in #6201) |
+| Audio I/O | `auralis/io/unified_loader.py`, `results.py`, `saver.py`, `formats.py`, `wav_sanitize.py` |
 | Player RT Processing | `auralis/player/realtime/` (incl. `peak_ceiling.py`, `StreamingPeakCeiling`, #5721) |
 | Chunked Mastering (offline CLI) | `auralis/core/mastering_chunk_loop.py`, `mastering_chunk_assembly.py`, `mastering_process_chunk.py`, `mastering_config.py` |
 | Backend Chunking | `auralis-web/backend/core/chunked_processor.py` |
@@ -43,7 +43,9 @@ Determine scope from arguments:
 - Watch for: `np.pad()`, `np.trim_zeros()`, `signal.resample()`, array slicing that changes length, `np.concatenate()` with extra samples
 - Chunked processing: verify `sum(chunk_lengths) == total_length` after reassembly. On the backend path `total_length` is what the decoder actually yields, not the probed container duration: a lossy file's probe counts encoder priming (2112 samples for iTunes AAC, about a frame for MP3) the decoder strips, so the LAST chunk emits what the source holds and is neither padded with silence up to the probe (`chunk_segment_extraction.py`) nor tail-cut into real audio (`ChunkBoundaryManager.trim_context` keeps the core measured from its start) (#6345, `53701f202`, `tests/backend/test_chunk_short_source_6345.py`)
 - Offline chunk planning folds a final remainder under `max(MIN_FINAL_CHUNK_SAMPLES, crossfade)` into the previous chunk (`next_core_samples` / `count_chunks`, #5736, #6139): the samples are still rendered, so counting chunks as `ceil(total / chunk)` is the stale form
-- `HybridProcessor.process()` input: channels-first, non-floating or >2-D arrays raise `ValueError`, and a multichannel channels-first array is refused by name, rather than returning a silent unprocessed copy (#6118, #6298, `tests/auralis/core/test_hybrid_input_contract_6118.py`); a genuinely too-short clip still comes back as an untouched copy
+- `HybridProcessor.process()` input: channels-first, non-floating or >2-D arrays raise `ValueError`, and a multichannel channels-first array is refused by name, rather than returning a silent unprocessed copy (#6118, #6298, `tests/auralis/core/test_hybrid_input_contract_6118.py`); a genuinely too-short clip still comes back as an untouched copy. `validate_and_normalize_input` ends with `remove_dc()` (causal 5 Hz high-pass, `auralis/dsp/dc_blocker.py`, #5187): length-preserving, and causal on purpose so independently rendered chunks agree at their seams
+- Every mode ends in `finish_mode_output` (`auralis/core/hybrid_stage_dispatch.py`, #6618), which raises `RuntimeError` on a shape mismatch after the limiter: a mode body that re-pastes its own tail is a regression
+- WAV writers: a file past 4 GiB is written as RF64 (`wav_container`) and every writer reads its frame count back (`verify_written_frames` in `auralis/io/formats.py`, #6357), so a lost tail raises instead of passing silently
 
 **Pass criteria**: Every audio processing function preserves sample count, or explicitly documents why it doesn't (e.g., resampling).
 
@@ -56,6 +58,7 @@ Determine scope from arguments:
 - Check that it creates a copy before modifying: `output = audio.copy()` or `result = np.copy(audio)`
 - In-place operations to watch for: `audio *= gain`, `audio += offset`, `audio[i] = ...`, `np.multiply(a, b, out=a)`, `audio.clip(...)` without assignment
 - Views are NOT copies: `audio[::2]` creates a view, modifying the view modifies the original
+- One intentional exception (#6717): `HybridProcessor._process_impl` passes `consume_input=True` to `_process_adaptive_mode`, and with `quality_gate_enabled` off `ContinuousMode.process` lets the stages overwrite that buffer (`overwrite_input` in `_apply_dsp_stages`). That buffer is the processor's own DC-blocked, validated copy, never the caller's array: a direct `_process_adaptive_mode` / `process_adaptive_mode` call defaults to `consume_input=False` and must leave its argument unchanged (`tests/auralis/core/test_whole_track_memory_6717.py`, 62e75af10). A caller's array reaching a stage under `consume_input=True` is a violation
 
 **Pass criteria**: No function modifies its input array. All modifications happen on explicit copies.
 
@@ -81,8 +84,8 @@ Determine scope from arguments:
 - Find all sqrt operations: `np.sqrt()`
 - Check for guards: `np.maximum(x, epsilon)` before division, `np.clip(x, min_val, ...)` before log, `np.abs(x)` before sqrt
 - Check for NaN propagation: does any stage check `np.isnan()` or `np.isinf()` in output?
-- In-stage `validate_audio_finite(..., repair=True)` must pass `repair_max_fraction=MAX_IN_STAGE_REPAIR_FRACTION` (`auralis/utils/audio_validation.py`, #6105): a mostly-non-finite buffer raises `ModuleError` instead of being zeroed into silence. Only the last-boundary writers (`io/saver.py`, `player/realtime/processor.py`) repair unconditionally
-- Epsilon guards use the named `AMPLITUDE_EPS` / `SILENCE_STD_THRESHOLD` in `auralis/dsp/utils/conversion.py` (#6230), not retyped literals
+- In-stage `validate_audio_finite(..., repair=True)` must pass `repair_max_fraction=MAX_IN_STAGE_REPAIR_FRACTION` (`auralis/utils/audio_validation.py`, #6105): a mostly-non-finite buffer raises `ModuleError` instead of being zeroed into silence. Only the last-boundary writers (`io/saver.py`, `player/realtime/processor.py`) repair unconditionally; `finish_mode_output` uses `repair=False` and fails fast. The streamed-decode sanitiser (`auralis/io/wav_sanitize.py`) rewrites only non-finite samples and keeps codec overshoot (#6360, `ada4fd7e4`)
+- Epsilon guards use the named `AMPLITUDE_EPS` / `SILENCE_STD_THRESHOLD` in `auralis/dsp/utils/conversion.py` (#6230), not retyped literals. Scalar level maths goes through that module's `amplitude_to_db` / `db_to_amplitude` / `peak_db` / `rms_db` / `level_stats` (#6712, #6597, 45f9e29a3): `amplitude_to_db` maps a non-positive or NaN value to `silence_db`, and `crest_db` is 0.0 for silence rather than NaN. An inline `20 * np.log10(x)` / `10 ** (x / 20)` on a scalar is the stale form unless it is an array curve with a comment saying so
 - Fingerprint analysis is not audio output but feeds every master: `AudioFingerprintAnalyzer` zeroes non-finite INPUT samples, `require_finite` raises `FingerprintUnavailable` for a non-finite dimension, and `rust_fingerprint_to_schema` lets a NaN `bass_mid_ratio` through to that check instead of clamping it to +60 dB (#6144, `fd712e278`)
 - `validate_and_normalize_input` (`auralis/core/hybrid_stage_dispatch.py`) validates finiteness before its short-buffer and silence early returns, so a short non-finite buffer raises like a long one (#5191, `tests/auralis/core/test_short_buffer_nonfinite_5191.py`)
 - Filter corners go through `normalized_corner()` (`auralis/dsp/utils/filters.py`), which clamps only to what `butter` accepts (1e-4 to 0.99 of Nyquist) so no corner is unstable; the old 0.01 floor silently moved corners below 220 Hz at 44.1 kHz (#6300, `tests/auralis/dsp/test_eq_corner_placement_6300.py`)
@@ -99,9 +102,10 @@ Determine scope from arguments:
 - Check for clipping: `np.clip(audio, -1.0, 1.0)`, `audio.clip(-1.0, 1.0)`
 - Inter-stage clipping: check if intermediate stages can produce values > 1.0 that accumulate
 - Watch for: gain application without subsequent limiting, additive mixing without normalization
-- Ceilings are sample-local: `ContinuousMode`'s final ceiling is a look-ahead `BrickWallLimiter` that ramps in over the look-ahead (#5701, #5699), and the real-time chain's ceilings share one `StreamingPeakCeiling` envelope carried across chunks (#5721). A per-buffer `ceiling / max(abs(buf))` multiply is a regression (the gain steps at the chunk edges)
+- Ceilings are sample-local: `ContinuousMode`'s final ceiling is a look-ahead `BrickWallLimiter` (`OUTPUT_PEAK_CEILING_DB` in `auralis/dsp/utils/loudness_targets.py`, #6635) that ramps in over the look-ahead (#5701, #5699), the mode tail repeats it in `finish_mode_output`, and the real-time chain's ceilings share one `StreamingPeakCeiling` envelope carried across chunks (#5721). A per-buffer `ceiling / max(abs(buf))` multiply is a regression (the gain steps at the chunk edges)
 
-- Offline CLI: `process_chunks` measures the real post-guard, post-crossfade peaks in a first render pass and applies one uniform `two_pass_correction_gain` (≤ 1, targets 0.99 sample peak and -0.5 dBTP) in the second (#5694), so the final write clamp is a backstop, not the only guard. It is the only ceiling: the input-peak-keyed `apply_true_peak_guard` was deleted because it attenuated hot masters by up to 0.76 dB for nothing (#6320, `364525e69`), so a pre-render gain keyed to the INPUT peak is a regression
+- Offline CLI: `process_chunks` measures the real post-guard, post-crossfade peaks in a first render pass and applies one uniform `two_pass_correction_gain` (≤ 1, targets 0.99 sample peak and -0.5 dBTP) in the second (#5694), so the final write clamp is a backstop, not the only guard. It is the only ceiling: the input-peak-keyed `apply_true_peak_guard` was deleted because it attenuated hot masters by up to 0.76 dB for nothing (#6320, `364525e69`), so a pre-render gain keyed to the INPUT peak is a regression (pinned by `tests/auralis/core/test_hot_master_no_input_peak_guard_6320.py`)
+- `io/saver.py` clamps to [-1, 1] only for PCM subtypes: a float subtype keeps values past full scale on purpose, so an intermediate file does not clip what the headroom stages handle (#6316). Only the final PCM/stream encode must clamp
 
 **Pass criteria**: Final output is always clamped. Intermediate stages that can exceed [-1.0, 1.0] have downstream clamping.
 
@@ -119,10 +123,11 @@ The engine-side parallel processor was deleted in #4565. Two live chunk paths re
 
 **How to verify** — backend processor (`auralis-web/backend/core/chunked_processor.py`, `auralis-web/backend/core/processor_pool.py`):
 - Chunk reassembly: ordering is index-based, not arrival-order
-- Short source: the last chunk emits the samples the source really holds; `extract_chunk_segment` pads a short NON-last chunk but not the last, and the penultimate chunk's end trim is relative to its core, not its buffer tail (#6345)
+- Short source: the last chunk emits the samples the source really holds; `extract_chunk_segment` pads a short chunk with silence only when it is neither the last nor the penultimate (the penultimate segment ends where the last one's content begins), and the penultimate chunk's end trim is relative to its core, not its buffer tail (#6345, #6427). A last chunk with no decoded audio renders as an empty segment that `render_chunk` neither encodes nor caches (`tests/backend/test_chunk_empty_last_segment_6427.py`)
+- A failed or empty render falls back to `silence_fallback` (`auralis-web/backend/core/chunk_boundaries.py`, #6639): intentional, but it must take the source's channel count and dtype, and `ChunkedAudioProcessor._dsp_fallback` marks it so it is not cached as a mastered chunk (#6444)
 - Segment tiling: each chunk is rendered with context and trimmed to a non-overlapping `CHUNK_INTERVAL` segment (`auralis-web/backend/core/chunk_file_loading.py` / `chunk_segment_extraction.py`, `auralis-web/backend/core/chunk_render.py`) — no gap, overlap or repeated samples. *chunk_crossfade.py* was deleted in #5776; a crossfade reappearing anywhere in the emitted path is a regression of #4642 (the old helper's curve was equal-gain sin²/cos², #3878)
-- No shared mutable state between concurrent workers — mastering targets read by workers must be immutable
-- Chunk geometry comes from `auralis-web/backend/core/chunk_boundaries.py`, never a literal
+- No shared mutable state between concurrent workers — mastering targets read by workers must be immutable. A leased warm processor is reset before reuse (`HybridProcessor.reset_for_new_input`, called on acquire in `auralis-web/backend/core/processor_lease.py`, #6542, `tests/backend/test_warm_lease_renders_fresh_6542.py`), so a chunk rendered without pre-roll does not start from the previous stream's limiter/EQ state
+- Chunk geometry comes from `auralis-web/backend/core/chunk_boundaries.py`, never a literal (`CHUNK_INTERVAL` is derived from `CHUNK_DURATION` and `OVERLAP_DURATION`, #6638; the chunk count follows the decoded length for header-less VBR MP3s, #6448)
 
 **Pass criteria**: Chunked processing produces the same result as whole-file processing (within floating-point tolerance), and `sum(chunk_lengths) == total_length`.
 

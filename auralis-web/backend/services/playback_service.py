@@ -58,16 +58,11 @@ class PlaybackService(PlaybackServiceBase):
         # snapshot is broadcast after release, and clients use seq to discard
         # a late older snapshot.
 
-    async def play(self) -> dict[str, Any]:
-        """
-        Start playback (updates single source of truth).
+    async def play(self, *, resumed: bool = False) -> dict[str, Any]:
+        """Start playback (updates the single source of truth).
 
-        Returns:
-            dict: Success message and playback state
-
-        Raises:
-            Exception: If playback start fails
-        """
+        ``resumed`` announces ``playback_resumed`` instead of ``playback_started``: the renderer's
+        WS ``resume`` report goes through here (#6725)."""
         require_collaborators(audio_player=self.audio_player, player_state_manager=self.player_state_manager)
 
         try:
@@ -94,11 +89,11 @@ class PlaybackService(PlaybackServiceBase):
             # committed by this point, so the lock protects nothing the
             # broadcast reads — but holding it across a per-client send meant
             # one stalled WebSocket client froze play/pause/stop for everyone.
-            await broadcast_typed(
-                self.connection_manager,
-                "playback_started",
-                {"state": "playing", "seq": event_seq},
-            )
+            payload = {"state": "playing", "seq": event_seq}
+            if resumed:
+                await broadcast_typed(self.connection_manager, "playback_resumed", payload)
+            else:
+                await broadcast_typed(self.connection_manager, "playback_started", payload)
 
             logger.info("▶️  Playback started")
             return {"message": "Playback started", "state": "playing"}

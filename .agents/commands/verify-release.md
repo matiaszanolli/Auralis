@@ -58,15 +58,16 @@ python -m pytest -q -m "not slow" -p no:randomly \
   --ignore=tests/concurrency/test_thread_safety.py \
   --junitxml=pytest-results.xml 2>&1 | tail -5
 python scripts/check_pytest_baseline.py pytest-results.xml --strict-stale
-# static ratchets backend-tests.yml runs in its own `gates` job
+# static gates backend-tests.yml runs in its own `gates` job
 python scripts/check_weak_assertions.py && python scripts/check_weak_assertions.py --zero
 python scripts/check_loc_ratchet.py
 python scripts/check_breadcrumbs.py
+pipx run ruff==0.12.12 check --no-cache --select F401,F811,F841 auralis auralis-web/backend scripts tools   # same pin and rules as the gates job (#6607)
 ```
 
 This is the one place the whole backend suite runs: it takes tens of minutes, and the two ignored files hang when run whole. The suite is a ratchet against `pytest-baseline.json`, so a raw failure is not a finding (see the Test Baselines section of `_audit-common.md`).
 
-**Verdict**: FAIL on any failure not listed in `pytest-baseline.json`, or on a baseline entry that ran and passed (`--strict-stale`), or if the report is missing or collected 0 tests, or if any of the four static-ratchet commands exits non-zero. Report count: passed/failed/skipped.
+**Verdict**: FAIL on any failure not listed in `pytest-baseline.json`, or on a baseline entry that ran and passed (`--strict-stale`), or if the report is missing or collected 0 tests, or if any of the five static-gate commands exits non-zero. Report count: passed/failed/skipped.
 
 ### Gate 5: Frontend Tests
 
@@ -120,6 +121,8 @@ The same checks CI runs: `dependency-audit.yml` (#6178) and the three pin guards
 ```bash
 # Python: the hash-locked runtime set must be advisory-free and the build tooling hash-locked
 python -m pip install pip-audit && pip-audit -r requirements-lock.txt --no-deps --disable-pip
+# uv.lock builds the developer and CI environments, so it is audited too (#6530)
+mkdir -p /tmp/audit/auralis && uv export --frozen --no-hashes --no-emit-project > /tmp/audit/auralis/uv-lock.txt && pip-audit -r /tmp/audit/auralis/uv-lock.txt --no-deps --disable-pip
 python .github/scripts/check_build_tools_locked.py
 python .github/scripts/check_lock_matches_manifest.py
 python .github/scripts/check_pyproject_deps.py
@@ -134,12 +137,12 @@ cargo audit --file vendor/auralis-dsp/Cargo.lock
 cd auralis-web/frontend && pnpm outdated 2>&1 | head -20
 ```
 
-**Verdict**: FAIL on any advisory against `requirements-lock.txt` or `Cargo.lock`, a high/critical advisory in a production npm tree, or a failing lock/pin script. WARN on a dev/build-tree advisory (`pnpm audit --audit-level high` without `--prod` is a non-blocking CI step; #6181 refreshed those locks, closed, `13c30e237`, leaving only a LOW esbuild advisory that needs a vite major) or when `pip-audit` / `cargo audit` is not installed. INFO on outdated.
+**Verdict**: FAIL on any advisory against `requirements-lock.txt`, `uv.lock` or `Cargo.lock`, a high/critical advisory in a production npm tree, or a failing lock/pin script. WARN on a dev/build-tree advisory (`pnpm audit --audit-level high` without `--prod` is a non-blocking CI step; #6181 refreshed those locks, closed, `13c30e237`, leaving only a LOW esbuild advisory that needs a vite major) or when `pip-audit` / `cargo audit` is not installed. INFO on outdated.
 
 ### Gate 11: Rust DSP Build
 
 ```bash
-cd vendor/auralis-dsp && maturin develop 2>&1 | tail -10
+cd vendor/auralis-dsp && maturin develop --uv --release 2>&1 | tail -10   # --uv: a uv venv has no pip
 ```
 
 **Verdict**: FAIL if build fails. PASS if succeeds or Rust not required.

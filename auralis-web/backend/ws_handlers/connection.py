@@ -204,9 +204,9 @@ async def dispatch_message(
     elif msg_type == "play_normal":
         await playback_commands.handle_play_normal(websocket, message, state, deps)
     elif msg_type == "pause":
-        await playback_control.handle_pause(websocket, state)
+        await playback_control.handle_pause(websocket, deps)
     elif msg_type == "resume":
-        await playback_control.handle_resume(websocket, state)
+        await playback_control.handle_resume(websocket, deps)
     elif msg_type == "buffer_full":
         await playback_control.handle_buffer_full(websocket, state)
     elif msg_type == "buffer_ready":

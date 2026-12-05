@@ -61,7 +61,11 @@ Default every tech-debt finding to LOW unless one of the above fires. Do **not**
    ```bash
    # canonical dump defined in _audit-common.md Deduplication step 1 (--limit 100000 + truncation assertion)
    gh issue list --state all --limit 100000 --json number,title,state,labels > /tmp/audit/auralis/tech-debt/issues.json
-   gh issue list --limit 500 --state all --label tech-debt --json number,title,state > /tmp/audit/auralis/tech-debt/issues_tech_debt.json
+   gh issue list --state all --limit 1 --json number > /tmp/audit/auralis/tech-debt/highest.json
+   # truncation assertion: the two numbers below must be equal (`_audit-common.md` Deduplication step 1)
+   jq 'map(.number)|max' /tmp/audit/auralis/tech-debt/issues.json; jq '.[0].number' /tmp/audit/auralis/tech-debt/highest.json
+   # derive the label view from the full dump; a second `gh ... --limit N` call silently truncates (700+ tech-debt issues exist)
+   jq '[.[] | select(any(.labels[]; .name == "tech-debt")) | {number,title,state}]' /tmp/audit/auralis/tech-debt/issues.json > /tmp/audit/auralis/tech-debt/issues_tech_debt.json
    ```
 4. Scan `docs/audits/` for prior tech-debt reports (`AUDIT_TECH_DEBT_*.md`).
 5. Run the path-reference gate so Dim 7 / Dim 10 can treat its output as pre-confirmed findings:
@@ -122,20 +126,27 @@ Default every tech-debt finding to LOW unless one of the above fires. Do **not**
      # #5143: the tests/ half of the same census. Report BOTH lines — never
      # quote the src figure alone as a repo-wide "marker debt" number.
      echo "markers, genuine (tests/):   $(grep -RIniE '(TODO|FIXME|HACK|XXX)\b' "${PY_TEST_DIRS[@]}" --include='*.py' 2>/dev/null | grep -viE "$MARKER_FP" | wc -l)"
-     # Prose deferrals — where THIS repo actually records deferred work. No
-     # marker grep sees these, so without this line the marker count reads as
-     # "no deferred work" when there is some (#4564).
+     # Prose deferrals — a recall-only probe for deferred work written as prose,
+     # which no marker grep sees (#4564). The repo records deferrals as
+     # TODO(#NNNN) markers now, so expect hits to be wording, not deferrals.
      echo "prose deferrals (non-test):  $(grep -RIniE 'for now|temporarily|workaround|revisit|not implemented' "${SRC_DIRS[@]}" "${SRC_INC[@]}" 2>/dev/null | grep -vE "$NON_TEST" | wc -l)"
      echo "NotImplementedError:        $(grep -RInE 'NotImplementedError' auralis auralis-web/backend --include='*.py' | wc -l)"
      echo "type: ignore (py):          $(grep -RIn 'type: ignore' auralis auralis-web/backend --include='*.py' | wc -l)"
-     echo "@ts-ignore/@ts-expect-error: $(grep -RInE '@ts-(ignore|expect-error)' auralis-web/frontend/src | wc -l)"
+     # Non-test + comment-filtered, like the 'any' line (TD10-09): the raw count is
+     # `@ts-expect-error` type-contract assertions in specs plus JSDoc prose.
+     echo "@ts-ignore/@ts-expect-error (non-test): $(grep -RInE '@ts-(ignore|expect-error)' auralis-web/frontend/src | grep -vE "$NON_TEST" | grep -vE "$TS_COMMENT_LINE" | wc -l)"
+     echo "@ts-ignore/@ts-expect-error (raw):      $(grep -RInE '@ts-(ignore|expect-error)' auralis-web/frontend/src | wc -l)"
      # Non-test is the number that matters: specs and mocks are ~95% of the raw
      # hits, and quoting raw argues for a type-safety push the shipped code does
      # not need (#4564). Raw is kept only for trend continuity, so it stays
      # unfiltered; non-test also drops comment-prose hits (#5451).
      echo "'any' non-test (ts):         $(grep -RInE ':\s*any\b|as any|<any>' auralis-web/frontend/src --include='*.ts' --include='*.tsx' | grep -vE "$NON_TEST" | grep -vE "$TS_COMMENT_LINE" | wc -l)"
      echo "'any' raw incl. tests (ts):  $(grep -RInE ':\s*any\b|as any|<any>' auralis-web/frontend/src --include='*.ts' --include='*.tsx' | wc -l)"
-     echo "skipped tests (py):         $(grep -RInE '@pytest\.mark\.(skip|skipif|xfail)' tests | wc -l)"
+     # Anchored to a decorator line: two hits of the unanchored grep were a
+     # fixture's string literal, and the other 17 were `skipif` on tool/platform
+     # availability (ffmpeg, POSIX), which is not debt (TD10-07).
+     echo "skipped tests (py):         $(grep -RInE '^\s*@pytest\.mark\.(skip|xfail)\b' tests | wc -l)"
+     echo "conditional skips (py):     $(grep -RInE '^\s*@pytest\.mark\.skipif' tests | wc -l)"
      echo "skipped tests (ts):         $(grep -RInE '^\s*(it|test|describe)\.(skip|todo)\(' auralis-web/frontend/src --include='*.ts' --include='*.tsx' | wc -l)"
      echo "py files >300 LOC:          $(find auralis auralis-web/backend -name '*.py' -exec wc -l {} + | awk '$1>300 && $2!="total"' | wc -l)"
      echo "ts/tsx files >300 LOC:      $(find auralis-web/frontend/src \( -name '*.ts' -o -name '*.tsx' \) -exec wc -l {} + | awk '$1>300 && $2!="total"' | wc -l)"
@@ -162,10 +173,12 @@ Default every tech-debt finding to LOW unless one of the above fires. Do **not**
    | `sample_rate default (44.1k)` | Module-level DSP helpers that default the rate (literal `44100` or `DEFAULT_SAMPLE_RATE`) instead of requiring it. Renamed from `sample_rate=44100 defaults` on 2026-12-04: after #6636 the literal-only grep read 4 (all docstring examples) while the true count stayed 16, so a pre-2026-12-04 report's figure includes 4 docstring lines — diff against 20 as 16. **A drift indicator, not a debt count** (#4924) — the number is meaningless in isolation, because every one of these is harmless while its callers pass a rate explicitly, and that has now been verified twice (2026-07-25, 2026-07-29). Report the value and its direction, and investigate only sites that are NEW since the previous audit. Do NOT hardcode a diff base in this skill — recompute it with the grep above each run and diff against the **previous audit report's** figure (#5223). The number written here went stale twice (48 on 2026-07-29 -> 43 on 2026-08-16 -> 30 on 2026-08-23) because nothing gates it, and a reader who trusts the prose diffs against the wrong base. What matters is not the total but the direction and its cause: every drop so far came from deleted files (*auralis/core/config.py* #4918, the *realtime_adaptive_eq/* package #4873, the *auralis-web/backend/encoding/* package #5147) with zero new sites, so name the files behind any change you report. |
    | `markers, genuine (tests/)` | The same census over the Python `tests/` tree, which `SRC_DIRS` excludes. Not expected to be 0: a marker here is legitimate when it cites an OPEN issue. What *is* a finding is a marker citing a **CLOSED** issue — that is provenance masquerading as tracking, and it is how 7 markers went unswept until #5143. Check each cited number's state before reporting. |
    | `markers, raw` | Diagnostic only. A gap vs `genuine` just means the false-positive filter fired; it is not debt. Never quote this as marker debt. |
-   | `prose deferrals` | This repo writes deferrals as prose ("For now, …", "Temporarily …"), so this is where its deferred work lives. High recall, low precision — **read the hits, don't quote the number** as debt. Several have been filed and fixed before (e.g. #4405 reworded in `db0fc97a`, #4239 deleted in `65cae198`); dedup against closed issues too before filing. |
+   | `prose deferrals` | Deferrals are `TODO(#NNNN)` markers now (CLAUDE.md principle 5; #6599/#6600 converted the last prose ones), so on 2026-12-04 none of the 9-10 hits was an untracked deferral: they are HTTP 503 "temporarily unavailable" wording, "501 Not Implemented", "never revisits" prose and the already-counted `TODO(#5484)`. Expect near-0 real deferrals; a hit that *is* one is a candidate to convert into a marker (TD10-08). High recall, low precision — **read the hits, don't quote the number** as debt. Several have been filed and fixed before (e.g. #4405 reworded in `db0fc97a`, #4239 deleted in `65cae198`); dedup against closed issues too before filing. |
    | `'any' non-test` | The type-safety debt that ships. Quote this one. Excludes comment lines (#5451) — before that filter, half its hits were prose ("anywhere", "`Promise<any>`" in JSDoc), so a pre-2026-09-14 report's figure is not comparable; diff against it with that in mind. |
    | `skipped tests (ts)` | Anchored to a statement (`it.skip(`) in `.ts`/`.tsx` only (#6279): the unanchored grep matched the prose "mark it describe.skip" in a guard test's error string and a Markdown README, so it read 3 when the true count was 0. |
    | `NotImplementedError` | Was 12 hook declarations in mixin bases before #6235 turned them into class-level annotations (CLAUDE.md "Mixin host hooks"); it should now read 0. A hit with logic in its body, or a hook no class overrides, is a Dim 5 finding; a bare one-line host-hook stub is the old idiom and is itself worth reporting. |
+   | `skipped tests (py)` / `conditional skips (py)` | Unconditional `skip`/`xfail` decorators only; it reads 0 today. `skipif` on ffmpeg or POSIX availability is reported on its own line (17 on 2026-12-04) and is environment gating, not rot. The old unanchored `skip\|skipif\|xfail` grep read 19 because it also matched a weak-assertion fixture's string literals (TD10-07), so a pre-2026-12-05 figure is not comparable. |
+   | `@ts-ignore/@ts-expect-error (non-test)` | Reads 0. The raw line (42 on 2026-12-04) is `@ts-expect-error` type-contract assertions inside specs plus JSDoc prose about them (TD10-09); filtered like `'any' non-test`. A nonzero non-test figure is a finding. |
    | `'any' raw incl. tests` | Trend continuity only. Specs and mocks dominate it. Deliberately NOT comment-filtered, so its trend line stays continuous. |
 
    These greps are the definition of the metric — if a future run finds them wrong, fix them **here** rather than correcting the numbers by hand in one report (which is what #4564 was filed for).

@@ -38,7 +38,7 @@ It also prints each group's weight: the changed files under the group's path pre
 
 Look at the printed weights. If one group carries well over ~2× the median of either number, split it in `groups.txt` before fanning out. Two weights are inflated by churn, not code: `regression` (every `tests/` edit) and `debt` (every `docs/` edit). Discount those two before splitting. `engine` is the group most likely to need a split (`auralis/` is the largest tree), e.g. `engine` into `core+dsp` and `analysis+library+player`.
 
-`BASELINE` was seeded with the last commit that touched `.claude/commands`, not a verified sync point, so expect the first sync to find more than later ones.
+`BASELINE` was first seeded with the last commit that touched `.claude/commands`, not a verified sync point; since then Phase 5 writes it, so it names the HEAD the previous sync matched.
 
 ## Phase 2: Fan out
 
