@@ -142,6 +142,20 @@ describe('useDialogAccessibility', () => {
       expect(onClose).toHaveBeenCalledTimes(1);
     });
 
+    it('does not let Escape reach an enclosing dialog (#6410)', () => {
+      const outerKeyDown = vi.fn();
+      render(
+        <div role="presentation" onKeyDown={outerKeyDown}>
+          <TestDialog onClose={onClose} />
+        </div>
+      );
+
+      fireEvent.keyDown(screen.getByTestId('btn-first'), { key: 'Escape' });
+
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(outerKeyDown).not.toHaveBeenCalled();
+    });
+
     it('does not call onClose for other keys', () => {
       render(<TestDialog onClose={onClose} />);
 

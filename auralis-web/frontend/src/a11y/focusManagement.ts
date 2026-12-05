@@ -112,6 +112,9 @@ class FocusManager {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && onEscape) {
         event.preventDefault();
+        // Escape dismisses only the topmost dialog (#6410): MUI Modal ignores
+        // defaultPrevented, so an enclosing Settings dialog would close too.
+        event.stopPropagation();
         onEscape();
         return;
       }
