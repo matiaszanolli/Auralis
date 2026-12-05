@@ -36,6 +36,7 @@ from config.middleware import setup_middleware
 from config.origins import BACKEND_PORT
 from config.routes import setup_routers
 from config.startup import create_lifespan
+from config.uvicorn_log_filter import install_uvicorn_connection_filter
 from schemas import DEFAULT_INTENSITY, DEFAULT_PRESET
 from websocket.connection_manager import ConnectionManager
 
@@ -53,7 +54,6 @@ HAS_PROCESSING = True
 HAS_STREAMLINED_CACHE = True
 HAS_SIMILARITY = True
 
-# Create global state dictionary with all dependencies
 manager = ConnectionManager()
 globals_dict = {
     # Components (initialized during startup)
@@ -98,11 +98,8 @@ deps = {
 lifespan = create_lifespan(deps)
 app = create_app(lifespan=lifespan)
 
-# Setup middleware
 setup_middleware(app)
-
-# Setup routers (registers all routes with app)
-setup_routers(app, deps)
+setup_routers(app, deps)  # registers all routes with app
 
 # Catch-alls for unregistered WebSocket paths and unmatched /api paths: after
 # the real routes above, before the StaticFiles mount below (config/fallback_routes.py).
@@ -116,6 +113,7 @@ if __name__ == "__main__":
     # AURALIS_PORT (#4805): launch-auralis-web.py threads --port through this env var.
     _port = BACKEND_PORT
     logger.info("Starting Auralis Web Backend on port %d", _port)
+    install_uvicorn_connection_filter()  # per-WebSocket INFO lines: #6487
 
     uvicorn.run(
         app,  # Pass app directly instead of "main:app" to avoid module duplication
@@ -124,6 +122,7 @@ if __name__ == "__main__":
         ws_max_size=WS_MAX_MESSAGE_SIZE,  # bound frames at the transport, before buffering: #5915
         log_level=_log_level,  # the level the root logger was configured with at import: #5065
         log_config=None,  # uvicorn's stock handlers bypass the sanitizing root handler: #6184
+        access_log=False,  # one INFO line per request, query string included, rolls the persisted log: #6487
         timeout_graceful_shutdown=int(SHUTDOWN_STEP_TIMEOUT_S),  # a client that never closes cannot hold the lifespan shutdown: #5992
         proxy_headers=False,  # no reverse proxy: X-Forwarded-For must not rewrite the client IP: #6168
     )
