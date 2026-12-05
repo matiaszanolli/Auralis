@@ -25,7 +25,6 @@ See docs/development/TESTING_GUIDELINES.md for complete testing philosophy.
 
 # Import the module under test
 import sys
-import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -50,32 +49,16 @@ from auralis.io.saver import save as save_audio
 # Fixtures
 # ============================================================================
 
-@pytest.fixture
-def test_audio_file(tmp_path):
-    """Create a test audio file (90 seconds, stereo, 44.1kHz)."""
-    duration = 90.0  # seconds
-    sample_rate = 44100
-    num_samples = int(duration * sample_rate)
-
-    # Generate test audio: stereo sine wave
-    t = np.linspace(0, duration, num_samples)
-    frequency = 440.0  # A4 note
-    audio = np.sin(2 * np.pi * frequency * t)
-
-    # Make stereo
-    audio_stereo = np.column_stack([audio, audio])
-
-    # Save to file
-    filepath = tmp_path / "test_audio.wav"
-    save_audio(str(filepath), audio_stereo, sample_rate, subtype='PCM_16')
-
-    return str(filepath), sample_rate, duration
+def _write_sine(tmp_path: Path, duration: float, sample_rate: int = 44100) -> str:
+    """Write a stereo 440 Hz sine of *duration* seconds as 16-bit WAV; return its path."""
+    t = np.linspace(0, duration, int(duration * sample_rate))
+    audio = np.sin(2 * np.pi * 440.0 * t)
+    filepath = tmp_path / f"test_audio_{duration:g}s.wav"
+    save_audio(str(filepath), np.column_stack([audio, audio]), sample_rate, subtype='PCM_16')
+    return str(filepath)
 
 
-@pytest.fixture
-def processor(test_audio_file):
-    """Create ChunkedAudioProcessor instance."""
-    filepath, sample_rate, duration = test_audio_file
+def _make_processor(filepath: str) -> ChunkedAudioProcessor:
     return ChunkedAudioProcessor(
         track_id=1,
         filepath=filepath,
@@ -83,6 +66,27 @@ def processor(test_audio_file):
         intensity=1.0,
         chunk_cache={}
     )
+
+
+@pytest.fixture
+def test_audio_file(tmp_path):
+    """Create a test audio file (90 seconds, stereo, 44.1kHz)."""
+    duration = 90.0
+    sample_rate = 44100
+    return _write_sine(tmp_path, duration, sample_rate), sample_rate, duration
+
+
+@pytest.fixture
+def processor(test_audio_file):
+    """ChunkedAudioProcessor over the 90 s file: multi-chunk."""
+    filepath, _, _ = test_audio_file
+    return _make_processor(filepath)
+
+
+@pytest.fixture
+def short_processor(tmp_path):
+    """ChunkedAudioProcessor over an 8 s file: shorter than one chunk."""
+    return _make_processor(_write_sine(tmp_path, 8.0))
 
 
 # ============================================================================
@@ -263,7 +267,6 @@ def test_chunk_boundaries_are_continuous(processor):
         expected_start = chunk_idx * CHUNK_INTERVAL
         expected_end = chunk_idx * CHUNK_INTERVAL + CHUNK_DURATION
         expected_next_start = (chunk_idx + 1) * CHUNK_INTERVAL
-        expected_next_end = (chunk_idx + 1) * CHUNK_INTERVAL + CHUNK_DURATION
 
         # Allow 0.1s tolerance for floating point rounding
         assert abs(chunk_start - expected_start) < 0.1, (
@@ -308,24 +311,32 @@ def test_last_chunk_ends_at_total_duration(processor):
 
 
 @pytest.mark.integration
-def test_chunk_count_calculation(processor):
+@pytest.mark.parametrize(
+    ("duration", "expected_chunks"),
+    [
+        (8.0, 1),    # shorter than one chunk
+        (90.0, 9),   # chunk 0 carries 15 s, then eight 10 s intervals
+        # In (n*INTERVAL, n*INTERVAL + OVERLAP): the naive ceil(92 / 10) = 10
+        # allocated a trailing chunk with no new content (#4124).
+        (92.0, 9),
+    ],
+)
+def test_chunk_count_calculation(tmp_path, duration, expected_chunks):
     """
-    INVARIANT: Number of chunks should correctly cover total duration.
+    INVARIANT: The processor counts only chunks that carry new content.
 
-    Formula: total_chunks = ceil(total_duration / CHUNK_INTERVAL)
-
-    Note: Chunks are based on CHUNK_INTERVAL (10s), not CHUNK_DURATION (15s).
-    This allows for 5s overlaps (CHUNK_DURATION - CHUNK_INTERVAL = 15 - 10 = 5).
+    ``content_chunk_count()`` is the sole chunk-counting authority
+    (``ceil((duration - OVERLAP) / INTERVAL)``, at least 1), not the naive
+    ``ceil(duration / CHUNK_INTERVAL)``.
     """
-    import math
+    from core.chunk_boundaries import content_chunk_count
 
-    from core.chunk_boundaries import CHUNK_INTERVAL
-    expected_chunks = math.ceil(processor.total_duration / CHUNK_INTERVAL)
+    processor = _make_processor(_write_sine(tmp_path, duration))
 
+    assert content_chunk_count(processor.total_duration) == expected_chunks
     assert processor.total_chunks == expected_chunks, (
         f"Chunk count mismatch: got {processor.total_chunks}, "
-        f"expected {expected_chunks} for {processor.total_duration:.1f}s duration "
-        f"(using CHUNK_INTERVAL={CHUNK_INTERVAL}s)"
+        f"expected {expected_chunks} for {processor.total_duration:.1f}s duration"
     )
 
 
@@ -343,10 +354,6 @@ def test_processing_preserves_sample_count_per_chunk(processor):
     """
     # Process first chunk
     chunk_idx = 0
-
-    # Load original chunk
-    original_chunk, _, _ = processor.load_chunk(chunk_idx, with_context=True)
-    original_samples = len(original_chunk)
 
     # Process chunk (this creates the processed file)
     processor.process_chunk(chunk_idx)
@@ -692,29 +699,29 @@ def test_all_chunks_have_consistent_overlap(processor):
 # ============================================================================
 
 @pytest.mark.integration
-def test_single_chunk_preserves_exact_duration(processor):
+def test_single_chunk_preserves_exact_duration(short_processor):
     """
     INVARIANT: For single-chunk audio, output duration must exactly match input.
 
     No crossfading occurs with single chunk, so duration must be perfect.
     """
-    if processor.total_chunks == 1:
-        processor.process_chunk(0)
+    processor = short_processor
+    assert processor.total_chunks == 1
 
-        from auralis.io.unified_loader import load_audio
-        chunk_path = processor._get_chunk_path(0)
-        processed_chunk, _ = load_audio(str(chunk_path))
+    processor.process_chunk(0)
 
-        processed_duration = len(processed_chunk) / processor.sample_rate
+    from auralis.io.unified_loader import load_audio
+    chunk_path = processor._get_chunk_path(0)
+    processed_chunk, _ = load_audio(str(chunk_path))
 
-        # Single chunk should match original duration exactly (within 0.01s)
-        assert abs(processed_duration - processor.total_duration) < 0.01, (
-            f"Single chunk duration mismatch: "
-            f"expected {processor.total_duration:.3f}s, "
-            f"got {processed_duration:.3f}s"
-        )
-    else:
-        pytest.skip("Test only applies to single-chunk audio")
+    processed_duration = len(processed_chunk) / processor.sample_rate
+
+    # Single chunk should match original duration exactly (within 0.01s)
+    assert abs(processed_duration - processor.total_duration) < 0.01, (
+        f"Single chunk duration mismatch: "
+        f"expected {processor.total_duration:.3f}s, "
+        f"got {processed_duration:.3f}s"
+    )
 
 
 @pytest.mark.integration
@@ -725,23 +732,19 @@ def test_multi_chunk_preserves_total_duration_within_tolerance(processor):
     With overlaps, raw sum of chunks will be > original duration.
     This test validates that the timeline is properly covered.
     """
-    if processor.total_chunks > 1:
-        # Validate chunk timeline coverage
-        # First chunk starts at 0
-        _, first_start, first_end = processor.load_chunk(0, with_context=False)
-        assert first_start == 0.0, f"First chunk should start at 0.0, got {first_start}"
+    assert processor.total_chunks > 1
 
-        # Last chunk should cover up to total_duration
-        last_idx = processor.total_chunks - 1
-        _, last_start, last_end = processor.load_chunk(last_idx, with_context=False)
+    _, first_start, _ = processor.load_chunk(0, with_context=False)
+    assert first_start == 0.0, f"First chunk should start at 0.0, got {first_start}"
 
-        # Allow 0.5s tolerance for edge cases
-        assert abs(last_end - processor.total_duration) < 0.5, (
-            f"Last chunk should end at {processor.total_duration:.2f}s, "
-            f"got {last_end:.2f}s, difference: {abs(last_end - processor.total_duration):.2f}s"
-        )
-    else:
-        pytest.skip("Test only applies to multi-chunk audio")
+    last_idx = processor.total_chunks - 1
+    _, _, last_end = processor.load_chunk(last_idx, with_context=False)
+
+    # Allow 0.5s tolerance for edge cases
+    assert abs(last_end - processor.total_duration) < 0.5, (
+        f"Last chunk should end at {processor.total_duration:.2f}s, "
+        f"got {last_end:.2f}s, difference: {abs(last_end - processor.total_duration):.2f}s"
+    )
 
 
 # ============================================================================
