@@ -29,9 +29,8 @@ import type { AudioFingerprint } from '@/utils/fingerprintToGradient';
 import { computeAlbumCharacter } from '@/utils/albumCharacterDescriptors';
 import { playerSelectors } from '@/store/selectors';
 import { useTrackFingerprint } from '@/hooks/fingerprint';
-import { useShowVisualizations } from '@/hooks/shared/useShowVisualizations';
 
-import { usePlaybackWithDecay } from './usePlaybackWithDecay';
+import { usePaneMotion } from './usePaneMotion';
 export { usePlaybackWithDecay } from './usePlaybackWithDecay';
 export type { PlaybackDecayState } from './usePlaybackWithDecay';
 import { FloatingParticles } from './FloatingParticles';
@@ -107,13 +106,7 @@ export const AlbumCharacterPane = ({
     : albumLoading;
 
   // Apply silence decay - motion fades gracefully over 2.5s when playback stops
-  const { isAnimating: playbackAnimating, intensity, isPlaying } = usePlaybackWithDecay(isPlaybackActive && !isPaused);
-
-  // The Settings 'Show visualizations' switch also governs this pane: with it off the children get
-  // isAnimating=false, which drops every infinite CSS animation (blur/drop-shadow/box-shadow
-  // keyframes repaint continuously on weak GPUs), and the decorative particles are not mounted (#6463).
-  const showVisualizations = useShowVisualizations();
-  const isAnimating = playbackAnimating && showVisualizations;
+  const { isAnimating, intensity, isPlaying, showVisualizations } = usePaneMotion(isPlaybackActive && !isPaused);
 
   // Glow lingers longer - use sqrt for slower fade on container glow.
   // Round to 2dp so the ~60Hz decay produces ≤100 distinct values instead of a
