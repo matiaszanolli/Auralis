@@ -39,6 +39,7 @@ export const SettingsDialog = ({
   const {
     loading,
     isSaving,
+    isBusy,
     removeConfirmFolder,
     handleSettingChange,
     handleSave,
@@ -93,6 +94,7 @@ export const SettingsDialog = ({
             onSettingChange={handleSettingChange}
             onAddFolder={handleAddScanFolder}
             onRemoveFolder={handleRemoveScanFolder}
+            foldersBusy={isBusy}
             onScanNow={handleScanNowClick}
           />
         )}
@@ -102,6 +104,7 @@ export const SettingsDialog = ({
           onCancel={onClose}
           onSave={() => handleSave(onClose)}
           isSaving={isSaving}
+          isBusy={isBusy}
         />
       </StyledDialog>
 

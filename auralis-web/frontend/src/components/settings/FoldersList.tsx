@@ -19,12 +19,15 @@ interface FoldersListProps {
   scanFolders: string[];
   onAddFolder: () => Promise<void>;
   onRemoveFolder: (folder: string) => void;
+  /** Disables add and remove while a settings mutation is in flight (#6462). */
+  disabled?: boolean;
 }
 
 export const FoldersList = ({
   scanFolders,
   onAddFolder,
   onRemoveFolder,
+  disabled = false,
 }: FoldersListProps) => {
   return (
     <SectionContainer>
@@ -70,6 +73,7 @@ export const FoldersList = ({
               <ListItemSecondaryAction>
                 <IconButton
                   onClick={() => onRemoveFolder(folder)}
+                  disabled={disabled}
                   size="sm"
                   tooltip="Remove this folder"
                   sx={{ color: themeVars.error }}
@@ -84,6 +88,7 @@ export const FoldersList = ({
       <Button
         startIcon={<AddIcon />}
         onClick={onAddFolder}
+        disabled={disabled}
         variant="secondary"
         sx={{
           borderColor: themeVars.accent,

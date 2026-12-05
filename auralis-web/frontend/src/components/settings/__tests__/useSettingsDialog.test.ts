@@ -308,3 +308,85 @@ describe('scan folders', () => {
     expect(onSettingsChange.mock.calls).toEqual(ok ? [[settings]] : []);
   });
 });
+
+describe('useSettingsDialog in-flight state and stale loads (#6462)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(settingsService.getSettings).mockResolvedValue(mockSettings);
+  });
+
+  it('sends one reset for two clicks in the same tick, and is busy until it settles', async () => {
+    let finish!: (value: { message: string; settings: UserSettings }) => void;
+    vi.mocked(settingsService.resetSettings).mockImplementation(
+      () => new Promise((resolve) => { finish = resolve; })
+    );
+    const { result } = renderHook(() => useSettingsDialog({ open: true }));
+    await act(async () => {});
+
+    let first!: Promise<void>;
+    act(() => {
+      first = result.current.handleReset();
+      void result.current.handleReset();
+    });
+
+    expect(settingsService.resetSettings).toHaveBeenCalledTimes(1);
+    expect(result.current.isBusy).toBe(true);
+    expect(result.current.isSaving).toBe(false); // not reported as a save
+
+    await act(async () => {
+      finish({ message: 'reset', settings: mockSettings });
+      await first;
+    });
+    expect(result.current.isBusy).toBe(false);
+  });
+
+  it('refuses a folder removal while another mutation is in flight', async () => {
+    let finish!: (value: { message: string; settings: UserSettings }) => void;
+    vi.mocked(settingsService.resetSettings).mockImplementation(
+      () => new Promise((resolve) => { finish = resolve; })
+    );
+    const { result } = renderHook(() => useSettingsDialog({ open: true }));
+    await act(async () => {});
+
+    let reset!: Promise<void>;
+    act(() => {
+      reset = result.current.handleReset();
+      result.current.handleRemoveScanFolder('/music');
+    });
+    await act(async () => {
+      await result.current.handleConfirmRemove();
+    });
+
+    expect(settingsService.removeScanFolder).not.toHaveBeenCalled();
+    await act(async () => {
+      finish({ message: 'reset', settings: mockSettings });
+      await reset;
+    });
+  });
+
+  it('keeps the newer settings when an older load resolves last', async () => {
+    const older = { ...mockSettings, cache_size: 111 };
+    const newer = { ...mockSettings, cache_size: 222 };
+    let resolveOlder!: (value: UserSettings) => void;
+    vi.mocked(settingsService.getSettings)
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveOlder = resolve; }))
+      .mockResolvedValueOnce(newer);
+
+    const { result, rerender } = renderHook(
+      ({ open }: { open: boolean }) => useSettingsDialog({ open }),
+      { initialProps: { open: true } }
+    );
+    // Close and reopen before the first load answers.
+    rerender({ open: false });
+    rerender({ open: true });
+    await act(async () => {});
+    expect(result.current.getValue('cache_size')).toBe(222);
+
+    await act(async () => {
+      resolveOlder(older);
+    });
+
+    expect(result.current.getValue('cache_size')).toBe(222);
+    expect(result.current.loading).toBe(false);
+  });
+});

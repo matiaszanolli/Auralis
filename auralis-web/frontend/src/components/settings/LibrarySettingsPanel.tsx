@@ -14,6 +14,8 @@ interface LibrarySettingsPanelProps {
   onSettingChange: OnSettingChange;
   onAddFolder: () => Promise<void>;
   onRemoveFolder: (folder: string) => void;
+  /** A settings mutation is in flight (#6462). */
+  foldersBusy?: boolean;
   onScanNow: () => void;
 }
 
@@ -33,6 +35,7 @@ export const LibrarySettingsPanel = ({
   onSettingChange,
   onAddFolder,
   onRemoveFolder,
+  foldersBusy = false,
   onScanNow,
 }: LibrarySettingsPanelProps) => {
   return (
@@ -41,6 +44,7 @@ export const LibrarySettingsPanel = ({
         scanFolders={scanFolders}
         onAddFolder={onAddFolder}
         onRemoveFolder={onRemoveFolder}
+        disabled={foldersBusy}
       />
       <Box sx={{ mb: tokens.spacing.lg }}>
         <ScanStatusCard

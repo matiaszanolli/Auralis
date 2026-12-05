@@ -24,6 +24,8 @@ interface SettingsDialogContentProps {
   onSettingChange: OnSettingChange;
   onAddFolder: () => Promise<void>;
   onRemoveFolder: (folder: string) => void;
+  /** A settings mutation is in flight: the folder add/remove buttons are disabled (#6462). */
+  foldersBusy?: boolean;
   onScanNow: () => void;
 }
 
@@ -38,6 +40,7 @@ export const SettingsDialogContentComponent = ({
   onSettingChange,
   onAddFolder,
   onRemoveFolder,
+  foldersBusy = false,
   onScanNow,
 }: SettingsDialogContentProps) => {
   return (
@@ -51,6 +54,7 @@ export const SettingsDialogContentComponent = ({
             onSettingChange={onSettingChange}
             onAddFolder={onAddFolder}
             onRemoveFolder={onRemoveFolder}
+            foldersBusy={foldersBusy}
             onScanNow={onScanNow}
           />
         )}
