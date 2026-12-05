@@ -35,10 +35,9 @@ export type QueryParams = Record<string, string | number | boolean | null | unde
 
 /**
  * Absolute-URL passthrough, otherwise getApiUrl (slash-normalising
- * API_BASE_URL join). Query params are appended in insertion order. The
- * single URL builder for apiRequest (no query params; callers put them in the
- * endpoint) and useRestAPI's queryParams (#6216, #6459; replaces
- * restApiTransport.buildUrl).
+ * API_BASE_URL join), with query params appended in insertion order. The one
+ * URL builder for apiRequest (params go in the endpoint) and useRestAPI's
+ * queryParams (#6216, #6459; replaces restApiTransport.buildUrl).
  */
 export function buildUrl(endpoint: string, queryParams?: QueryParams): string {
   let url = endpoint.startsWith('http') ? endpoint : getApiUrl(endpoint);
