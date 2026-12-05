@@ -26,20 +26,14 @@ const baseProps = {
 
 
 describe('AlbumActionButtons accessibility (#2813)', () => {
-  it('exposes the favorite button with descriptive aria-label (unfavorited)', () => {
-    render(<AlbumActionButtons {...baseProps} isFavorite={false} />);
-    // "Album is not favorited. Press to add" — full sentence is more
-    // useful for SR users than just "Favorite".
-    const btn = screen.getByRole('button', { name: /not favorited/i });
-    expect(btn).toBeInTheDocument();
-    expect(btn).toHaveAttribute('aria-pressed', 'false');
-  });
+  it('keeps the favorite button name constant while aria-pressed flips (#6469)', () => {
+    const { rerender } = render(<AlbumActionButtons {...baseProps} isFavorite={false} />);
+    const before = screen.getByRole('button', { name: 'Favorite' });
+    expect(before).toHaveAttribute('aria-pressed', 'false');
 
-  it('exposes the favorite button with descriptive aria-label (favorited)', () => {
-    render(<AlbumActionButtons {...baseProps} isFavorite={true} />);
-    const btn = screen.getByRole('button', { name: /is favorited/i });
-    expect(btn).toBeInTheDocument();
-    expect(btn).toHaveAttribute('aria-pressed', 'true');
+    rerender(<AlbumActionButtons {...baseProps} isFavorite={true} />);
+    const after = screen.getByRole('button', { name: 'Favorite' });
+    expect(after).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('exposes the Add to Queue button via aria-label', () => {

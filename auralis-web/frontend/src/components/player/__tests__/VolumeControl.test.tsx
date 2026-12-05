@@ -190,7 +190,7 @@ describe('VolumeControl', () => {
       expect(onMuteToggle).toHaveBeenCalled();
     });
 
-    it('should display "Unmute" label when muted', () => {
+    it('keeps the accessible name "Mute" and flips only aria-pressed and the tooltip (#6469)', () => {
       render(
         <VolumeControl
           volume={0.75}
@@ -201,11 +201,12 @@ describe('VolumeControl', () => {
       );
 
       const button = screen.getByTestId('volume-control-mute');
-      expect(button).toHaveAttribute('aria-label', 'Unmute');
+      expect(button).toHaveAttribute('aria-label', 'Mute');
+      expect(button).toHaveAttribute('aria-pressed', 'true');
       expect(button).toHaveAttribute('title', 'Unmute (⌨ M )');
     });
 
-    it('should display "Mute" label when not muted', () => {
+    it('labels the unmuted button "Mute" with aria-pressed false', () => {
       render(
         <VolumeControl
           volume={0.75}
@@ -217,6 +218,7 @@ describe('VolumeControl', () => {
 
       const button = screen.getByTestId('volume-control-mute');
       expect(button).toHaveAttribute('aria-label', 'Mute');
+      expect(button).toHaveAttribute('aria-pressed', 'false');
       expect(button).toHaveAttribute('title', 'Mute (⌨ M )');
     });
   });

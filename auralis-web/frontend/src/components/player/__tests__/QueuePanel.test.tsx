@@ -265,8 +265,9 @@ describe('QueuePanel', () => {
 
     renderWithWrapper(<QueuePanel />);
 
-    const shuffleButton = screen.getByTitle('Shuffle: ON');
-    expect(shuffleButton).toBeInTheDocument();
+    const shuffleButton = screen.getByRole('button', { name: 'Shuffle' });
+    expect(shuffleButton).toHaveAttribute('title', 'Shuffle: ON');
+    expect(shuffleButton).toHaveAttribute('aria-pressed', 'true');
   });
 
   // =========================================================================

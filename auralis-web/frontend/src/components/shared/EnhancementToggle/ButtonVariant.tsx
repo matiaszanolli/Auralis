@@ -36,7 +36,7 @@ export const ButtonVariant = memo<EnhancementToggleProps>(({
         <ToggleButton
           onClick={() => onToggle(!isEnabled)}
           $isEnabled={isEnabled}
-          aria-label={actionLabel}
+          aria-label="Audio enhancement" // constant name: aria-pressed carries the state (#6469)
           aria-pressed={isEnabled}
         >
           <AutoAwesomeIcon />

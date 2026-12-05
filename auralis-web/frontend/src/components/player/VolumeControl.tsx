@@ -101,7 +101,9 @@ const VolumeControlComponent = ({
   // slider's own value announcement (#6072).
   const finalAriaLabel = ariaLabel || 'Volume';
   const valueText = `${volumePercentage}%${isMuted ? ', muted' : ''}`;
-  const muteLabel = isMuted || clampedVolume === 0 ? 'Unmute' : 'Mute';
+  // The accessible name stays 'Mute' and aria-pressed carries the state: a name that flips to
+  // 'Unmute' too would announce it twice (#6469). Only the tooltip names the action.
+  const muteAction = isMuted || clampedVolume === 0 ? 'Unmute' : 'Mute';
 
   return (
     <div
@@ -124,10 +126,10 @@ const VolumeControlComponent = ({
         onClick={onMuteToggle}
         disabled={disabled}
         data-testid="volume-control-mute"
-        aria-label={muteLabel}
+        aria-label="Mute"
         aria-pressed={isMuted}
         aria-keyshortcuts="M"
-        title={`${muteLabel} (⌨ M )`}
+        title={`${muteAction} (⌨ M )`}
         onFocus={() => setIsMuteButtonFocused(true)}
         onBlur={() => setIsMuteButtonFocused(false)}
         style={{

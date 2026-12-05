@@ -81,7 +81,7 @@ export const AlbumActionButtons = ({
           onClick={onToggleFavorite}
           disabled={savingFavorite}
           aria-pressed={isFavorite}
-          aria-label={isFavorite ? 'Album is favorited. Press to remove' : 'Album is not favorited. Press to add'}
+          aria-label="Favorite" // constant name: aria-pressed carries the state (#6469)
           sx={{
             color: isFavorite ? tokens.colors.semantic.error : themeVars.textSecondary,
             border: `1px solid ${tokens.colors.border.light}`,

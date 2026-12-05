@@ -18,6 +18,14 @@ describe('EnhancementToggle', () => {
       expect(screen.getByRole('button')).toBeInTheDocument();
     });
 
+    it('keeps the accessible name constant while aria-pressed flips (#6469)', () => {
+      const { rerender } = render(<EnhancementToggle isEnabled={false} onToggle={vi.fn()} variant="button" />);
+      expect(screen.getByRole('button', { name: 'Audio enhancement' })).toHaveAttribute('aria-pressed', 'false');
+
+      rerender(<EnhancementToggle isEnabled={true} onToggle={vi.fn()} variant="button" />);
+      expect(screen.getByRole('button', { name: 'Audio enhancement' })).toHaveAttribute('aria-pressed', 'true');
+    });
+
     it('should show "Enhanced" label when enabled', () => {
       const onToggle = vi.fn();
       render(<EnhancementToggle isEnabled={true} onToggle={onToggle} variant="button" />);

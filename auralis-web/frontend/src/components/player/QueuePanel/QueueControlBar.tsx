@@ -31,7 +31,7 @@ export const QueueControlBar = ({
         onClick={onToggleShuffle}
         disabled={isLoading}
         title={isShuffled ? 'Shuffle: ON' : 'Shuffle: OFF'}
-        aria-label={isShuffled ? 'Disable shuffle' : 'Enable shuffle'}
+        aria-label="Shuffle" // constant name: aria-pressed carries the state (#6469)
         aria-pressed={isShuffled}
       >
         🔀 Shuffle
