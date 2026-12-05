@@ -14,7 +14,7 @@ from pathlib import Path
 
 import uvicorn.config
 
-from auralis.utils.logging import SanitizingFormatter
+from auralis.utils.log_formatter import SanitizingFormatter
 
 MAIN = Path(__file__).resolve().parents[2] / "auralis-web" / "backend" / "main.py"
 

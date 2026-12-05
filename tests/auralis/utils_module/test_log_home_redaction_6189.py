@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from auralis.utils import logging as alog
+from auralis.utils.log_formatter import SanitizingFormatter
 
 
 @pytest.fixture
@@ -52,6 +53,6 @@ def test_a_traceback_summary_line_is_redacted(fake_home):
     try:
         raise OSError("cannot read /home/alice/a.flac")
     except OSError as exc:
-        text = alog.SanitizingFormatter().formatException((type(exc), exc, exc.__traceback__))
+        text = SanitizingFormatter().formatException((type(exc), exc, exc.__traceback__))
 
     assert "cannot read ~/a.flac" in text

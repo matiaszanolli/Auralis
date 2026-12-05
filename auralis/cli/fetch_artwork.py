@@ -31,7 +31,7 @@ logging.basicConfig(
 )
 # #5393: traceback text bypasses the sanitizing LogRecordFactory — re-wrap
 # basicConfig's handlers so exception output gets the same escaping.
-from auralis.utils.logging import install_sanitizing_formatter
+from auralis.utils.log_formatter import install_sanitizing_formatter
 
 install_sanitizing_formatter(
     fmt='%(asctime)s - %(name)s - %(levelname)s - %(message)s'

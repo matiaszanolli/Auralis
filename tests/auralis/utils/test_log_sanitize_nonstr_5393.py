@@ -18,8 +18,8 @@ import io
 import logging
 from pathlib import Path
 
-import auralis.utils.logging as alog
-from auralis.utils.logging import SanitizingFormatter, install_sanitizing_formatter
+# Importing log_formatter imports auralis.utils.logging, which installs the record factory.
+from auralis.utils.log_formatter import SanitizingFormatter, install_sanitizing_formatter
 
 FORGED = "evil\r\n2026-01-01 ERROR FORGED: admin action performed"
 

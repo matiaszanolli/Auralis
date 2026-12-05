@@ -231,7 +231,7 @@ def _sanitizing_log_record_factory(*args: object, **kwargs: object) -> _stdlib_l
     getMessage()'s %-formatting, which runs AFTER this factory, so the object
     is str()-coerced and escaped here instead. Traceback text still bypasses
     this factory (it is formatted separately by the handler's Formatter) —
-    ``SanitizingFormatter`` below covers that half.
+    ``log_formatter.SanitizingFormatter`` covers that half.
     """
     record = _original_log_record_factory(*args, **kwargs)
     if isinstance(record.msg, str):
@@ -247,6 +247,3 @@ def _sanitizing_log_record_factory(*args: object, **kwargs: object) -> _stdlib_l
 
 _stdlib_logging.setLogRecordFactory(_sanitizing_log_record_factory)
 
-
-# The traceback formatter lives in log_formatter.py (#6534); re-exported so callers keep importing it from here.
-from .log_formatter import SanitizingFormatter, install_sanitizing_formatter  # noqa: E402, F401

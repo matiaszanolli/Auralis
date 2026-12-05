@@ -8,7 +8,7 @@ with no trace of the error inside it.
 
 import asyncio
 
-from auralis.utils.logging import SanitizingFormatter
+from auralis.utils.log_formatter import SanitizingFormatter
 
 
 def _format(exc: BaseException) -> str:
