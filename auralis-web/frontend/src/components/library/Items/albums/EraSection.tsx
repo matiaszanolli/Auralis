@@ -45,6 +45,10 @@ interface EraSectionProps {
   label: string;
   /** Albums in this era */
   albums: Album[];
+  /** Albums in the whole collection, for aria-setsize (#6465) */
+  setSize: number;
+  /** Albums in the eras listed before this one, so aria-posinset runs across the sections */
+  positionOffset?: number;
   /** Map of album IDs to fingerprints */
   fingerprints: Map<number, AudioFingerprint | null>;
   /** Callback when an album is clicked */
@@ -61,6 +65,8 @@ interface EraSectionProps {
 export const EraSection = ({
   label,
   albums,
+  setSize,
+  positionOffset = 0,
   fingerprints,
   onAlbumClick,
   onAlbumHover,
@@ -85,12 +91,17 @@ export const EraSection = ({
     return null;
   }
 
-  const renderCard = (album: Album) => {
+  const renderCard = (album: Album, indexInEra: number) => {
     const fingerprint = fingerprints.get(album.id) ?? undefined;
     return (
       // role="listitem" so each album participates in the parent role="list"
       // ownership chain (#3962).
-      <div role="listitem" key={album.id}>
+      <div
+        role="listitem"
+        key={album.id}
+        aria-setsize={setSize}
+        aria-posinset={positionOffset + indexInEra + 1}
+      >
         <AlbumCard
           albumId={album.id}
           title={album.title}
@@ -162,7 +173,7 @@ export const EraSection = ({
                     gap: tokens.spacing.group,
                   }}
                 >
-                  {rowAlbums.map(renderCard)}
+                  {rowAlbums.map((album, column) => renderCard(album, startIndex + column))}
                 </div>
               );
             })}
@@ -175,7 +186,7 @@ export const EraSection = ({
               gap: tokens.spacing.group,
             }}
           >
-            {albums.map(renderCard)}
+            {albums.map((album, index) => renderCard(album, index))}
           </Box>
         )}
       </Box>

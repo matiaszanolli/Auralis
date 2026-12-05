@@ -90,6 +90,10 @@ export const CozyAlbumGrid = ({
   // Flatten all pages into single array
   const albums = useMemo(() => data?.pages.flatMap(page => page.albums) ?? [], [data?.pages]);
 
+  // The collection's size, not the loaded pages': only a window of cards is mounted (#6465).
+  const pages = data?.pages;
+  const setSize = Math.max(pages?.[pages.length - 1]?.total ?? 0, albums.length);
+
   // Extract album IDs for batch fingerprint fetching
   const albumIds = useMemo(() => albums.map(album => album.id), [albums]);
 
@@ -144,6 +148,7 @@ export const CozyAlbumGrid = ({
         {sortBy === 'era' ? (
           <EraGroupedAlbums
             eraGroups={eraGroups}
+            setSize={setSize}
             fingerprints={fingerprints}
             hasNextPage={canLoadMore}
             onLoadMore={fetchNextPage}
@@ -154,6 +159,7 @@ export const CozyAlbumGrid = ({
         ) : (
           <VirtualizedAlbumGrid
             albums={albums}
+            setSize={setSize}
             fingerprints={fingerprints}
             hasNextPage={canLoadMore}
             onLoadMore={fetchNextPage}

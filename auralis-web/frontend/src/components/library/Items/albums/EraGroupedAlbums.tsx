@@ -17,6 +17,7 @@ interface EraGroupedAlbumsProps extends VirtualizedGridSharedProps {
 
 export function EraGroupedAlbums({
   eraGroups,
+  setSize,
   fingerprints,
   hasNextPage,
   onLoadMore,
@@ -44,11 +45,15 @@ export function EraGroupedAlbums({
 
   return (
     <>
-      {eraGroups.map((eraGroup) => (
+      {eraGroups.map((eraGroup, groupIndex) => (
         <EraSection
           key={eraGroup.label}
           label={eraGroup.label}
           albums={eraGroup.albums}
+          setSize={setSize}
+          positionOffset={eraGroups
+            .slice(0, groupIndex)
+            .reduce((sum, earlier) => sum + earlier.albums.length, 0)}
           fingerprints={fingerprints}
           onAlbumClick={onAlbumClick}
           onAlbumHover={onAlbumHover}

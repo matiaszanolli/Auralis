@@ -97,3 +97,25 @@ describe('ArtistListContent (#3957 virtualization)', () => {
     expect(screen.queryByText(/Showing all/i)).not.toBeInTheDocument();
   });
 });
+
+describe('ArtistListContent list semantics (#6465)', () => {
+  it('exposes a labelled list whose artists state their place in the whole library', () => {
+    render(
+      <ArtistListContent
+        {...baseProps}
+        totalArtists={120}
+        hasMore={true}
+        artists={artists}
+        groupedArtists={grouped}
+        sortedLetters={['A', 'B']}
+      />
+    );
+
+    expect(screen.getByRole('list', { name: 'Artists' })).toBeInTheDocument();
+    const items = screen.getAllByRole('listitem');
+    // Alphabet headers are not list items, and do not count towards the position.
+    expect(items.map((item) => item.getAttribute('aria-posinset'))).toEqual(['1', '2', '3']);
+    expect(items.map((item) => item.getAttribute('aria-setsize'))).toEqual(['120', '120', '120']);
+  });
+});
+

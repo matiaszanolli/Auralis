@@ -45,7 +45,7 @@ interface ArtistListContentProps {
 /** A single flattened virtual row: either an alphabet header or an artist. */
 type FlatRow =
   | { kind: 'header'; key: string; letter: string }
-  | { kind: 'artist'; key: string; artist: ArtistItem };
+  | { kind: 'artist'; key: string; artist: ArtistItem; position: number };
 
 // Estimated row heights for the variable-height virtualizer. measureElement
 // refines these to the real rendered heights, so they only seed the layout.
@@ -89,10 +89,12 @@ export const ArtistListContent = ({
   // Flatten the alphabetical groups into one list of header + artist rows.
   const rows = useMemo<FlatRow[]>(() => {
     const flat: FlatRow[] = [];
+    let position = 0; // 1-based place among the artists only; headers do not count
     for (const letter of sortedLetters) {
       flat.push({ kind: 'header', key: `header-${letter}`, letter });
       for (const artist of groupedArtists[letter] ?? []) {
-        flat.push({ kind: 'artist', key: `artist-${artist.id}`, artist });
+        position += 1;
+        flat.push({ kind: 'artist', key: `artist-${artist.id}`, artist, position });
       }
     }
     return flat;
@@ -138,6 +140,14 @@ export const ArtistListContent = ({
     }
   }, [virtualRows, rows.length, hasMore, isLoadingMore, loadMoreFailed, fetchMore]);
 
+  // Only the virtual window is mounted, so each artist states its place in the whole list
+  // (#6465). The alphabet headers are not list items.
+  const setSize = Math.max(totalArtists, artists.length);
+  const rowSemantics = (row: FlatRow) =>
+    row.kind === 'header'
+      ? { role: 'presentation' }
+      : { role: 'listitem', 'aria-setsize': setSize, 'aria-posinset': row.position };
+
   const renderRow = (row: FlatRow) =>
     row.kind === 'header' ? (
       <AlphabetDivider>{row.letter}</AlphabetDivider>
@@ -159,6 +169,8 @@ export const ArtistListContent = ({
       <div ref={containerRef}>
         {canVirtualize ? (
           <div
+            role="list"
+            aria-label="Artists"
             style={{
               height: virtualizer.getTotalSize(),
               width: '100%',
@@ -169,6 +181,7 @@ export const ArtistListContent = ({
               <div
                 key={virtualRow.key}
                 data-index={virtualRow.index}
+                {...rowSemantics(rows[virtualRow.index])}
                 ref={virtualizer.measureElement}
                 style={{
                   position: 'absolute',
@@ -183,9 +196,9 @@ export const ArtistListContent = ({
             ))}
           </div>
         ) : (
-          <div>
+          <div role="list" aria-label="Artists">
             {rows.map((row) => (
-              <div key={row.key}>{renderRow(row)}</div>
+              <div key={row.key} {...rowSemantics(row)}>{renderRow(row)}</div>
             ))}
           </div>
         )}

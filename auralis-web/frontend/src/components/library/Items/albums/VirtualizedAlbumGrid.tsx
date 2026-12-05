@@ -30,6 +30,7 @@ interface VirtualizedAlbumGridProps extends VirtualizedGridSharedProps {
 
 export function VirtualizedAlbumGrid({
   albums,
+  setSize,
   fingerprints,
   hasNextPage,
   onLoadMore,
@@ -111,8 +112,14 @@ export function VirtualizedAlbumGrid({
                   gap: tokens.spacing.lg,
                 }}
               >
-                {rowAlbums.map((album) => (
-                  <div role="listitem" key={album.id}>
+                {rowAlbums.map((album, column) => (
+                  // Position comes from the flat album index, not the row index (#6465).
+                  <div
+                    role="listitem"
+                    key={album.id}
+                    aria-setsize={setSize}
+                    aria-posinset={startIndex + column + 1}
+                  >
                     <AlbumCard
                       albumId={album.id}
                       title={album.title}
@@ -142,8 +149,8 @@ export function VirtualizedAlbumGrid({
               gap: tokens.spacing.lg,
             }}
           >
-            {albums.map((album) => (
-              <div role="listitem" key={album.id}>
+            {albums.map((album, index) => (
+              <div role="listitem" key={album.id} aria-setsize={setSize} aria-posinset={index + 1}>
                 <AlbumCard
                   albumId={album.id}
                   title={album.title}
