@@ -34,12 +34,20 @@ export function wsBaseFromApiBase(apiBase: string | undefined): string | undefin
   return apiBase.replace(/^http/, 'ws').replace(/\/+$/, '');
 }
 
+/**
+ * The REST base with any trailing slash removed, so `http://h:9/` joins to `http://h:9/api/x`,
+ * not `//api/x`, the same normalisation the WebSocket base gets (#6459).
+ */
+export function normalizeApiBase(apiBase: string | undefined): string {
+  return (apiBase ?? '').replace(/\/+$/, '');
+}
+
 // Relative in both modes: the Vite proxy in dev, the backend's own origin in production.
-export const API_BASE_URL = import.meta.env.VITE_API_URL ?? '';
+export const API_BASE_URL = normalizeApiBase(import.meta.env.VITE_API_URL);
 
 export const WS_BASE_URL =
   import.meta.env.VITE_WS_URL ??
-  wsBaseFromApiBase(import.meta.env.VITE_API_URL) ??
+  wsBaseFromApiBase(API_BASE_URL) ??
   (import.meta.env.DEV
     ? `ws://localhost:${import.meta.env.VITE_BACKEND_PORT ?? '8765'}`
     : sameOriginWsBase(window.location));
@@ -66,7 +74,8 @@ export const SCAN_TIMEOUT_MARGIN_MS = 60_000;
 export const SCAN_TIMEOUT_MS = 3_600_000 + SCAN_TIMEOUT_MARGIN_MS;
 
 /**
- * Get full API URL for an endpoint
+ * Get full API URL for an endpoint: the (normalised) API_BASE_URL joined to a
+ * path that is given a leading slash if it lacks one.
  */
 export function getApiUrl(path: string): string {
   // Ensure path starts with /

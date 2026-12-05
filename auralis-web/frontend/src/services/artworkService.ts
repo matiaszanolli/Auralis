@@ -74,6 +74,10 @@ export function withArtworkSize(
   // path segment is enough — would have had `?size=N` appended and been sent to
   // a third-party host that does not understand it. Requiring the `/api/`
   // prefix makes same-origin the actual condition rather than a coincidence.
+  //
+  // A backend-provided URL is relative, so it is resolved against API_BASE_URL
+  // like getArtworkUrl's, or an absolute VITE_API_URL sends REST to the override
+  // host while <img src> loads from the page origin (#6459).
   if (!url) return url;
   if (!url.startsWith('/api/')) return url;
   if (!url.includes('/artwork')) return url;
@@ -81,7 +85,8 @@ export function withArtworkSize(
   if (size > 0 && !/[?&]size=/.test(url)) params.set('size', String(Math.round(size)));
   if (revision > 0 && !/[?&]v=/.test(url)) params.set('v', String(revision));
   const query = params.toString();
-  if (!query) return url;
+  const resolved = `${API_BASE_URL}${url}`;
+  if (!query) return resolved;
   const separator = url.includes('?') ? '&' : '?';
-  return `${url}${separator}${query}`;
+  return `${resolved}${separator}${query}`;
 }

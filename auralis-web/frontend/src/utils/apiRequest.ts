@@ -35,9 +35,10 @@ export type QueryParams = Record<string, string | number | boolean | null | unde
 
 /**
  * Absolute-URL passthrough, otherwise getApiUrl (slash-normalising
- * API_BASE_URL join). Query params are appended in insertion order — the
- * single URL builder for both apiRequest's `params` option and useRestAPI's
- * queryParams (#6216; replaces restApiTransport.buildUrl).
+ * API_BASE_URL join). Query params are appended in insertion order. The
+ * single URL builder for apiRequest (no query params; callers put them in the
+ * endpoint) and useRestAPI's queryParams (#6216, #6459; replaces
+ * restApiTransport.buildUrl).
  */
 export function buildUrl(endpoint: string, queryParams?: QueryParams): string {
   let url = endpoint.startsWith('http') ? endpoint : getApiUrl(endpoint);
@@ -117,7 +118,7 @@ export async function apiRequest<T = unknown>(
   endpoint: string,
   options: RequestOptions<T> = {}
 ): Promise<T> {
-  const url = getApiUrl(endpoint);
+  const url = buildUrl(endpoint);
   const { body, headers = {}, signal, timeoutMs = DEFAULT_TIMEOUT_MS, validate, ...fetchOptions } = options;
 
   // Prepare request headers
