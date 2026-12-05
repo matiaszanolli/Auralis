@@ -8,6 +8,7 @@ Ensures consistent structure across all endpoints.
 A package since #5479, split by domain. Every name is re-exported here, so
 `from schemas import X` is unchanged:
 - enhancement.py     preset and intensity constraints
+- player.py          repeat-mode vocabulary
 - websocket.py       inbound message validation, error envelope
 - library.py         scan request/result, track/album/playlist/fingerprint
 - request_bounds.py  bounded id/index types for request bodies
@@ -40,6 +41,7 @@ from .library import (
     TrackResponse,
 )
 from .mastering import MasteringRecommendationResponse
+from .player import REPEAT_MODES, RepeatMode
 from .request_bounds import (
     MAX_TRACK_ID_LIST,
     BitDepth,
@@ -80,6 +82,8 @@ __all__ = [
     "CacheTierStats",
     "EnhancementIntensity",
     "EnhancementPresetLiteral",
+    "REPEAT_MODES",
+    "RepeatMode",
     "FingerprintVectorResponse",
     "HealthResponse",
     "LibraryScanRequest",

@@ -10,12 +10,12 @@ This ensures consistency across WebSocket and REST endpoints.
 """
 
 import uuid
-from typing import Any, Literal
+from typing import Any
 
 from pydantic import BaseModel, Field
 
 from auralis.player.playback_controller import PlaybackState as PlaybackState  # re-exported: one enum for engine and wire
-from schemas import DEFAULT_PRESET, EnhancementPresetLiteral
+from schemas import DEFAULT_PRESET, EnhancementPresetLiteral, RepeatMode
 
 
 # Minted once per backend process (#5487). The session itself (queue, current
@@ -101,11 +101,11 @@ class PlayerState(BaseModel):
     # REST boundary, but the broadcast still carried 'none' which the
     # frontend Literal does not recognise — the UI toggle got stuck (#3501).
     # Typed as the closed set rather than `str` (#4710) so it drives OpenAPI
-    # and matches RepeatModeRequest.mode, which already uses this Literal.
+    # and is the same RepeatMode RepeatModeRequest.mode and the WS payloads use (#6483).
     # Note this constrains construction only: PlayerStateManager._mutate_state
     # assigns via setattr and the model does not set validate_assignment, so
     # this is a documented contract rather than a runtime gate.
-    repeat_mode: Literal["off", "one", "all"] = "off"
+    repeat_mode: RepeatMode = "off"
 
     # Enhancement
     mastering_enabled: bool = True

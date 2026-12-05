@@ -9,12 +9,10 @@ of routers/player.py, which re-exports every name here.
 """
 
 import math
-from typing import Literal
-
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from player_state import TrackInfo
-from schemas import QueueIndex, QueueIndexList, TrackId, TrackIdList
+from schemas import QueueIndex, QueueIndexList, RepeatMode, TrackId, TrackIdList
 
 
 class SetQueueRequest(BaseModel):
@@ -116,7 +114,7 @@ class ShuffleRequest(BaseModel):
 
 class RepeatModeRequest(BaseModel):
     """Request model for setting repeat mode."""
-    mode: Literal["off", "all", "one"]
+    mode: RepeatMode
 
 
 # ============================================================================
@@ -167,7 +165,7 @@ class QueueInfoResponse(BaseModel):
     # populate the frontend's Queue.repeatMode, forcing callers to
     # GET /api/player/status instead and defeating the queue endpoint.
     # Matches PlayerState.repeat_mode above.
-    repeat_mode: Literal["off", "all", "one"] | None = None
+    repeat_mode: RepeatMode | None = None
 
     model_config = ConfigDict(extra='ignore')
 

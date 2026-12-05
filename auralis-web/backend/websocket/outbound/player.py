@@ -12,9 +12,9 @@ discriminators.
 
 from typing import Any, Literal, TypedDict
 
+from player_state import PlaybackState
 from schemas import EnhancementPresetLiteral as EnhancementPreset
-
-RepeatMode = Literal["off", "all", "one"]
+from schemas import RepeatMode
 
 
 class TrackPayload(TypedDict, total=False):
@@ -31,7 +31,7 @@ class TrackPayload(TypedDict, total=False):
 class PlayerStatePayload(TypedDict):
     seq: int
     server_instance_id: str
-    state: Literal["playing", "paused", "stopped", "loading", "error"]
+    state: PlaybackState
     is_playing: bool
     is_paused: bool
     current_track: TrackPayload | None

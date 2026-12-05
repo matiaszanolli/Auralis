@@ -22,6 +22,7 @@ from collections.abc import Callable
 from typing import Any
 
 from player_state import TrackInfo
+from schemas import REPEAT_MODES
 from websocket.outbound.player import TrackPayload
 
 logger = logging.getLogger(__name__)
@@ -163,7 +164,7 @@ class QueueEnricher:
                 logger.debug(f"player_state_manager.get_state() failed; falling back to the engine's boolean repeat flag: {e}", exc_info=True)
                 state = None
             mode = getattr(state, "repeat_mode", None)
-            if mode in ("off", "all", "one"):
+            if mode in REPEAT_MODES:
                 return str(mode)
 
         return "all" if engine_repeat else "off"
