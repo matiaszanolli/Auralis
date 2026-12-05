@@ -8,6 +8,11 @@
  * (#3257). Uses a ref-stored interval so cleanup always clears the latest one
  * even if a visibilitychange fires mid-teardown (#3585).
  *
+ * At most one request is in flight: a tick is skipped while the last poll is
+ * pending, each poll is bounded by `intervalMs` rather than the 30 s default (so
+ * a stalled backend reads as disconnected within one interval), and unmount
+ * aborts the pending request (#6460).
+ *
  * Extracted from ConnectionStatusIndicator (#4186).
  */
 
@@ -24,14 +29,19 @@ export function useAPIHealthPoll(intervalMs = 5000): void {
   useEffect(() => {
     mountedRef.current = true;
     const intervalRef: { current: ReturnType<typeof setInterval> | null } = { current: null };
+    const controller = new AbortController();
+    let inFlight = false;
 
     const pollHealth = async () => {
+      if (inFlight) return;
+      inFlight = true;
       const start = performance.now();
       try {
-        // #5019: shared transport, so a stalled backend fails this poll after
-        // DEFAULT_TIMEOUT_MS instead of leaving it pending forever — a bare
-        // fetch() here could accumulate one hung request per interval tick.
-        const health = await get<{ auralis_available?: boolean } | null>('/api/health');
+        // #5019: shared transport, bounded here by one interval (#6460).
+        const health = await get<{ auralis_available?: boolean } | null>('/api/health', {
+          signal: controller.signal,
+          timeoutMs: intervalMs,
+        });
         if (!mountedRef.current) return;
         const latency = Math.round(performance.now() - start);
         dispatch(setAPIConnected(true));
@@ -50,6 +60,8 @@ export function useAPIHealthPoll(intervalMs = 5000): void {
         if (err instanceof APIRequestError && err.statusCode !== 0) return;
         dispatch(setAPIConnected(false));
         dispatch(setLatency(0));
+      } finally {
+        inFlight = false;
       }
     };
 
@@ -84,6 +96,7 @@ export function useAPIHealthPoll(intervalMs = 5000): void {
       mountedRef.current = false;
       document.removeEventListener('visibilitychange', handleVisibility);
       stopPolling();
+      controller.abort();
     };
   }, [dispatch, intervalMs]);
 }

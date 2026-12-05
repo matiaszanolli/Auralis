@@ -238,10 +238,10 @@ describe('useAPIHealthPoll (#5012)', () => {
     expect(store.getState().connection.apiConnected).toBe(false);
   });
 
-  it('gives up on a hung request after the shared transport timeout (#5019)', async () => {
-    // The pre-#5019 bare fetch() had no timeout at all: a stalled backend left
-    // one request pending per interval tick, forever, and the indicator kept
-    // reporting whatever it last saw.
+  it('gives up on a hung request within one interval (#5019, #6460)', async () => {
+    // The pre-#5019 bare fetch() had no timeout at all; #5019 bounded it at the
+    // transport's DEFAULT_TIMEOUT_MS, six intervals of a stalled backend still
+    // reading as connected. The poll is now bounded by its own interval.
     mockFetch = hangingFetch();
     vi.stubGlobal('fetch', mockFetch);
     const store = createTestStore({
@@ -256,11 +256,56 @@ describe('useAPIHealthPoll (#5012)', () => {
     expect(store.getState().connection.apiConnected).toBe(true);
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(DEFAULT_TIMEOUT_MS);
+      await vi.advanceTimersByTimeAsync(5000);
     });
 
+    expect(DEFAULT_TIMEOUT_MS).toBeGreaterThan(5000);
     expect(store.getState().connection.apiConnected).toBe(false);
     expect(store.getState().connection.latency).toBe(0);
+  });
+
+  it('keeps one request in flight and aborts it on unmount (#6460)', async () => {
+    // A GET that never settles and ignores its signal's timeout: only the
+    // in-flight guard can stop a new request per tick from piling up.
+    const signals: AbortSignal[] = [];
+    mockFetch.mockImplementation((_url: string, init: RequestInit) => {
+      if (init.signal) signals.push(init.signal);
+      return new Promise(() => {});
+    });
+    const store = createTestStore();
+    const { unmount } = renderHook(() => useAPIHealthPoll(1000), {
+      wrapper: makeWrapper(store),
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5500);
+    });
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+
+    unmount();
+
+    expect(signals[0].aborted).toBe(true);
+  });
+
+  it('skips ticks while a poll is pending, then resumes (#6460)', async () => {
+    let settle: (value: unknown) => void = () => {};
+    mockFetch.mockImplementation(() => new Promise((resolve) => { settle = resolve; }));
+    const store = createTestStore();
+    renderHook(() => useAPIHealthPoll(1000), { wrapper: makeWrapper(store) });
+
+    // 1000 starts the poll; 1999 is before its interval-bounded timeout fires.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1999);
+    });
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      settle(okResponse());
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(mockFetch).toHaveBeenCalledTimes(2);
   });
 
   it('removes the visibilitychange listener on unmount', async () => {
