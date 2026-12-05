@@ -30,6 +30,7 @@ import { setCurrentTrackAndSyncQueue } from '@/store/slices/playerQueueSync';
 import { transformTrack } from '@/api/transformers';
 import type { TrackApiResponse } from '@/api/transformers/types';
 import { get } from '@/utils/apiRequest';
+import { isTrackResponseShape } from '@/api/responseGuards';
 import { isAbortError } from '@/utils/errorGuards';
 import { useLatest } from '@/hooks/shared/useLatest';
 import type { EnhancementPreset } from '@/types/domain';
@@ -79,7 +80,7 @@ async function loadCurrentTrack(
     // #5606: the REST body is the snake_case TrackResponse — transformTrack is
     // the API-boundary mapper every other REST consumer uses.
     const track = transformTrack(
-      await get<TrackApiResponse>(`/api/library/tracks/${trackId}`, { signal })
+      await get<TrackApiResponse>(`/api/library/tracks/${trackId}`, { signal, validate: isTrackResponseShape })
     );
     if (signal.aborted) return;
     // #3587: keep queue.currentIndex aligned with player.currentTrack for the

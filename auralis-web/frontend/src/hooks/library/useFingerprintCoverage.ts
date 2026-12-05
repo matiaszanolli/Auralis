@@ -53,6 +53,18 @@ export interface UseFingerprintCoverageReturn {
 /** How often to re-read coverage while tracks are still pending. */
 export const POLL_INTERVAL_MS = 10_000;
 
+/**
+ * Every field is read below; a missing `pending_tracks` used to leave `pendingTracks`
+ * undefined, so the `=== 0` poll stop never fired and the 10 s poll ran forever (#6454).
+ */
+function isRawCoverage(v: unknown): v is RawCoverage {
+  if (!v || typeof v !== 'object') return false;
+  const o = v as Record<string, unknown>;
+  const numeric = ['total_tracks', 'fingerprinted_tracks', 'pending_tracks', 'progress_percent',
+    'estimated_remaining_seconds'] as const;
+  return numeric.every((key) => typeof o[key] === 'number') && typeof o.status === 'string';
+}
+
 function toCoverage(raw: RawCoverage): FingerprintCoverage {
   return {
     totalTracks: raw.total_tracks,
@@ -92,6 +104,7 @@ export function useFingerprintCoverage(enabled = true): UseFingerprintCoverageRe
       // Shared transport: DEFAULT_TIMEOUT_MS, backend `detail`, status on the error.
       const raw = await get<RawCoverage>('/api/library/fingerprints/status', {
         signal: abortRef.current.signal,
+        validate: isRawCoverage,
       });
       if (!mountedRef.current) return;
       setCoverage(toCoverage(raw));

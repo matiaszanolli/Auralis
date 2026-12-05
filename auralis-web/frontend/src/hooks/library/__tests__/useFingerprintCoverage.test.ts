@@ -144,6 +144,25 @@ describe('polling', () => {
     expect(fetchMock.mock.calls.length).toBe(afterFirstRead);
   });
 
+  it('reports a body without pending_tracks instead of polling forever (#6454)', async () => {
+    vi.useFakeTimers();
+    const { pending_tracks: _dropped, ...drifted } = status();
+    const fetchMock = vi.fn().mockResolvedValue(okResponse(drifted));
+    global.fetch = fetchMock;
+
+    const { result } = renderHook(() => useFingerprintCoverage());
+    await settle();
+    const afterFirstRead = fetchMock.mock.calls.length;
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 3);
+    });
+
+    expect(result.current.coverage).toBeNull();
+    expect(result.current.error).toMatch(/Unexpected response shape from \/api\/library\/fingerprints\/status/);
+    expect(fetchMock.mock.calls.length).toBe(afterFirstRead);
+  });
+
   it('stops polling on unmount', async () => {
     vi.useFakeTimers();
     const fetchMock = vi.fn().mockResolvedValue(okResponse(status()));

@@ -85,17 +85,6 @@ export function isCacheStatsShape(v: unknown): v is CacheStats {
 }
 
 /**
- * Runtime shape check for a bare CacheHealth payload (#4440). The
- * /api/cache/health endpoint returns this dict directly (and without a
- * `timestamp`), NOT wrapped in a SuccessResponse envelope.
- */
-export function isCacheHealthShape(v: unknown): v is CacheHealth {
-  if (!v || typeof v !== 'object') return false;
-  const o = v as Record<string, unknown>;
-  return typeof o.healthy === 'boolean' && typeof o.total_size_mb === 'number';
-}
-
-/**
  * Unwrap a cache-endpoint response into its typed payload (#4440).
  *
  * These endpoints return the payload BARE (no `{status,data}` envelope), so the

@@ -15,6 +15,7 @@
 import { useQuery, useQueries } from '@tanstack/react-query';
 import type { AudioFingerprint } from '@/utils/fingerprintToGradient';
 import { get, getOrNullOn404 } from '@/utils/apiRequest';
+import { hasFingerprintObject } from '@/api/responseGuards';
 import { QUERY_GC_TIME_MS, QUERY_STALE_TIME_MS } from '@/config/timing';
 
 interface AlbumFingerprintResponse {
@@ -51,7 +52,10 @@ const fetchAlbumFingerprint = (
   // The bare fetch() this replaces had no signal and no timeout, and a grid
   // of album tiles issues one of these per tile. The caller's query signal
   // is forwarded so unmount/invalidation aborts in-flight requests (#5611).
-  getOrNullOn404<AlbumFingerprintResponse>(`/api/albums/${albumId}/fingerprint`, { signal })
+  getOrNullOn404<AlbumFingerprintResponse>(`/api/albums/${albumId}/fingerprint`, {
+    signal,
+    validate: hasFingerprintObject<AlbumFingerprintResponse>, // like the track and batch siblings (#6454)
+  })
     .then((data) => (data === null ? null : data.fingerprint));
 
 /**

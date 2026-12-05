@@ -15,6 +15,8 @@ import { useRestAPI } from '@/hooks/api/useRestAPI';
 import { useWebSocketMessages } from '@/hooks/websocket/useWebSocketMessages';
 import { isExternalChange, oncePerMessage } from './enhancementBroadcastReissue';
 import type { EnhancementState } from './enhancementState';
+import { isEnhancementStatusShape } from '@/api/responseGuards';
+import type { ResponseValidationOptions } from '@/hooks/api/useRestAPI';
 
 // Module-level in-flight dedup so multiple consumers mounting at once
 // (EnhancementPane, Expanded, AlbumCharacterPane, ...) share a single GET to
@@ -29,12 +31,15 @@ import type { EnhancementState } from './enhancementState';
 let _sharedStatusPromise: Promise<Omit<EnhancementState, 'lastUpdated'> | null> | null = null;
 
 function _fetchEnhancementStatusOnce(
-  getter: <T>(url: string) => Promise<T | null>,
+  getter: <T>(url: string, options?: ResponseValidationOptions<T>) => Promise<T | null>,
 ): Promise<Omit<EnhancementState, 'lastUpdated'> | null> {
   if (_sharedStatusPromise) {
     return _sharedStatusPromise;
   }
-  const promise = getter<Omit<EnhancementState, 'lastUpdated'>>('/api/player/enhancement/status')
+  // Validated: the fields go straight into state (#6454).
+  const promise = getter<Omit<EnhancementState, 'lastUpdated'>>('/api/player/enhancement/status', {
+    validate: isEnhancementStatusShape,
+  })
     .finally(() => {
       // Clear once settled so the next (non-concurrent) mount fetches fresh.
       if (_sharedStatusPromise === promise) _sharedStatusPromise = null;

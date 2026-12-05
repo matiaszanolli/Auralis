@@ -27,6 +27,17 @@ export interface MetadataFields {
   publisher?: string;
 }
 
+interface TrackMetadataResponse {
+  metadata: MetadataFields | null;
+}
+
+/** The form reads `data.metadata`: an object, or null for a track with no tags (#6454). */
+function isTrackMetadataResponse(v: unknown): v is TrackMetadataResponse {
+  if (!v || typeof v !== 'object' || !('metadata' in v)) return false;
+  const { metadata } = v as { metadata: unknown };
+  return metadata === null || (typeof metadata === 'object' && !Array.isArray(metadata));
+}
+
 /**
  * Message to show for a failed request (#5019).
  *
@@ -86,20 +97,12 @@ export const useMetadataForm = (
       try {
         // #5019: shared transport — composes DEFAULT_TIMEOUT_MS with the
         // unmount signal, where the raw fetch() had cancellation but no bound.
-        const data: unknown = await get<unknown>(`/api/metadata/tracks/${trackId}`, {
+        const data = await get<TrackMetadataResponse>(`/api/metadata/tracks/${trackId}`, {
           signal: controller.signal,
+          validate: isTrackMetadataResponse,
         });
         if (controller.signal.aborted) return;
-
-        if (
-          !data ||
-          typeof data !== 'object' ||
-          !('metadata' in data) ||
-          typeof (data as { metadata: unknown }).metadata !== 'object'
-        ) {
-          throw new Error('Invalid metadata response from server');
-        }
-        const loaded = (data as { metadata: MetadataFields }).metadata || {};
+        const loaded = data.metadata ?? {};
         loadedRef.current = loaded;
         setMetadata(loaded);
       } catch (err) {

@@ -8,9 +8,9 @@
  * #4693 retired `StandardizedAPIClient`, taking `isSuccessResponse` /
  * `isErrorResponse` and the envelope they described with it — nothing in
  * production called them, and the endpoints send their payload bare. The
- * signature check below therefore now covers the two guards that survived,
- * `isCacheStatsShape` / `isCacheHealthShape`, which is the same property on the
- * code that still exists.
+ * signature check below therefore now covers the guard that survived,
+ * `isCacheStatsShape`, which is the same property on the code that still
+ * exists (`isCacheHealthShape` went with its last caller, #6454).
  *
  * The second half of the issue is bookkeeping: a repo-wide `any` sweep keeps
  * being re-reported, so the accepted uses are recorded here as an allowlist that
@@ -93,10 +93,10 @@ describe('the remaining any usage is a recorded set, not a growing one (#4664)',
     // Type-level, so runtime assertions cannot discriminate — this is the one
     // check that does, and it is why it exists. Repointed by #4693 from
     // isSuccessResponse/isErrorResponse, which were removed with the client,
-    // onto the two guards that outlived it.
+    // onto the guards that outlived it; isCacheHealthShape left with #6454.
     const source = (await import('../cacheShapeGuards?raw')).default as string;
 
-    for (const guard of ['isCacheStatsShape', 'isCacheHealthShape']) {
+    for (const guard of ['isCacheStatsShape']) {
       const signature = source
         .split('\n')
         .find((line) => line.includes(`export function ${guard}`));

@@ -13,8 +13,8 @@
  * on — enough to catch a renamed, dropped, or retyped field, cheap enough to run
  * on every response.
  *
- * Extends the `isCacheStatsShape`/`isCacheHealthShape` pattern established for
- * #4440 in what is now services/api/cacheShapeGuards.ts.
+ * Extends the `isCacheStatsShape` pattern established for #4440 in what is now
+ * services/api/cacheShapeGuards.ts.
  *
  * Every guard is a type predicate tied to its wire type (#5637): passing a
  * guard to a call typed with a different response shape is a compile error,
@@ -37,6 +37,8 @@ import type {
   ArtistsApiResponse,
   TracksApiResponse,
 } from '@/api/transformers';
+import type { TrackApiResponse } from '@/api/transformers/types';
+import type { EnhancementState } from '@/hooks/enhancement/enhancementState';
 import type { ArtistTracksResponse } from '@/services/libraryService';
 import type { CreatePlaylistResponse, PlaylistWire, PlaylistsResponse } from '@/services/playlistService';
 import type { QueueResponse } from '@/services/queueService';
@@ -221,4 +223,26 @@ export function isLibraryStatsShape(v: unknown): v is LibraryStats {
   const o = asObject(v);
   if (!o) return false;
   return typeof o.total_tracks === 'number';
+}
+
+/** `GET /api/library/tracks/{id}` — `transformTrack` reads `id` and `title` unconditionally (#6454). */
+export function isTrackResponseShape(v: unknown): v is TrackApiResponse {
+  const o = asObject(v);
+  return o !== null && typeof o.id === 'number' && typeof o.title === 'string';
+}
+
+/** `GET /api/player/enhancement/status` — written straight into the enhancement state (#6454). */
+export function isEnhancementStatusShape(v: unknown): v is Omit<EnhancementState, 'lastUpdated'> {
+  const o = asObject(v);
+  if (!o) return false;
+  return typeof o.enabled === 'boolean' && typeof o.preset === 'string' && typeof o.intensity === 'number';
+}
+
+/**
+ * A `{ fingerprint: {...} }` envelope: the track and album fingerprint endpoints both hand
+ * `data.fingerprint` to the gradient renderer, so a body without that object is drift (#6063, #6454).
+ */
+export function hasFingerprintObject<T extends { fingerprint: object }>(v: unknown): v is T {
+  const o = asObject(v);
+  return o !== null && asObject(o.fingerprint) !== null;
 }
