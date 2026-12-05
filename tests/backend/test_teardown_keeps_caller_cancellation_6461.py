@@ -53,7 +53,6 @@ def _state() -> StreamState:
     return StreamState(
         active_tasks={},
         active_tasks_lock=asyncio.Lock(),
-        active_track_ids={},
         pause_events={},
         flow_events={},
     )

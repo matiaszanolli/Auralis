@@ -30,7 +30,6 @@ from .system_deps import _SystemDeps, _deps, _get_deps  # noqa: F401
 from .system_streams import (  # noqa: F401
     _active_streaming_tasks,
     _active_streaming_tasks_lock,
-    _active_streaming_track_ids,
     stream_audio,
     stream_from_position,
     stream_normal,
@@ -84,7 +83,6 @@ async def websocket_endpoint(
         state = StreamState(
             active_tasks=_active_streaming_tasks,
             active_tasks_lock=_active_streaming_tasks_lock,
-            active_track_ids=_active_streaming_track_ids,
             pause_events=stream_pause_events,
             flow_events=stream_flow_events,
             chunk_cancel_events=stream_chunk_cancel_events,
@@ -96,9 +94,6 @@ async def websocket_endpoint(
             stream_audio=stream_audio,
             stream_normal=stream_normal,
             stream_from_position=stream_from_position,
-            # #4542: the play handlers broadcast mastering_recommendation, which
-            # goes to every client rather than just this socket.
-            broadcast_manager=deps.manager,
         )
 
         # A frame that fails validation is charged to the rate limiter and, once

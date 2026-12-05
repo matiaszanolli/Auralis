@@ -22,8 +22,6 @@ logger = logging.getLogger(__name__)
 # Track active streaming tasks per WebSocket to allow cancellation
 _active_streaming_tasks: dict[str, asyncio.Task[None]] = {}
 _active_streaming_tasks_lock = asyncio.Lock()  # Protects all _active_streaming_tasks access (fixes #2425)
-# Track which track ID is currently streaming per WS (for deduplication)
-_active_streaming_track_ids: dict[str, int] = {}
 
 
 # ============================================================================
@@ -125,7 +123,6 @@ async def stream_audio(
         async with _active_streaming_tasks_lock:
             if _active_streaming_tasks.get(ws_id) is my_task:
                 _active_streaming_tasks.pop(ws_id, None)
-                _active_streaming_track_ids.pop(ws_id, None)
 
 
 async def stream_normal(
@@ -174,7 +171,6 @@ async def stream_normal(
         async with _active_streaming_tasks_lock:
             if _active_streaming_tasks.get(ws_id) is my_task:
                 _active_streaming_tasks.pop(ws_id, None)
-                _active_streaming_track_ids.pop(ws_id, None)
 
 
 async def stream_from_position(
@@ -246,4 +242,3 @@ async def stream_from_position(
         async with _active_streaming_tasks_lock:
             if _active_streaming_tasks.get(ws_id) is my_task:
                 _active_streaming_tasks.pop(ws_id, None)
-                _active_streaming_track_ids.pop(ws_id, None)

@@ -24,7 +24,7 @@ from schemas.request_bounds import MAX_SQLITE_INT  # noqa: E402
 
 def _state() -> StreamState:
     return StreamState(
-        active_tasks={}, active_tasks_lock=asyncio.Lock(), active_track_ids={},
+        active_tasks={}, active_tasks_lock=asyncio.Lock(),
         pause_events={}, flow_events={},
     )
 

@@ -30,7 +30,6 @@ from .context import StreamState
 async def attach_stream(
     state: StreamState,
     ws_id: str,
-    track_id: int,
     start: Callable[[], Coroutine[Any, Any, Any]],
 ) -> None:
     """Start ``start()`` as ``ws_id``'s stream task and register it; call after the prior task is gone.
@@ -48,7 +47,6 @@ async def attach_stream(
         flow_event.set()
         state.flow_events[ws_id] = flow_event
         state.active_tasks[ws_id] = asyncio.create_task(start())
-        state.active_track_ids[ws_id] = track_id
 
 
 def detach_stream(
@@ -66,7 +64,6 @@ def detach_stream(
     the successor may already own the slot (#4815).
     """
     task = state.active_tasks.pop(ws_id, None)
-    state.active_track_ids.pop(ws_id, None)
     state.pause_events.pop(ws_id, None)
     state.flow_events.pop(ws_id, None)
     if clear_settings:

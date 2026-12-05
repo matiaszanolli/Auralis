@@ -54,12 +54,10 @@ async def test_same_track_reissue_replaces_task_and_applies_new_parameters():
         stream_audio=stream_audio,
         stream_normal=AsyncMock(),
         stream_from_position=AsyncMock(),
-        broadcast_manager=None,
     )
     state = StreamState(
         active_tasks={},
         active_tasks_lock=asyncio.Lock(),
-        active_track_ids={},
         pause_events={},
         flow_events={},
     )

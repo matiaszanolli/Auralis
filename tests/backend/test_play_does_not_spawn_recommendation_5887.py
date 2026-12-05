@@ -37,7 +37,6 @@ def _state():
     return StreamState(
         active_tasks={},
         active_tasks_lock=asyncio.Lock(),
-        active_track_ids={},
         pause_events={},
         flow_events={},
     )
@@ -48,7 +47,6 @@ def _deps():
     deps.get_enhancement_settings = lambda: {"enabled": True, "preset": "adaptive", "intensity": 1.0}
     deps.stream_audio = AsyncMock()
     deps.stream_normal = AsyncMock()
-    deps.broadcast_manager = MagicMock()
     repos = MagicMock()
     deps.get_repository_factory = lambda: repos
     return deps, repos
@@ -66,7 +64,6 @@ async def test_play_command_does_not_read_the_track_or_analyse_it_for_a_recommen
         await asyncio.sleep(0)
 
     repos.tracks.get_by_id.assert_not_called()  # no recommendation lookup
-    deps.broadcast_manager.broadcast.assert_not_called()
 
 
 def test_the_trigger_helper_is_gone_from_the_play_path():

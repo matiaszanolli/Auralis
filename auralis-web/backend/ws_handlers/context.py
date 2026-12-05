@@ -31,14 +31,13 @@ from collections.abc import Callable
 class StreamState:
     """Streaming state, keyed by ws_id. A StreamState is built per connection (#5078).
 
-    The task, track-id, pause, flow and chunk-cancel registries are the module-level dicts
+    The task, pause, flow and chunk-cancel registries are the module-level dicts
     passed in, so they are shared by every connection; ``active_stream_settings`` is not passed
     and defaults to a dict owned by this connection alone.
     """
 
     active_tasks: dict[str, asyncio.Task[None]]
     active_tasks_lock: asyncio.Lock
-    active_track_ids: dict[str, int]
     pause_events: dict[str, asyncio.Event]
     flow_events: dict[str, asyncio.Event]
     # Per-connection snapshot of the preset/intensity/enabled actually resolved
@@ -72,7 +71,3 @@ class WSDeps:
     stream_audio: Callable[..., Any]
     stream_normal: Callable[..., Any]
     stream_from_position: Callable[..., Any]
-    # Broadcast manager, so handlers can emit connection-independent events
-    # (mastering_recommendation, #4542). Optional/defaulted so existing
-    # constructions — including those in tests — keep working.
-    broadcast_manager: Any = None

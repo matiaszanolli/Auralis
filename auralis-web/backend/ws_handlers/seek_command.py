@@ -75,10 +75,10 @@ async def handle_seek(
     logger.info(f"Received seek: track_id={track_id}, position={position}s, preset={preset}")
 
     # #4704: use the shared helper rather than open-coding the teardown.
-    # This block popped only `active_tasks`, leaving `active_track_ids`,
-    # `pause_events` and `flow_events` pointing at the superseded stream's
+    # This block popped only `active_tasks`, leaving `pause_events` and
+    # `flow_events` pointing at the superseded stream's
     # objects for the whole cancel-and-await window. Nothing broke today
-    # because the three are re-registered below, but a divergent copy of a
+    # because both are re-registered below, but a divergent copy of a
     # lock-ordered teardown is the shape that produced #3828 / #3522 / #4364.
     # #4364 gave handle_stop the same treatment; seek was the last outlier.
     #
@@ -114,7 +114,7 @@ async def handle_seek(
     if deps.get_enhancement_settings is not None:
         enhancement_enabled = deps.get_enhancement_settings().get("enabled", True)
 
-    await attach_stream(state, ws_id, track_id, lambda: deps.stream_from_position(
+    await attach_stream(state, ws_id, lambda: deps.stream_from_position(
         websocket,
         deps.get_repository_factory,
         deps.get_enhancement_settings,

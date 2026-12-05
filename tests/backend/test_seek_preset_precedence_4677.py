@@ -62,7 +62,6 @@ def _state():
     return StreamState(
         active_tasks={},
         active_tasks_lock=asyncio.Lock(),
-        active_track_ids={},
         pause_events={},
         flow_events={},
     )
@@ -76,7 +75,6 @@ def _deps(settings, *, stream_from_position=None, stream_audio=None):
         stream_audio=stream_audio or AsyncMock(),
         stream_normal=AsyncMock(),
         stream_from_position=stream_from_position or AsyncMock(),
-        broadcast_manager=None,
     )
 
 

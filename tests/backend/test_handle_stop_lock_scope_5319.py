@@ -48,7 +48,6 @@ def _state_with_slow_teardown(
     state = StreamState(
         active_tasks={ws_id: asyncio.create_task(_stream())},
         active_tasks_lock=asyncio.Lock(),
-        active_track_ids={ws_id: 1},
         pause_events={ws_id: asyncio.Event(), "other": other_pause},
         flow_events={},
     )

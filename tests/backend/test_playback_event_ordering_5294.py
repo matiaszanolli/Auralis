@@ -34,7 +34,6 @@ async def test_rest_and_websocket_controls_share_one_transport_sequence(
     state = StreamState(
         active_tasks={},
         active_tasks_lock=asyncio.Lock(),
-        active_track_ids={},
         pause_events={ws_id: pause_event},
         flow_events={},
     )

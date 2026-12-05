@@ -2,8 +2,8 @@
 handle_seek clears the same registries as _cancel_prior_task (#4704).
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-``_cancel_prior_task`` pops ``active_tasks``, ``active_track_ids``,
-``pause_events`` **and** ``flow_events`` under the lock before cancelling.
+``_cancel_prior_task`` pops ``active_tasks``, ``pause_events`` **and**
+``flow_events`` under the lock before cancelling.
 ``handle_seek`` open-coded the same sequence but popped only ``active_tasks``,
 leaving the other three pointing at the superseded stream's objects for the
 whole cancel-and-await window.
@@ -30,7 +30,7 @@ from ws_handlers import playback_commands, seek_command, stream_cancel  # noqa: 
 
 _HANDLERS = Path(__file__).parent.parent.parent / "auralis-web" / "backend" / "ws_handlers"
 
-_REGISTRIES = ("active_tasks", "active_track_ids", "pause_events", "flow_events")
+_REGISTRIES = ("active_tasks", "pause_events", "flow_events")
 
 
 def _func_source(module_path: Path, name: str) -> str:

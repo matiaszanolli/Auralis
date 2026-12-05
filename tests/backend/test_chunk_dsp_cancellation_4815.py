@@ -41,7 +41,6 @@ def _fresh_state(**overrides) -> StreamState:
     defaults = dict(
         active_tasks={},
         active_tasks_lock=asyncio.Lock(),
-        active_track_ids={},
         pause_events={},
         flow_events={},
     )

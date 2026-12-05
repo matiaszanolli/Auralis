@@ -153,7 +153,7 @@ async def handle_play_enhanced(
     # the active task instead of deduplicating solely by track_id (#4726).
     await _cancel_prior_task(ws_id, state)
 
-    await attach_stream(state, ws_id, track_id, lambda: deps.stream_audio(
+    await attach_stream(state, ws_id, lambda: deps.stream_audio(
         websocket,
         deps.get_repository_factory,
         deps.get_enhancement_settings,
@@ -185,7 +185,7 @@ async def handle_play_normal(
 
     await _cancel_prior_task(ws_id, state)
 
-    await attach_stream(state, ws_id, track_id, lambda: deps.stream_normal(
+    await attach_stream(state, ws_id, lambda: deps.stream_normal(
         websocket,
         deps.get_repository_factory,
         track_id=track_id,

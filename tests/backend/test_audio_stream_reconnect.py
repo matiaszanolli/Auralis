@@ -2,7 +2,7 @@
 Regression tests for WS reconnect-mid-stream behaviour (#3861 / BE-TC-6)
 
 The WS handler in system.py maintains per-ws-id state dicts
-(_active_streaming_tasks, _active_streaming_track_ids, plus the shared
+(_active_streaming_tasks, plus the shared
 stream_gates pause/flow registries).  The `finally` block on disconnect
 cleans them up so a
 reconnecting client starts with fresh state.  Without this cleanup the second
@@ -62,7 +62,7 @@ class TestWebSocketReconnect:
             assert msg1["data"]["stream_type"] == "enhanced"
 
         # ws1 is now closed; the finally block in the WS handler should have
-        # cleaned up _active_streaming_tasks[ws1_id] and _active_streaming_track_ids.
+        # cleaned up _active_streaming_tasks[ws1_id].
 
         # --- Second connection (fresh ws_id) ---
         with client.websocket_connect("/ws") as ws2:
