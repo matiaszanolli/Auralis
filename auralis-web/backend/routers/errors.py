@@ -12,11 +12,17 @@ import logging
 from typing import TYPE_CHECKING, Any, NoReturn
 
 from fastapi import HTTPException
+from sqlalchemy.exc import OperationalError, TimeoutError as PoolTimeoutError
 
 if TYPE_CHECKING:
     from services.errors import ServiceError
 
 logger = logging.getLogger(__name__)
+
+# Retryable database failures: a locked SQLite file (OperationalError), and an exhausted
+# connection pool, whose ``pool_timeout`` raises sqlalchemy.exc.TimeoutError, a direct
+# SQLAlchemyError that is NOT an OperationalError (#6490).
+TRANSIENT_DB_ERRORS = (OperationalError, PoolTimeoutError)
 
 
 class ServiceUnavailableError(HTTPException):
@@ -140,9 +146,8 @@ def handle_query_error(operation: str, error: Exception) -> NoReturn:
 
     logger.error(f"Query error during {operation}: {error}", exc_info=True)
 
-    # Transient SQLite errors → 503 so clients know to retry
-    from sqlalchemy.exc import OperationalError
-    if isinstance(error, OperationalError):
+    # Transient database errors (locked file, exhausted pool) → 503 so clients know to retry
+    if isinstance(error, TRANSIENT_DB_ERRORS):
         raise ServiceUnavailableError(f"Database temporarily unavailable during {operation}")
 
     # Filesystem races under a handler (a file removed or locked between the DB
