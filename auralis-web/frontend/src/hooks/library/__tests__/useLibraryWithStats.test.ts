@@ -192,7 +192,7 @@ describe('useLibraryWithStats', () => {
     });
 
     it('sets error on non-ok response', async () => {
-      mockFetch.mockResolvedValueOnce({ ok: false, status: 500 });
+      mockFetch.mockResolvedValueOnce({ ok: false, status: 500, statusText: 'Internal Server Error' });
 
       const { result } = renderHook(() =>
         useLibraryWithStats({ view: 'all', autoLoad: false })
@@ -202,7 +202,7 @@ describe('useLibraryWithStats', () => {
         await result.current.fetchTracks();
       });
 
-      expect(result.current.error).toBe('Failed to load library');
+      expect(result.current.error).toBe('Failed to load library: 500 Internal Server Error');
     });
 
     it('lets a newer refresh supersede an in-flight refresh', async () => {

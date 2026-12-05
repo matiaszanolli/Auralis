@@ -48,7 +48,7 @@ export interface AppContainerProps {
  * @example
  * ```tsx
  * function App() {
- *   const { handleDragEnd } = useAppDragDrop({ info, success });
+ *   const { handleDragEnd } = useAppDragDrop({ info, success, error });
  *
  *   return (
  *     <AppContainer onDragEnd={handleDragEnd}>

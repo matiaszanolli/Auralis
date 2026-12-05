@@ -64,14 +64,14 @@ function ComfortableApp() {
   const { connectionStatus } = wsContext;
 
   // Toast notifications
-  const { success, info } = useToast();
+  const { success, info, error } = useToast();
 
   // The Player boundary recovers when the track changes: the same bad track would crash every
   // "Try again", the next one need not (#6035).
   const currentTrackId = useSelector(playerSelectors.selectCurrentTrack)?.id;
 
   // Drag-drop handler (useAppDragDrop handles all queue/playlist operations)
-  const { handleDragEnd } = useAppDragDrop({ info, success });
+  const { handleDragEnd } = useAppDragDrop({ info, success, error });
 
   const { shortcuts, isHelpOpen, closeHelp, formatShortcut } = useAppKeyboard({
     info,

@@ -4,6 +4,7 @@ import { useToast } from '@/components/shared/Toast';
 import { usePlaybackControls } from '@/contexts/PlaybackSessionContext';
 import { usePlaybackQueue } from '@/hooks/player/usePlaybackQueue';
 import * as playlistService from '@/services/playlistService';
+import { failureMessage } from '@/utils/errorGuards';
 
 interface UsePlaylistContextActionsProps {
   playlist: playlistService.Playlist | null;
@@ -55,7 +56,7 @@ export const usePlaylistContextActions = ({
           }
         } catch (err) {
           console.error('Failed to play playlist:', err);
-          errorToast(`Failed to play playlist "${playlist.name}"`);
+          errorToast(failureMessage(`Failed to play playlist "${playlist.name}"`, err));
         }
       },
       onEdit: () => {

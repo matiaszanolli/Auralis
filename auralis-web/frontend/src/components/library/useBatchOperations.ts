@@ -4,6 +4,7 @@ import { ENDPOINTS } from '@/config/api';
 import { useToast } from '@/components/shared/Toast';
 import { addTracksToPlaylist } from '@/services/playlistService';
 import { addTracksToQueue } from '@/services/queueService';
+import { failureMessage } from '@/utils/errorGuards';
 
 interface UseBatchOperationsProps {
   selectedTracks: Set<number>;
@@ -23,6 +24,7 @@ interface UseBatchOperationsProps {
 /**
  * Report the outcome of a batch operation via toast.
  * Shows success if all passed, error if all failed, or a partial message otherwise.
+ * An all-failed batch names the first rejection's reason (#6452).
  */
 function reportBatchResult(
   results: PromiseSettledResult<unknown>[],
@@ -37,7 +39,8 @@ function reportBatchResult(
   if (failed === 0) {
     toastSuccess(successMsg(succeeded));
   } else if (succeeded === 0) {
-    toastError(failMsg);
+    const firstRejection = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+    toastError(failureMessage(failMsg, firstRejection?.reason));
   } else {
     toastError(`${successMsg(succeeded)} — ${failed} failed`);
   }
@@ -89,8 +92,8 @@ export const useBatchOperations = ({
     let result: Awaited<ReturnType<typeof addTracksToQueue>>;
     try {
       result = await addTracksToQueue(trackIds);
-    } catch {
-      error('Failed to add tracks to queue');
+    } catch (err) {
+      error(failureMessage('Failed to add tracks to queue', err));
       return;
     }
 
@@ -115,8 +118,8 @@ export const useBatchOperations = ({
       } else {
         error(`Added ${addedCount} of ${trackIds.length} tracks to "${playlistName}"`);
       }
-    } catch {
-      error(`Failed to add tracks to "${playlistName}"`);
+    } catch (err) {
+      error(failureMessage(`Failed to add tracks to "${playlistName}"`, err));
     }
 
     onClearSelection();

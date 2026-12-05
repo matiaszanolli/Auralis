@@ -210,7 +210,7 @@ describe('useLibraryPagination.refreshTracks (#5626)', () => {
     });
 
     expect(idsOf(result.current.tracks)).toEqual([1, 2]);
-    expect(result.current.error).toBe('Failed to refresh library');
+    expect(result.current.error).toBe('Failed to refresh library: 503 Service Unavailable');
   });
 
   it('delegates to the initial-load path when the list is empty', async () => {

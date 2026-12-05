@@ -42,8 +42,9 @@ describe('useLibraryPagination.loadMore (#4173)', () => {
       await result.current.loadMore();
     });
 
-    expect(result.current.error).toBe('Failed to load more tracks');
-    expect(mockToastError).toHaveBeenCalledWith('Failed to load more tracks');
+    // The server's reason is kept (#6452).
+    expect(result.current.error).toBe('Failed to load more tracks: 503 Service Unavailable');
+    expect(mockToastError).toHaveBeenCalledWith('Failed to load more tracks: 503 Service Unavailable');
     // hasMore cleared so the scroll trigger does not retry-storm.
     expect(result.current.hasMore).toBe(false);
     expect(result.current.isLoadingMore).toBe(false);
@@ -162,8 +163,25 @@ describe('useLibraryPagination.fetchTracks (#4185)', () => {
       await result.current.fetchTracks(true);
     });
 
-    expect(result.current.error).toBe('Failed to load library');
-    expect(mockToastError).toHaveBeenCalledWith('Failed to load library');
+    expect(result.current.error).toBe('Failed to load library: 500 err');
+    expect(mockToastError).toHaveBeenCalledWith('Failed to load library: 500 err');
+  });
+
+  it("names the backend's detail, e.g. a 503 'library unavailable' (#6452)", async () => {
+    mockFetch.mockResolvedValue({
+      ok: false,
+      status: 503,
+      statusText: 'Service Unavailable',
+      json: async () => ({ detail: 'library unavailable' }),
+    });
+
+    const { result } = renderHook(() => useLibraryPagination({ view: 'all' }));
+    await act(async () => {
+      await result.current.fetchTracks(true);
+    });
+
+    expect(result.current.error).toBe('Failed to load library: library unavailable');
+    expect(mockToastError).toHaveBeenCalledWith('Failed to load library: library unavailable');
   });
 
   it('aborts the in-flight fetch on unmount', async () => {
@@ -222,8 +240,8 @@ describe('useLibraryPagination response-shape guard (#5346)', () => {
     });
 
     expect(result.current.tracks).toEqual([]);
-    expect(result.current.error).toBe('Failed to load library');
-    expect(mockToastError).toHaveBeenCalledWith('Failed to load library');
+    expect(result.current.error).toMatch(/^Failed to load library: Unexpected response shape/);
+    expect(mockToastError).toHaveBeenCalledWith(expect.stringMatching(/^Failed to load library: Unexpected response shape/));
   });
 
   it('surfaces an error instead of silently rendering an empty page when `tracks` is missing (loadMore)', async () => {
@@ -237,8 +255,10 @@ describe('useLibraryPagination response-shape guard (#5346)', () => {
       await result.current.loadMore();
     });
 
-    expect(result.current.error).toBe('Failed to load more tracks');
-    expect(mockToastError).toHaveBeenCalledWith('Failed to load more tracks');
+    expect(result.current.error).toMatch(/^Failed to load more tracks: Unexpected response shape/);
+    expect(mockToastError).toHaveBeenCalledWith(
+      expect.stringMatching(/^Failed to load more tracks: Unexpected response shape/)
+    );
     // Offset must not silently advance past a page that was never validated.
     expect(result.current.offset).toBe(0);
   });
@@ -254,7 +274,7 @@ describe('useLibraryPagination response-shape guard (#5346)', () => {
       await result.current.fetchTracks(true);
     });
 
-    expect(result.current.error).toBe('Failed to load library');
+    expect(result.current.error).toMatch(/^Failed to load library: Unexpected response shape/);
   });
 });
 

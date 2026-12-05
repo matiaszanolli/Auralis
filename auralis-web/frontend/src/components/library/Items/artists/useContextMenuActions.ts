@@ -4,6 +4,7 @@ import { useToast } from '@/components/shared/Toast';
 import { usePlaybackControls } from '@/contexts/PlaybackSessionContext';
 import { getArtistTracks } from '@/services/libraryService';
 import { addTracksToQueue, setQueue } from '@/services/queueService';
+import { failureMessage } from '@/utils/errorGuards';
 import type { Artist } from '@/types/domain';
 
 interface UseContextMenuActionsProps {
@@ -52,9 +53,7 @@ export const useContextMenuActions = ({
 
       success(`Playing all songs by ${artist.name}`);
     } catch (err) {
-      const errorMessage =
-        err instanceof Error ? err.message : 'Failed to play artist tracks';
-      showError(errorMessage);
+      showError(failureMessage('Failed to play artist tracks', err));
     }
   }, [artist, startTrack, success, showError]);
 
@@ -78,7 +77,7 @@ export const useContextMenuActions = ({
       try {
         result = await addTracksToQueue(response.tracks.map((track) => track.id));
       } catch (err) {
-        showError(err instanceof Error ? err.message : 'Failed to add artist tracks to queue');
+        showError(failureMessage('Failed to add artist tracks to queue', err));
         return;
       }
       if (result.added_count < result.requested_count) {
@@ -92,9 +91,7 @@ export const useContextMenuActions = ({
       // handlePlayAll, which shows success last (#4444).
       success(`Added ${artist.name} to queue`);
     } catch (err) {
-      const errorMessage =
-        err instanceof Error ? err.message : 'Failed to add artist tracks to queue';
-      showError(errorMessage);
+      showError(failureMessage('Failed to add artist tracks to queue', err));
     }
   }, [artist, success, showError]);
 

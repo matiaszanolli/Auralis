@@ -8,6 +8,7 @@ import { http, HttpResponse } from 'msw';
 describe('useAppDragDrop', () => {
   const mockInfo = vi.fn();
   const mockSuccess = vi.fn();
+  const mockError = vi.fn();
 
   beforeEach(() => {
     mockInfo.mockClear();
@@ -68,7 +69,7 @@ describe('useAppDragDrop', () => {
   describe('initialization', () => {
     it('initializes with handleDragEnd function', () => {
       const { result } = renderHook(() =>
-        useAppDragDrop({ info: mockInfo, success: mockSuccess })
+        useAppDragDrop({ info: mockInfo, success: mockSuccess, error: mockError })
       );
 
       expect(result.current.handleDragEnd).toBeDefined();
@@ -80,7 +81,7 @@ describe('useAppDragDrop', () => {
     it('ignores drop with no destination', async () => {
       const requests = recordRequests();
       const { result } = renderHook(() =>
-        useAppDragDrop({ info: mockInfo, success: mockSuccess })
+        useAppDragDrop({ info: mockInfo, success: mockSuccess, error: mockError })
       );
 
       await act(async () => {
@@ -99,7 +100,7 @@ describe('useAppDragDrop', () => {
     it('ignores drop in same position', async () => {
       const requests = recordRequests();
       const { result } = renderHook(() =>
-        useAppDragDrop({ info: mockInfo, success: mockSuccess })
+        useAppDragDrop({ info: mockInfo, success: mockSuccess, error: mockError })
       );
 
       await act(async () => {
@@ -121,7 +122,7 @@ describe('useAppDragDrop', () => {
     it('adds track to queue on drop', async () => {
       const requests = recordRequests();
       const { result } = renderHook(() =>
-        useAppDragDrop({ info: mockInfo, success: mockSuccess })
+        useAppDragDrop({ info: mockInfo, success: mockSuccess, error: mockError })
       );
 
       await act(async () => {
@@ -147,7 +148,7 @@ describe('useAppDragDrop', () => {
         )
       );
       const { result } = renderHook(() =>
-        useAppDragDrop({ info: mockInfo, success: mockSuccess })
+        useAppDragDrop({ info: mockInfo, success: mockSuccess, error: mockError })
       );
       const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
@@ -160,8 +161,10 @@ describe('useAppDragDrop', () => {
         );
       });
 
-      // A body-less 500 shows the handler's own message, and no success toast
-      expect(mockInfo).toHaveBeenCalledWith('Failed to add track to queue');
+      // A body-less 500 names the action and the status on the error toast (#6452),
+      // never the informational one, and no success toast.
+      expect(mockError).toHaveBeenCalledWith('Failed to add track to queue: Request failed with status 500');
+      expect(mockInfo).not.toHaveBeenCalled();
       expect(mockSuccess).not.toHaveBeenCalled();
       consoleErrorSpy.mockRestore();
     });
@@ -171,7 +174,7 @@ describe('useAppDragDrop', () => {
     it('adds track to playlist on drop', async () => {
       const requests = recordRequests();
       const { result } = renderHook(() =>
-        useAppDragDrop({ info: mockInfo, success: mockSuccess })
+        useAppDragDrop({ info: mockInfo, success: mockSuccess, error: mockError })
       );
 
       await act(async () => {
@@ -197,7 +200,7 @@ describe('useAppDragDrop', () => {
         )
       );
       const { result } = renderHook(() =>
-        useAppDragDrop({ info: mockInfo, success: mockSuccess })
+        useAppDragDrop({ info: mockInfo, success: mockSuccess, error: mockError })
       );
       const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
@@ -210,7 +213,7 @@ describe('useAppDragDrop', () => {
         );
       });
 
-      expect(mockInfo).toHaveBeenCalledWith('Failed to add track to playlist');
+      expect(mockError).toHaveBeenCalledWith('Failed to add track to playlist: Request failed with status 500');
       expect(mockSuccess).not.toHaveBeenCalled();
       consoleErrorSpy.mockRestore();
     });
@@ -220,7 +223,7 @@ describe('useAppDragDrop', () => {
     it('extracts track ID from draggable ID', async () => {
       const requests = recordRequests();
       const { result } = renderHook(() =>
-        useAppDragDrop({ info: mockInfo, success: mockSuccess })
+        useAppDragDrop({ info: mockInfo, success: mockSuccess, error: mockError })
       );
 
       await act(async () => {
@@ -247,7 +250,7 @@ describe('useAppDragDrop', () => {
       const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
       const { result } = renderHook(() =>
-        useAppDragDrop({ info: mockInfo, success: mockSuccess })
+        useAppDragDrop({ info: mockInfo, success: mockSuccess, error: mockError })
       );
 
       await act(async () => {
@@ -260,7 +263,7 @@ describe('useAppDragDrop', () => {
       });
 
       // The error is turned into a toast rather than thrown at the caller
-      expect(mockInfo).toHaveBeenCalledWith('Failed to add track to queue');
+      expect(mockError).toHaveBeenCalledWith('Failed to add track to queue: Request failed with status 500');
       consoleErrorSpy.mockRestore();
     });
 
@@ -274,7 +277,7 @@ describe('useAppDragDrop', () => {
       );
 
       const { result } = renderHook(() =>
-        useAppDragDrop({ info: mockInfo, success: mockSuccess })
+        useAppDragDrop({ info: mockInfo, success: mockSuccess, error: mockError })
       );
 
       const dropResult = createDropResult(
@@ -316,7 +319,7 @@ describe('useAppDragDrop', () => {
       server.use(http.post(path, HUNG));
 
       const { result } = renderHook(() =>
-        useAppDragDrop({ info: mockInfo, success: mockSuccess })
+        useAppDragDrop({ info: mockInfo, success: mockSuccess, error: mockError })
       );
 
       vi.useFakeTimers();
@@ -330,7 +333,7 @@ describe('useAppDragDrop', () => {
         // this is the state the user used to be stuck in permanently.
         await vi.advanceTimersByTimeAsync(29_000);
         expect(settled).toBe(false);
-        expect(mockInfo).not.toHaveBeenCalled();
+        expect(mockError).not.toHaveBeenCalled();
 
         await vi.advanceTimersByTimeAsync(2_000);
         await pending;
@@ -341,7 +344,7 @@ describe('useAppDragDrop', () => {
 
       // handleDragEnd swallows the error into a toast, so the toast text is
       // where the timeout is observable.
-      expect(mockInfo).toHaveBeenCalledWith(expect.stringContaining('timed out'));
+      expect(mockError).toHaveBeenCalledWith(expect.stringContaining('timed out'));
       expect(mockSuccess).not.toHaveBeenCalled();
     });
   });
@@ -377,7 +380,7 @@ describe('useAppDragDrop', () => {
       recordEndpoint(hits);
 
       const { result } = renderHook(() =>
-        useAppDragDrop({ info: mockInfo, success: mockSuccess })
+        useAppDragDrop({ info: mockInfo, success: mockSuccess, error: mockError })
       );
 
       await act(async () => {
@@ -394,7 +397,7 @@ describe('useAppDragDrop', () => {
       recordEndpoint(hits);
 
       const { result } = renderHook(() =>
-        useAppDragDrop({ info: mockInfo, success: mockSuccess })
+        useAppDragDrop({ info: mockInfo, success: mockSuccess, error: mockError })
       );
 
       await act(async () => {
@@ -412,7 +415,7 @@ describe('useAppDragDrop', () => {
     it('a drag from the library into the queue still adds', async () => {
       const hits: string[] = [];
       recordEndpoint(hits);
-      const { result } = renderHook(() => useAppDragDrop({ info: mockInfo, success: mockSuccess }));
+      const { result } = renderHook(() => useAppDragDrop({ info: mockInfo, success: mockSuccess, error: mockError }));
 
       await act(async () => {
         await result.current.handleDragEnd(
@@ -426,7 +429,7 @@ describe('useAppDragDrop', () => {
     it('a drag from one playlist into another still adds', async () => {
       const hits: string[] = [];
       recordEndpoint(hits);
-      const { result } = renderHook(() => useAppDragDrop({ info: mockInfo, success: mockSuccess }));
+      const { result } = renderHook(() => useAppDragDrop({ info: mockInfo, success: mockSuccess, error: mockError }));
 
       await act(async () => {
         await result.current.handleDragEnd(
@@ -440,7 +443,7 @@ describe('useAppDragDrop', () => {
     it('a reorder inside a list that is neither queue nor playlist does nothing', async () => {
       const hits: string[] = [];
       recordEndpoint(hits);
-      const { result } = renderHook(() => useAppDragDrop({ info: mockInfo, success: mockSuccess }));
+      const { result } = renderHook(() => useAppDragDrop({ info: mockInfo, success: mockSuccess, error: mockError }));
 
       await act(async () => {
         await result.current.handleDragEnd(

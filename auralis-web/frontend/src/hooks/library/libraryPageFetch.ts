@@ -14,6 +14,7 @@ import { ENDPOINTS, LIBRARY_MAX_PAGE_LIMIT, LIBRARY_PAGE_LIMIT } from '@/config/
 import { transformTracks, type TrackApiResponse } from '@/api/transformers';
 import type { LibraryTrack } from '@/types/domain';
 import { get, APIRequestError } from '@/utils/apiRequest';
+import { failureMessage } from '@/utils/errorGuards';
 import { isTracksListShape } from '@/api/responseGuards';
 
 export const PAGE_LIMIT = LIBRARY_PAGE_LIMIT;
@@ -72,12 +73,12 @@ export async function fetchTracksPage(
  * statusCode 0 is get()'s marker for a connection-level failure (network or
  * timeout, never reached the server); any other value, including a
  * shape-validation failure, means the server responded but not usefully
- * (#5346).
+ * (#5346). That failure keeps the server's reason, e.g. a 503's detail (#6452).
  */
 export function friendlyFetchError(err: unknown, serverFailureMessage: string): string {
   return err instanceof APIRequestError && err.statusCode === 0
     ? 'Failed to connect to server'
-    : serverFailureMessage;
+    : failureMessage(serverFailureMessage, err);
 }
 
 /**

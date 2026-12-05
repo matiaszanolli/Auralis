@@ -73,7 +73,7 @@ describe('useContextMenuActions › handleAddToQueue (#4444, #5612)', () => {
 
     expect(success).not.toHaveBeenCalled();
     expect(addTracksToQueue).not.toHaveBeenCalled();
-    expect(showError).toHaveBeenCalledWith('network down');
+    expect(showError).toHaveBeenCalledWith('Failed to add artist tracks to queue: network down');
   });
 
   it('shows NO success toast when the artist has no tracks', async () => {
@@ -129,6 +129,6 @@ describe('useContextMenuActions › handleAddToQueue (#4444, #5612)', () => {
     });
 
     expect(success).not.toHaveBeenCalled();
-    expect(showError).toHaveBeenCalledWith('queue full');
+    expect(showError).toHaveBeenCalledWith('Failed to add artist tracks to queue: queue full');
   });
 });

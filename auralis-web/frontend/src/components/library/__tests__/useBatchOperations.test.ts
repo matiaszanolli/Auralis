@@ -200,7 +200,37 @@ describe('useBatchOperations', () => {
         await result.current.handleBulkAddToQueue();
       });
 
-      expect(mockToastError).toHaveBeenCalledWith('Failed to add tracks to queue');
+      expect(mockToastError).toHaveBeenCalledWith('Failed to add tracks to queue: Network error: Failed to fetch');
+    });
+
+    it("names the backend's reason, e.g. a 503 'library unavailable' (#6452)", async () => {
+      const mockToastError = vi.fn();
+      vi.mocked(useToast).mockReturnValue({
+        showToast: vi.fn(),
+        success: vi.fn(),
+        error: mockToastError,
+        info: vi.fn(),
+        warning: vi.fn(),
+      });
+      server.use(
+        http.post('/api/player/queue/add-tracks', () =>
+          HttpResponse.json({ detail: 'library unavailable' }, { status: 503 })
+        )
+      );
+
+      const { result } = renderHook(() =>
+        useBatchOperations({
+          selectedTracks: new Set([1]),
+          selectedCount: 1,
+          onFetchTracks: mockOnFetchTracks,
+          onClearSelection: mockOnClearSelection,
+        })
+      );
+      await act(async () => {
+        await result.current.handleBulkAddToQueue();
+      });
+
+      expect(mockToastError).toHaveBeenCalledWith('Failed to add tracks to queue: library unavailable');
     });
 
     it('is a no-op when re-entered while a batch is already in flight (#4443)', async () => {
@@ -331,7 +361,7 @@ describe('useBatchOperations', () => {
         await result.current.handleBulkAddToPlaylist(42, 'Road Trip');
       });
 
-      expect(mockToastError).toHaveBeenCalledWith('Failed to add tracks to "Road Trip"');
+      expect(mockToastError).toHaveBeenCalledWith('Failed to add tracks to "Road Trip": Network error: Failed to fetch');
     });
   });
 
@@ -447,7 +477,7 @@ describe('useBatchOperations', () => {
         await result.current.handleBulkRemove();
       });
 
-      expect(mockToastError).toHaveBeenCalledWith('Failed to remove tracks from favorites');
+      expect(mockToastError).toHaveBeenCalledWith('Failed to remove tracks from favorites: Network error: Failed to fetch');
     });
   });
 
@@ -561,7 +591,7 @@ describe('useBatchOperations', () => {
         await result.current.handleBulkToggleFavorite();
       });
 
-      expect(mockToastError).toHaveBeenCalledWith('Failed to toggle favorites');
+      expect(mockToastError).toHaveBeenCalledWith('Failed to toggle favorites: Network error: Failed to fetch');
     });
 
     // #5118: the backend has no toggle endpoint — POST sets favorite=true and
