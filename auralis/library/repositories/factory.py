@@ -157,7 +157,8 @@ class RepositoryFactory:
         are inserted between the deletes and the commit.
 
         Deletion order respects foreign keys: association tables and child rows
-        before their parents.
+        before their parents. Upload files the tracks own are unlinked on
+        commit, like any other track removal (#6453).
         """
         from sqlalchemy import delete
 
@@ -172,6 +173,7 @@ class RepositoryFactory:
             track_playlist,
         )
         from ..models.fingerprint import TrackFingerprint
+        from .track_deletion import release_uploaded_files
 
         session = self.session_factory()
         try:
@@ -180,6 +182,7 @@ class RepositoryFactory:
             session.execute(track_artist.delete())
 
             session.execute(delete(TrackFingerprint))
+            release_uploaded_files(session)
             session.execute(delete(Track))
             session.execute(delete(Playlist))
             session.execute(delete(Album))

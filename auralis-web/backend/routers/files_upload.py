@@ -206,7 +206,8 @@ async def upload_files(
                 results.append({
                     "filename": file.filename or "",
                     "status": "error",
-                    "message": f"Upload storage is full ({MAX_UPLOAD_DIR_BYTES // 2**30} GiB); remove tracks to free space",
+                    "message": (f"Upload storage is full ({MAX_UPLOAD_DIR_BYTES // 2**30} GiB); delete files from the "
+                                "uploads folder in the Auralis data directory, or reset the library, to free space"),
                 })
 
             except Exception as e:

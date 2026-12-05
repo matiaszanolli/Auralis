@@ -314,9 +314,10 @@ class TestRepositoryResetLibrary:
         self._factory(session).reset_library()
 
         # 3 association-table deletes + 6 entity/child deletes (fingerprints, tracks,
-        # playlists, albums, artists, genres) = 9 execute calls. The two queue
-        # tables went with the queue-history feature (#5526).
-        assert session.execute.call_count == 9
+        # playlists, albums, artists, genres) + the SELECT of the upload files the
+        # tracks own (#6453) = 10 execute calls. The two queue tables went with the
+        # queue-history feature (#5526).
+        assert session.execute.call_count == 10
 
     def test_rolls_back_and_reraises_on_failure(self):
         session = MagicMock()

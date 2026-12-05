@@ -15,21 +15,66 @@ that, and their callers swallow the exception, so the prunes of #5458/#5467
 silently did nothing for nearly every real track. Fingerprint and
 similarity-graph children are removed by the database's ``ondelete='CASCADE'``.
 
+A removed track whose file POST /api/files/upload stored in ``uploads_dir()``
+takes that file with it once the transaction commits, which is what frees the
+upload quota (#6453); nothing else ever deletes from that directory.
+
 :copyright: (C) 2024 Auralis Team
 :license: AGPL-3.0-or-later (dual-licensed, see LICENSE / COMMERCIAL_LICENSE.md)
 """
 
+import logging
+import os
 from collections.abc import Sequence
+from pathlib import Path
 from typing import Any, cast
 
-from sqlalchemy import CursorResult, delete, update, select
+from sqlalchemy import CursorResult, delete, event, or_, update, select
 from sqlalchemy.orm import Session
 
+from ..data_dir import uploads_dir
 from ..models import Track, track_artist, track_genre, track_playlist
 from .orphan_pruning import prune_orphans
 
+logger = logging.getLogger(__name__)
+
 # The association tables that predate ON DELETE CASCADE.
 _TRACK_ASSOCIATIONS = (track_playlist, track_genre, track_artist)
+
+# session.info key: upload files to unlink when the session's transaction commits.
+_PENDING_UPLOAD_UNLINKS = "auralis_pending_upload_unlinks"
+
+
+def release_uploaded_files(session: Session, *criteria: Any) -> None:
+    """Unlink, after the caller commits, the upload files of the tracks matching ``criteria``.
+
+    No criteria means every track (library reset). Only files directly in
+    ``uploads_dir()`` qualify; a library track elsewhere is the user's file and
+    is never touched. A rollback discards the list, so a surviving row never
+    loses its file.
+    """
+    roots = {uploads_dir(), uploads_dir().resolve()}
+    under_uploads = or_(*(Track.filepath.startswith(f"{root}{os.sep}") for root in roots))
+    paths = [
+        path for path in session.execute(select(Track.filepath).where(under_uploads, *criteria)).scalars()
+        if Path(path).parent in roots
+    ]
+    if paths:
+        session.info.setdefault(_PENDING_UPLOAD_UNLINKS, []).extend(paths)
+
+
+@event.listens_for(Session, "after_commit")
+def _unlink_released_uploads(session: Session) -> None:
+    for path in session.info.pop(_PENDING_UPLOAD_UNLINKS, ()):
+        try:
+            Path(path).unlink(missing_ok=True)
+        except OSError as e:
+            logger.warning(f"Could not remove released upload {path}: {e}")
+
+
+@event.listens_for(Session, "after_rollback")
+def _forget_released_uploads(session: Session) -> None:
+    session.info.pop(_PENDING_UPLOAD_UNLINKS, None)
 
 
 def delete_tracks_by_ids(session: Session, track_ids: Sequence[int]) -> int:
@@ -44,6 +89,7 @@ def delete_tracks_by_ids(session: Session, track_ids: Sequence[int]) -> int:
     """
     if not track_ids:
         return 0
+    release_uploaded_files(session, Track.id.in_(track_ids))
 
     # Capture the playlists that are about to lose rows so their positions
     # can be re-compacted after the delete (#5573): the association rows are
