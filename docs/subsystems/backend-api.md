@@ -223,7 +223,9 @@ cancelled. `StreamlinedCacheWorker` keeps its own small processor cache
 closes run off the loop via `processor_close.py`).
 
 **Single flight.** `core/chunk_single_flight.py` ensures one DSP render per chunk cache key across
-streams; followers wait for the leader's WAV and re-lookup, never inheriting its failure.
+streams; followers wait for the leader's WAV and re-lookup, never inheriting its failure. It and
+`core/fingerprint_single_flight.py` (Tier-3 extraction) are instances of the engine's
+`auralis/utils/single_flight.py::SingleFlight`, which also backs the per-file analysis flight.
 
 **Cache pieces.**
 

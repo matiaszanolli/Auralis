@@ -29,7 +29,8 @@ from typing import Any
 
 import numpy as np
 
-from .analysis_budget import AnalysisCancelled, analysis_budget
+from .analysis_budget import AnalysisCancelled
+from .analysis_flight import analysis_turn, file_key
 from .audio_fingerprint_analyzer import FingerprintUnavailable, require_finite
 from .track_audio import analysis_span_s, load_track_audio
 from auralis.dsp.basic import rms
@@ -110,34 +111,32 @@ def compute_windowed_fingerprint(
     interactive: bool = False,
     should_stop: Callable[[], bool] | None = None,
     raise_unavailable: bool = False,
+    reuse: Callable[[], dict[str, Any] | None] | None = None,
 ) -> dict[str, Any] | None:
     """Compute fingerprint using AudioFingerprintAnalyzer.
 
     The ``analysis_budget`` slot is taken BEFORE decoding (#6338); ``interactive`` goes ahead of the
     background queue, ``should_stop`` abandons the wait (#6336), and ``raise_unavailable`` lets an
-    engine failure propagate rather than read as "no fingerprint" (#6107, #6492).
+    engine failure propagate rather than read as "no fingerprint" (#6107, #6492). Concurrent calls
+    for one file share one analysis; ``reuse`` is consulted once admitted (#6504, analysis_flight).
     """
     try:
         span_s, total_s = analysis_span_s(audio_path, audio, sr)
-        # No float64 cast: the analyzer feeds the Rust engine float32 either way,
-        # and a float64 copy of a whole track would double its footprint.
-        with analysis_budget.reserve(span_s / 60.0, interactive=interactive, should_stop=should_stop):
+        key = file_key(audio_path) if audio is None else None
+        with analysis_turn(key, span_s / 60.0, interactive=interactive, should_stop=should_stop, reuse=reuse) as turn:
+            if turn.shared is not None:
+                return turn.shared
+            # No float64 cast: the analyzer feeds the Rust engine float32 either way.
             audio, sr, probe_audios = load_track_audio(audio_path, audio, sr, total_s=total_s)
             fingerprint = analyzer.analyze(audio, sr)
-
-        _apply_probe_correction(fingerprint, audio, probe_audios)
-
-        if fingerprint and len(fingerprint) < 25:  # #3767: a partial result would cache as valid
-            logger.warning(f"Incomplete fingerprint for {audio_path.name}: {len(fingerprint)} of 25 dimensions")
-            return None
-
-        # #5103: last guard before the value leaves (the DB row, the .25d sidecar and
-        # mastering targets converge here); a non-finite one raises, caught below (#6144).
-        if fingerprint:
-            require_finite(fingerprint, audio_path.name)
-
-        fingerprint_clean: dict[str, Any] = _numpy_to_python(fingerprint)
-        return fingerprint_clean
+            _apply_probe_correction(fingerprint, audio, probe_audios)
+            if fingerprint and len(fingerprint) < 25:  # #3767: a partial result would cache as valid
+                logger.warning(f"Incomplete fingerprint for {audio_path.name}: {len(fingerprint)} of 25 dimensions")
+                return None
+            # #5103: last guard before the value leaves (DB row, .25d sidecar, mastering targets); raises (#6144).
+            if fingerprint:
+                require_finite(fingerprint, audio_path.name)
+            return turn.publish(_numpy_to_python(fingerprint))
 
     except AnalysisCancelled:
         logger.info(f"Fingerprint analysis of {audio_path.name} cancelled while waiting")

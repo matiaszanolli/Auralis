@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from auralis.analysis.fingerprint import windowed_compute
+from auralis.analysis.fingerprint import analysis_flight, windowed_compute
 from auralis.analysis.fingerprint.analysis_budget import AnalysisBudget, AnalysisCancelled
 
 JOB_S = 0.02  # one background job's analysis time, scaled down
@@ -132,7 +132,7 @@ def test_nothing_running_admits_an_oversized_job_despite_float_residue():
 def test_track_is_not_decoded_before_the_gate_admits_it(monkeypatch):
     """#6338: a waiting job holds no input buffer, and a stop returns None."""
     budget = AnalysisBudget(capacity_minutes=1.0)
-    monkeypatch.setattr(windowed_compute, "analysis_budget", budget)
+    monkeypatch.setattr(analysis_flight, "analysis_budget", budget)  # the gate analysis_turn reserves on
     decoded: list[Path] = []
 
     def fake_load(audio_path, audio=None, sr=None, *, total_s=None):

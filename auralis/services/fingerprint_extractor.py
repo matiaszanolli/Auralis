@@ -197,8 +197,11 @@ class FingerprintExtractor:
         # worker count, and no size guard is needed (#6145, #6338).
         try:
             debug(f"Extracting fingerprint for track {track_id}")
+            # A play may analyse this file while the worker waits at the gate: once admitted,
+            # the sidecar it wrote is re-read, and a running analysis of the file is joined (#6504).
             fingerprint = compute_windowed_fingerprint(
-                self.analyzer, filepath_obj, should_stop=should_stop
+                self.analyzer, filepath_obj, should_stop=should_stop,
+                reuse=lambda: self._load_sidecar_fingerprint(track_id, filepath_obj),
             )
         finally:
             # Release any large intermediates promptly; with many

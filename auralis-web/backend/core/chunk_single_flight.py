@@ -16,56 +16,6 @@ raised there is no file, the follower's re-lookup misses, and it claims the key
 itself. Different keys never wait on each other.
 """
 
-from __future__ import annotations
+from auralis.utils.single_flight import SingleFlight
 
-import threading
-from collections.abc import Callable
-from dataclasses import dataclass, field
-
-# How often a waiting follower re-checks its own stream's cancel flag.
-FOLLOWER_POLL_S = 0.1
-
-
-@dataclass(eq=False)
-class ChunkFlight:
-    """One in-flight render. ``leader`` is True for the caller that must do the work."""
-
-    key: str
-    leader: bool
-    _done: threading.Event = field(default_factory=threading.Event, repr=False)
-
-    def wait_for_leader(self, check_cancelled: Callable[[], None]) -> None:
-        """Block until the leader finishes, polling ``check_cancelled`` (raises to abandon)."""
-        while not self._done.wait(FOLLOWER_POLL_S):
-            check_cancelled()
-
-
-class ChunkSingleFlight:
-    def __init__(self) -> None:
-        self._lock = threading.Lock()
-        self._leaders: dict[str, ChunkFlight] = {}
-
-    def claim(self, key: str) -> ChunkFlight:
-        """Become the leader for ``key``, or get the running leader's flight to wait on."""
-        with self._lock:
-            running = self._leaders.get(key)
-            if running is not None:
-                return ChunkFlight(key, leader=False, _done=running._done)
-            flight = ChunkFlight(key, leader=True)
-            self._leaders[key] = flight
-            return flight
-
-    def release(self, flight: ChunkFlight) -> None:
-        """The leader is done (rendered, cancelled or failed): wake every follower."""
-        with self._lock:
-            if self._leaders.get(flight.key) is flight:
-                del self._leaders[flight.key]
-        flight._done.set()
-
-    def in_flight(self) -> int:
-        """Number of leaders in flight. Test introspection only: proves the map drains (#6611)."""
-        with self._lock:
-            return len(self._leaders)
-
-
-chunk_flights = ChunkSingleFlight()
+chunk_flights = SingleFlight()

@@ -83,6 +83,13 @@ FIFO with interactive callers (a listener waiting on a stream) ahead of backgrou
 waiter can be cancelled (`should_stop`). A job is always admitted when nothing else runs, so one
 long track cannot deadlock.
 
+Once admitted, a file analysis claims a single-flight keyed on the file's path, size and mtime
+([`analysis_flight.py`](../../auralis/analysis/fingerprint/analysis_flight.py), #6504): a second
+producer asking for the same file while it runs (a play racing the library worker) gives its
+reservation back and is handed the leader's result instead of decoding the file again. A follower
+whose leader failed analyses the file itself. The library worker also re-reads the `.25d` sidecar
+once admitted, so a result a play stored while it queued is not recomputed.
+
 ### The Rust call
 
 `AudioFingerprintAnalyzer.analyze`

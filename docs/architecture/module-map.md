@@ -82,7 +82,8 @@ See [dsp-engine.md](../subsystems/dsp-engine.md).
 - `fingerprint/` : the 25D fingerprint. `schema.py` (dimension names and semantics),
   `audio_fingerprint_analyzer.py`, `rust_fingerprint.py` (glue to `auralis_dsp`),
   `windowed_compute.py` / `windowed_loading.py` / `windows.py` / `track_audio.py` (what audio is
-  analysed), `preloaded_fingerprint.py`, `fingerprint_service.py`, `fingerprint_storage.py`,
+  analysed), `analysis_budget.py` / `analysis_flight.py` (memory gate, one analysis per file),
+  `preloaded_fingerprint.py`, `fingerprint_service.py`, `fingerprint_storage.py`,
   `normalizer.py`, `distance.py`, `dimension_weights.py`, `similarity.py`, `knn_graph.py`,
   `metrics/` (per-dimension helpers). See [fingerprinting.md](../subsystems/fingerprinting.md).
 - `adaptive_mastering_engine.py`, `mastering_profile.py`, `mastering_profiles_builtin.py`,
@@ -137,7 +138,8 @@ processor, auto-master, gain smoothing, level matching, peak ceiling). See
 - `auralis/optimization/` : `performance_optimizer.py` (applied at import time by
   `auralis/core/hybrid_processor.py`), `profiling/`.
 - `auralis/utils/` : logging, `audio_validation.py` (`validate_audio_finite`, `sanitize_audio`),
-  `atomic_write.py`, `artwork_security.py`, `host_throttle.py`, `queue/` (M3U/XSPF import and export).
+  `atomic_write.py`, `artwork_security.py`, `host_throttle.py`, `single_flight.py` (one run per key
+  for concurrent callers), `queue/` (M3U/XSPF import and export).
 - `auralis/cli/fetch_artwork.py`, `auralis/version.py` (product version),
   `auralis/__version__.py` (`__db_schema_version__`, `FINGERPRINT_ALGORITHM_VERSION`).
 

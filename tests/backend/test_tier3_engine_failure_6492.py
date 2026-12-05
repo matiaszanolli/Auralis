@@ -17,7 +17,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent.parent.parent / "auralis-web" / "backend"))
 
 from auralis.analysis.fingerprint import windowed_compute  # noqa: E402
-from auralis.analysis.fingerprint.analysis_budget import AnalysisCancelled  # noqa: E402
+from auralis.analysis.fingerprint.analysis_budget import AnalysisCancelled, analysis_budget  # noqa: E402
 from auralis.analysis.fingerprint.audio_fingerprint_analyzer import FingerprintUnavailable  # noqa: E402
 from core import fingerprint_loading  # noqa: E402
 from core.job_error_mapping import _safe_error_message  # noqa: E402
@@ -47,7 +47,7 @@ def test_the_background_path_still_reads_an_engine_failure_as_no_fingerprint():
 
 
 def test_a_cancelled_wait_still_returns_none_on_the_stream_path():
-    with patch.object(windowed_compute.analysis_budget, "reserve", side_effect=AnalysisCancelled()):
+    with patch.object(analysis_budget, "reserve", side_effect=AnalysisCancelled()):
         result = windowed_compute.compute_windowed_fingerprint(
             _BrokenEngine(), Path("t.wav"), _audio(), SR, raise_unavailable=True
         )

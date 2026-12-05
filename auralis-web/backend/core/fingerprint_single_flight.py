@@ -8,7 +8,7 @@ Every play and seek builds a new ChunkedAudioProcessor, which runs
 ``MasteringTargetService.load_fingerprint(extract_if_missing=True)``. The service lock covered only
 its cache dict and the analysis gate admits jobs by memory budget, not identity, so a seek or the
 init-timeout retry during first play started a second decode and analysis of the same file (about
-85 MB per minute of audio each). The same ``ChunkSingleFlight`` as chunk renders (#5258), keyed on
+85 MB per minute of audio each). The same ``SingleFlight`` as chunk renders (#5258), keyed on
 the service's cache key: the leader extracts and caches, followers wait and read the cache. A
 follower never inherits the leader's failure: it finds no result and extracts itself.
 
@@ -21,12 +21,12 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
-from .chunk_single_flight import ChunkSingleFlight
+from auralis.utils.single_flight import SingleFlight
 
 if TYPE_CHECKING:
     from .mastering_target_service import MasteringTargetService
 
-extraction_flights = ChunkSingleFlight()
+extraction_flights = SingleFlight()
 
 
 class _Abandoned(Exception):
