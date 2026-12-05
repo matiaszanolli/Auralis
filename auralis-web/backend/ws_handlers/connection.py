@@ -20,6 +20,7 @@ from fastapi import WebSocket
 
 from core.audio_stream_controller import ws_id as _ws_id
 from core.stream_protocol import is_websocket_connected, safe_send_text
+from core.task_cancellation import await_cancelled_task
 from helpers import spawn_background_task
 from schemas import DEFAULT_INTENSITY, DEFAULT_PRESET
 from websocket.websocket_protocol import HeartbeatManager
@@ -218,6 +219,53 @@ async def dispatch_message(
         await msg_handlers.handle_unknown(websocket, message)
 
 
+async def _stop_heartbeat(heartbeat_task: asyncio.Task[None]) -> None:
+    """Cancel the heartbeat and wait for it; the caller's own cancellation still propagates (#6461)."""
+    heartbeat_task.cancel()
+    try:
+        await await_cancelled_task(heartbeat_task, logger)
+    except Exception:
+        logger.warning("Heartbeat cleanup failed", exc_info=True)
+
+
+async def _stop_stream(state: StreamState, ws_id: str) -> None:
+    """Cancel the connection's streaming task, if any, and wait for it to release its resources.
+
+    Idempotent pop under lock (#2425). At disconnect no successor registers into the registries,
+    so the shared helper clears them all at once (#4704, #6292).
+    """
+    try:
+        async with state.active_tasks_lock:
+            task, cancel_event = detach_stream(state, ws_id, clear_settings=True, pop_cancel_event=True)
+        live = signal_cancel(task, cancel_event)
+        if live is None:
+            return
+        logger.info(f"Cancelling streaming task on disconnect for ws {ws_id}")
+        await await_cancelled_task(live, logger)
+    except Exception:
+        logger.warning("Streaming-task cleanup failed", exc_info=True)
+
+
+async def _release_connection(
+    websocket: WebSocket, ws_id: str, manager: Any, rate_limiter: WebSocketRateLimiter
+) -> None:
+    """Drop the connection's rate-limiter bucket and registry entry; each step guarded."""
+    try:
+        rate_limiter.cleanup(websocket)
+    except Exception:
+        logger.warning("Rate-limiter cleanup failed", exc_info=True)
+        # Best-effort second pass keyed on the ws_id, so the bucket doesn't leak
+        # forever if cleanup() keeps failing (fixes #3906 / BE-MW-17).
+        try:
+            rate_limiter.force_cleanup(ws_id)
+        except Exception:
+            logger.warning("Rate-limiter fallback cleanup also failed", exc_info=True)
+    try:
+        await manager.disconnect(websocket)
+    except Exception:
+        logger.warning("manager.disconnect failed", exc_info=True)
+
+
 async def teardown_connection(
     websocket: WebSocket,
     heartbeat_task: asyncio.Task[None],
@@ -225,52 +273,18 @@ async def teardown_connection(
     manager: Any,
     rate_limiter: WebSocketRateLimiter,
 ) -> None:
-    """Always clean up on disconnect. Each step is independently
-    try/except-guarded so a failure mid-sequence cannot skip later steps
-    (manager.disconnect in particular) and leave the WS in
-    ConnectionManager.active_connections — fixes #3521 / BE-NEW-63."""
-    try:
-        heartbeat_task.cancel()
-        try:
-            await heartbeat_task
-        except asyncio.CancelledError:
-            pass
-    except Exception:
-        logger.warning("Heartbeat cleanup failed", exc_info=True)
+    """Always clean up on disconnect.
+
+    The heartbeat and stream waits re-raise a cancellation aimed at this task (#6461), so the
+    release step sits in ``finally``: ``manager.disconnect`` still runs when teardown is
+    cancelled, and a failure in one step cannot skip a later one (#3521 / BE-NEW-63).
+
+    Deliberately not routed through ``_cancel_prior_task`` (#4704): a disconnect clears every
+    registry and settings snapshot, where a play or seek leaves a successor's in place.
+    """
     ws_id = _ws_id(websocket)
-
-    # Cancel any active streaming task — idempotent pop under lock (#2425) — and await it so the stream
-    # releases its semaphore and chunk cache first. At disconnect no successor registers into the
-    # registries, so the shared helper clears them all at once (#4704, #6292); each half stays
-    # independently guarded so one failing cleanup cannot skip the rest.
     try:
-        async with state.active_tasks_lock:
-            task, cancel_event = detach_stream(state, ws_id, clear_settings=True, pop_cancel_event=True)
-        live = signal_cancel(task, cancel_event)
-        if live is not None:
-            logger.info(f"Cancelling streaming task on disconnect for ws {ws_id}")
-            try:
-                await live
-            except (asyncio.CancelledError, Exception):
-                pass
-    except Exception:
-        logger.warning("Streaming-task cleanup failed", exc_info=True)
-
-    # Clean up rate limiter (fixes #2156)
-    try:
-        rate_limiter.cleanup(websocket)
-    except Exception:
-        logger.warning("Rate-limiter cleanup failed", exc_info=True)
-        # Best-effort second pass keyed on the ws_id we already derived above,
-        # so the bucket doesn't leak forever if cleanup() keeps failing
-        # (fixes #3906 / BE-MW-17).
-        try:
-            rate_limiter.force_cleanup(ws_id)
-        except Exception:
-            logger.warning("Rate-limiter fallback cleanup also failed", exc_info=True)
-
-    # Remove from connection manager
-    try:
-        await manager.disconnect(websocket)
-    except Exception:
-        logger.warning("manager.disconnect failed", exc_info=True)
+        await _stop_heartbeat(heartbeat_task)
+        await _stop_stream(state, ws_id)
+    finally:
+        await _release_connection(websocket, ws_id, manager, rate_limiter)

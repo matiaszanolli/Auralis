@@ -22,6 +22,7 @@ import logging
 from collections.abc import Callable, Iterable
 from typing import Any, Literal
 
+from core.task_cancellation import await_cancelled_task
 from helpers import spawn_background_task
 
 from .fingerprint_queue_state import FingerprintQueueState
@@ -155,14 +156,13 @@ class FingerprintQueue:
         a different track after ``start()``.
         """
         self._shutdown = True
-        if self._worker_task is not None:
-            self._worker_task.cancel()
-            try:
-                await self._worker_task
-            except asyncio.CancelledError:
-                pass
-            self._worker_task = None
-        self._state.drop_pending()
+        worker, self._worker_task = self._worker_task, None
+        try:
+            if worker is not None:
+                worker.cancel()
+                await await_cancelled_task(worker, logger)  # re-raises our own cancellation (#6461)
+        finally:
+            self._state.drop_pending()
         logger.info("🛑 Fingerprint queue background worker stopped")
 
     async def _generate_one(self, track_id: int, filepath: str) -> Literal["completed", "failed"]:
