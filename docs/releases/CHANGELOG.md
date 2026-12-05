@@ -80,7 +80,8 @@ fingerprints are recomputed in the background; see *Changed* below.
 - **Toolchain.** Python 3.14 is required, and backend CI runs on it. The runtime and the release
   build tooling install from hash-locked files (#4871, #6151); the Rust module builds as a full-API
   cp314 wheel on pyo3/numpy 0.29, asserted in the release workflow (#5485), on Rust edition 2024
-  (#5443); every workflow action is pinned to a commit SHA (#4868); Electron is 43.8.12 (#6519).
+  (#5443); every workflow action is pinned to a commit SHA (#4868); Electron is 45.4.1, and the
+  desktop test's floor moves with each release taken (#6519).
 - **Database.** Albums are owned by the file's ALBUMARTIST tag, so the next scan re-reads every
   track (#6332); a track's artists keep tag order (#6714); upgraded databases gain the unique
   `filepath_key` index fresh ones have (#6335); never-written columns and unread indexes are
