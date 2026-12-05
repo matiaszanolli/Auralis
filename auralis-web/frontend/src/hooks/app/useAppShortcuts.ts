@@ -40,7 +40,16 @@ interface UseAppShortcutsArgs {
    * this array has produced openHelp.
    */
   openHelpRef: RefObject<(() => void) | null>;
+  /**
+   * False drops the unmodified single-character shortcuts (m, 1-3, /, ?): WCAG 2.1.4 needs them
+   * switchable off (#6411). Space and the arrows stay: they are not character-key shortcuts of
+   * the app's own, and Escape and the Ctrl+ combinations carry a modifier or a non-character key.
+   */
+  singleKeyShortcuts?: boolean;
 }
+
+const isSingleCharacterShortcut = (s: KeyboardShortcut): boolean =>
+  s.key.length === 1 && s.key !== ' ' && !s.ctrl && !s.meta && !s.alt;
 
 export function useAppShortcuts({
   session,
@@ -57,8 +66,9 @@ export function useAppShortcuts({
   setSettingsOpen,
   setCurrentView,
   openHelpRef,
+  singleKeyShortcuts = true,
 }: UseAppShortcutsArgs): KeyboardShortcut[] {
-  return useMemo(() => [
+  return useMemo(() => ([
     // Playback controls
     {
       key: ' ',
@@ -208,8 +218,10 @@ export function useAppShortcuts({
         setSettingsOpen(true);
       }
     }
-  ], [session, togglePlayPause, isPlaying, nextTrack, previousTrack, getVolume, setVolume,
-      searchQuery, setSearchQuery, settingsOpen, setSettingsOpen, setCurrentView, info, openHelpRef]);
+  ] satisfies KeyboardShortcut[]).filter((shortcut) => singleKeyShortcuts || !isSingleCharacterShortcut(shortcut)),
+  [session, togglePlayPause, isPlaying, nextTrack, previousTrack, getVolume, setVolume,
+      searchQuery, setSearchQuery, settingsOpen, setSettingsOpen, setCurrentView, info, openHelpRef,
+      singleKeyShortcuts]);
 }
 
 export default useAppShortcuts;

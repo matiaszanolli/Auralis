@@ -41,6 +41,9 @@ class UserSettings(Base, TimestampMixin):
     language: Mapped[str | None] = mapped_column(String, default='en')
     show_visualizations: Mapped[bool] = mapped_column(Boolean, default=True)
     mini_player_on_close: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Off disables the unmodified single-key shortcuts (m, 1-3, /, ?): WCAG 2.1.4 (#6411).
+    # server_default so the v035 ALTER and a fresh table agree for rows written before it.
+    single_key_shortcuts: Mapped[bool] = mapped_column(Boolean, default=True, server_default='1')
 
     # Enhancement Settings
     default_preset: Mapped[str | None] = mapped_column(String, default='adaptive')
@@ -86,6 +89,7 @@ class UserSettings(Base, TimestampMixin):
             'language': self.language,
             'show_visualizations': self.show_visualizations,
             'mini_player_on_close': self.mini_player_on_close,
+            'single_key_shortcuts': self.single_key_shortcuts,
             # Enhancement
             'default_preset': self.default_preset,
             'auto_enhance': self.auto_enhance,

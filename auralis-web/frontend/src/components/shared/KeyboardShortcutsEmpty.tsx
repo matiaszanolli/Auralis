@@ -18,7 +18,7 @@ export const KeyboardShortcutsEmpty = () => {
         No keyboard shortcuts configured
       </Typography>
       <Typography variant="body2">
-        Enable keyboard shortcuts in settings to see available shortcuts here.
+        No shortcuts are registered. Single-key shortcuts can be turned on in Settings, under Interface.
       </Typography>
     </EmptyStateBox>
   );

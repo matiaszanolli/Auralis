@@ -17,7 +17,7 @@ const ModeProbe = () => <output data-testid="mode">{useTheme().mode}</output>;
 const renderPanel = (onSettingChange = vi.fn()) => {
   render(
     <>
-      <InterfaceSettingsPanel showVisualizations miniPlayerOnClose={false} onSettingChange={onSettingChange} />
+      <InterfaceSettingsPanel showVisualizations miniPlayerOnClose={false} singleKeyShortcuts onSettingChange={onSettingChange} />
       <ModeProbe />
     </>,
   );

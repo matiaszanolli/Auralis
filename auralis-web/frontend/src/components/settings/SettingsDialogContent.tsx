@@ -79,6 +79,7 @@ export const SettingsDialogContentComponent = ({
           <InterfaceSettingsPanel
             showVisualizations={getValue('show_visualizations') ?? true}
             miniPlayerOnClose={getValue('mini_player_on_close') ?? false}
+            singleKeyShortcuts={getValue('single_key_shortcuts') ?? true}
             onSettingChange={onSettingChange}
           />
         )}

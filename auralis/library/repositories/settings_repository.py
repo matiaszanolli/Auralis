@@ -127,6 +127,7 @@ class SettingsRepository(BaseRepository):
                 'volume',
                 'output_device', 'bit_depth', 'sample_rate',
                 'theme', 'language', 'show_visualizations', 'mini_player_on_close',
+                'single_key_shortcuts',
                 'default_preset', 'auto_enhance', 'enhancement_intensity',
                 'cache_size', 'max_concurrent_scans', 'enable_analytics', 'debug_mode',
             }

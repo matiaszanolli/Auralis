@@ -43,6 +43,7 @@ _DEFAULT_SETTINGS = {
     "language": "en",
     "show_visualizations": True,
     "mini_player_on_close": False,
+    "single_key_shortcuts": True,
     "default_preset": "adaptive",
     "auto_enhance": False,
     "enhancement_intensity": 1.0,
@@ -101,6 +102,17 @@ def client() -> TestClient:
     tc = TestClient(app)
     tc._repo = repo  # type: ignore[attr-defined]  # expose for assertions
     return tc
+
+
+def test_update_settings_round_trips_single_key_shortcuts(client: TestClient) -> None:
+    """The WCAG 2.1.4 switch reaches the repository and comes back in the response (#6411)."""
+    assert client.get("/api/settings").json()["single_key_shortcuts"] is True
+
+    resp = client.put("/api/settings", json={"single_key_shortcuts": False})
+
+    assert resp.status_code == 200
+    assert client._repo.updated_with == {"single_key_shortcuts": False}  # type: ignore[attr-defined]
+    assert resp.json()["settings"]["single_key_shortcuts"] is False
 
 
 def test_update_settings_rejects_unknown_field(client: TestClient) -> None:

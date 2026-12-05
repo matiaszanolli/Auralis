@@ -13,7 +13,8 @@ Examples:
 - `migration_v030_to_v031.sql` - Clears `tracks.file_mtime` so the next scan re-reads every track's tags
 - `migration_v031_to_v032.sql` - Merges tracks that share a `filepath_key` onto the lowest id, then makes `ix_tracks_filepath_key` unique like a fresh database's
 - `migration_v032_to_v033.sql` - Adds `track_artist.position` so a track's artists keep their tag order; existing links are backfilled from insertion order (#6714)
-- `migration_v033_to_v034.sql` - Current schema version (drops the unconsumed `user_settings` crossfade/gapless/replay-gain columns, #6683)
+- `migration_v033_to_v034.sql` - Drops the unconsumed `user_settings` crossfade/gapless/replay-gain columns (#6683)
+- `migration_v034_to_v035.sql` - Current schema version (adds `user_settings.single_key_shortcuts`, the WCAG 2.1.4 switch, #6411)
 
 ## How Migrations Work
 

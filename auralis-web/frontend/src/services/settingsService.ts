@@ -34,6 +34,8 @@ export interface UserSettings {
   language: string | null;
   show_visualizations: boolean;
   mini_player_on_close: boolean;
+  // Off disables the unmodified single-character shortcuts (WCAG 2.1.4, #6411).
+  single_key_shortcuts: boolean;
   // Enhancement
   // The preset is always set: schema v23 normalized every stored row to
   // 'adaptive' (#5824), so the wire value is never null. The intensity is
@@ -70,6 +72,7 @@ export interface SettingsUpdate {
   language?: string;
   show_visualizations?: boolean;
   mini_player_on_close?: boolean;
+  single_key_shortcuts?: boolean;
   // Enhancement
   default_preset?: EnhancementPreset;
   auto_enhance?: boolean;

@@ -17,6 +17,7 @@ import { SectionContainer, SectionDescription } from '@/components/library/Style
 interface InterfaceSettingsPanelProps {
   showVisualizations: boolean;
   miniPlayerOnClose: boolean;
+  singleKeyShortcuts: boolean;
   onSettingChange: OnSettingChange;
 }
 
@@ -27,10 +28,12 @@ interface InterfaceSettingsPanelProps {
  * - Theme selection (dark/light) — the live ThemeContext mode, not a stored string (#6019)
  * - Visualizations toggle
  * - Mini player on close toggle
+ * - Single-key shortcuts toggle (WCAG 2.1.4, #6411)
  */
 export const InterfaceSettingsPanel = ({
   showVisualizations,
   miniPlayerOnClose,
+  singleKeyShortcuts,
   onSettingChange
 }: InterfaceSettingsPanelProps) => {
   const { mode, setTheme } = useTheme();
@@ -88,6 +91,24 @@ export const InterfaceSettingsPanel = ({
         />
         <SectionDescription>
           Show mini player when closing main window
+        </SectionDescription>
+      </SectionContainer>
+
+      <Divider sx={{ my: 3 }} />
+
+      <SectionContainer>
+        <FormControlLabel
+          control={
+            <Switch
+              checked={singleKeyShortcuts}
+              onChange={(e) => onSettingChange('single_key_shortcuts', e.target.checked)}
+            />
+          }
+          label="Single-key shortcuts"
+        />
+        <SectionDescription>
+          Letter, number and punctuation shortcuts (M, 1, 2, 3, /, ?). Turn off if speech control or
+          accidental key presses trigger them; shortcuts with a modifier key keep working
         </SectionDescription>
       </SectionContainer>
     </Box>

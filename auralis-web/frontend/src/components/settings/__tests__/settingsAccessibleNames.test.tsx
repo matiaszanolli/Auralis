@@ -37,6 +37,7 @@ describe('settings accessible names (#5666)', () => {
       <InterfaceSettingsPanel
         showVisualizations
         miniPlayerOnClose={false}
+        singleKeyShortcuts
         onSettingChange={onChange}
       />
     );
@@ -90,6 +91,7 @@ describe('settings accessible names (#5666)', () => {
         <InterfaceSettingsPanel
             showVisualizations
           miniPlayerOnClose={false}
+          singleKeyShortcuts
           onSettingChange={onChange}
         />
         <EnhancementSettingsPanel

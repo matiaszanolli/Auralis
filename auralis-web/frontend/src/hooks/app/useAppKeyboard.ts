@@ -3,6 +3,7 @@ import { useStore } from 'react-redux';
 import { usePlaybackControls } from '@/contexts/PlaybackSessionContext';
 import { selectVolume } from '@/store/slices/playerSlice';
 import type { RootState } from '@/store';
+import { useBooleanUserSetting } from '@/hooks/shared/useBooleanUserSetting';
 import { useAppShortcuts } from './useAppShortcuts';
 import { useKeyboardShortcuts } from './useKeyboardShortcuts';
 
@@ -26,10 +27,8 @@ export function useAppKeyboard(args: AppKeyboardArgs) {
   const store = useStore<RootState>();
   const getVolume = useCallback(() => selectVolume(store.getState()), [store]);
 
-  // #4541: global shortcuts must operate on the SAME enhanced-audio session
-  // Player.tsx drives, not a disconnected legacy control plane — sending
-  // 'play_normal' (the old usePlaybackControl.play()) cancelled the user's
-  // own in-flight enhanced stream server-side with no visible error.
+  // #4541: operate on the SAME enhanced-audio session Player.tsx drives; the old
+  // legacy 'play_normal' path cancelled the user's own enhanced stream.
   const session = usePlaybackControls();
   const setVolume = useCallback(
     // handleVolumeChange expects 0.0-1.0 — clamp + scale the 0-100 value
@@ -53,6 +52,7 @@ export function useAppKeyboard(args: AppKeyboardArgs) {
     getVolume,
     setVolume,
     openHelpRef,
+    singleKeyShortcuts: useBooleanUserSetting('single_key_shortcuts'), // WCAG 2.1.4 switch (#6411)
   });
 
   const keyboard = useKeyboardShortcuts(shortcutTable);

@@ -1238,7 +1238,7 @@ export const handlers = [
     HttpResponse.json({
       id: 1, scan_folders: [], file_types: ['mp3', 'flac'], auto_scan: false, scan_interval: 3600,
       volume: 0.8, output_device: 'default', bit_depth: 16, sample_rate: 44100,
-      theme: 'dark', language: 'en', show_visualizations: true, mini_player_on_close: false,
+      theme: 'dark', language: 'en', show_visualizations: true, mini_player_on_close: false, single_key_shortcuts: true,
       default_preset: 'adaptive', auto_enhance: true, enhancement_intensity: 1.0,
       cache_size: 1024, max_concurrent_scans: 1, enable_analytics: false, debug_mode: false,
       created_at: '2026-01-01T00:00:00', updated_at: '2026-01-01T00:00:00',

@@ -28,6 +28,7 @@ vi.mock('@/services/settingsService', () => ({
       theme: 'dark',
       show_visualizations: true,
       mini_player_on_close: false,
+      single_key_shortcuts: true,
       default_preset: 'adaptive',
       auto_enhance: true,
       enhancement_intensity: 0.7,

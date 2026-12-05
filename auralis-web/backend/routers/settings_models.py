@@ -66,6 +66,7 @@ class SettingsUpdateRequest(BaseModel):
     language: str | None = None
     show_visualizations: bool | None = None
     mini_player_on_close: bool | None = None
+    single_key_shortcuts: bool | None = None
     # Enhancement
     # Constrained to the shared preset enum so an invalid value 422s at the
     # boundary instead of silently falling back to adaptive downstream (#4424).
@@ -128,6 +129,7 @@ class SettingsResponse(BaseModel):
     language: str | None = None
     show_visualizations: bool | None = None
     mini_player_on_close: bool | None = None
+    single_key_shortcuts: bool | None = None
     # #4647: these mirror SettingsUpdateRequest's constraints, so OpenAPI
     # advertises the same closed preset enum and 0.0-1.0 intensity on the way
     # out as on the way in. The preset is always set (schema v23 normalized

@@ -43,6 +43,7 @@ const mockSettings: UserSettings = {
   language: 'en',
   show_visualizations: true,
   mini_player_on_close: false,
+  single_key_shortcuts: true,
   default_preset: 'adaptive',
   auto_enhance: false,
   enhancement_intensity: null,
