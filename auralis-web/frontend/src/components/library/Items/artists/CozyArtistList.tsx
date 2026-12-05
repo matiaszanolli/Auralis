@@ -38,6 +38,7 @@ import { useGroupedArtists } from '@/hooks/shared';
 import { useContextMenuActions } from './useContextMenuActions';
 import { useContextMenu } from '@/components/shared/ContextMenu';
 import type { Artist } from '@/types/domain';
+import { LIBRARY_PAGE_LIMIT } from '@/config/api';
 
 interface CozyArtistListProps {
   onArtistClick?: (artistId: number, artistName: string) => void;
@@ -60,7 +61,7 @@ export const CozyArtistList = ({ onArtistClick, search }: CozyArtistListProps) =
     fetchMore,
     refetch,
     refresh,
-  } = useArtistsQuery({ limit: 50, search });
+  } = useArtistsQuery({ limit: LIBRARY_PAGE_LIMIT, search });
 
   // Hook-local state, so no query invalidation reaches it: re-read the loaded
   // pages in place when the library changes while the list is mounted (#5871).

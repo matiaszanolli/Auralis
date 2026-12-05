@@ -7,6 +7,7 @@ import { post } from '@/utils/apiRequest';
 import { isAbortError } from '@/utils/errorGuards';
 import { describeFailures } from '@/utils/scanFailures';
 import { describeScanError } from '@/utils/scanErrors';
+import { SCAN_FOLDER_REGISTRATION_TIMEOUT_MS } from '@/config/timing';
 
 /** Wire shape of POST /api/library/scan's summary. */
 interface ScanSummary {
@@ -110,7 +111,7 @@ export const useLibraryScan = ({
       const registration = post(
         '/api/settings/scan-folders',
         { folder: folderPath },
-        { signal: controller.signal, timeoutMs: 5_000 }
+        { signal: controller.signal, timeoutMs: SCAN_FOLDER_REGISTRATION_TIMEOUT_MS }
       ).catch(() => {
         // Already registered or the backend rejected the add — the scan
         // below surfaces whatever actually matters to the user.

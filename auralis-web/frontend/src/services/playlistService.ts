@@ -10,7 +10,7 @@
  */
 
 import { post } from '@/utils/apiRequest';
-import { ENDPOINTS } from '@/config/api';
+import { ENDPOINTS, LIBRARY_MAX_PAGE_LIMIT } from '@/config/api';
 import { createCrudService } from '@/utils/serviceFactory';
 import { isCreatePlaylistResponseShape, isPlaylistShape, isPlaylistsListShape } from '@/api/responseGuards';
 import { transformTracks } from '@/api/transformers';
@@ -71,7 +71,7 @@ export interface PlaylistsResponse {
  * that would silently truncate the list for anyone with more than 50
  * playlists. `has_more` on the response says whether that was enough.
  */
-export const PLAYLISTS_PAGE_LIMIT = 200;
+export const PLAYLISTS_PAGE_LIMIT = LIBRARY_MAX_PAGE_LIMIT; // the backend's cap, not a second 200 (#6457)
 
 export interface PlaylistListParams extends Record<string, unknown> {
   limit?: number;

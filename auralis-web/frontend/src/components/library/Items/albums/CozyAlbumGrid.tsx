@@ -33,6 +33,7 @@ import {
 import { useAlbumFingerprints } from '@/hooks/fingerprint/useAlbumFingerprint';
 import { groupAlbumsByEra } from '@/utils/eraGrouping';
 import { tokens } from '@/design-system';
+import { LIBRARY_PAGE_LIMIT } from '@/config/api';
 
 /** Sort options for album grid */
 export type AlbumSortOption = 'az' | 'year' | 'era';
@@ -85,7 +86,7 @@ export const CozyAlbumGrid = ({
     isFetchNextPageError,
     isFetchingNextPage,
     refetch,
-  } = useInfiniteAlbums({ limit: 50, search, ...SERVER_ORDER[sortBy] });
+  } = useInfiniteAlbums({ limit: LIBRARY_PAGE_LIMIT, search, ...SERVER_ORDER[sortBy] });
 
   // Flatten all pages into single array
   const albums = useMemo(() => data?.pages.flatMap(page => page.albums) ?? [], [data?.pages]);

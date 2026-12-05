@@ -23,6 +23,12 @@ export const QUERY_GC_TIME_MS = 30 * 60 * 1000;
 export const SEARCH_DEBOUNCE_MS = 300;
 
 /**
+ * Bound on registering a scanned folder in the path allowlist (#5865): a
+ * millisecond endpoint, dispatched beside the scan and non-fatal on failure (#6457).
+ */
+export const SCAN_FOLDER_REGISTRATION_TIMEOUT_MS = 5_000;
+
+/**
  * The WebSocket reconnect budget every layer agrees on (#6220): the
  * WebSocketManager default (utils/errorHandling.ts), the production cap in
  * useWebSocketConnection, and the Redux slice's initial state (whose value
