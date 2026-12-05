@@ -121,7 +121,8 @@ class TestTheKnownCallSitesAreCovered:
         with_calls = {
             p.name for p in _router_modules() if any(_enqueue_references(p))
         }
-        assert "fingerprint_status.py" in with_calls
+        # The 404 paths enqueue through similarity_common.missing_fingerprint_detail (#6458).
+        assert "similarity_common.py" in with_calls
         assert "scan_fingerprint_enqueue.py" in with_calls
         assert "fingerprint_queue.py" in with_calls
 
