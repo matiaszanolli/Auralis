@@ -8,7 +8,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen } from '@/test/test-utils';
+import { render, screen, waitFor } from '@/test/test-utils';
 import { act } from 'react';
 import userEvent from '@testing-library/user-event';
 import AlbumArt from './AlbumArt';
@@ -80,7 +80,7 @@ describe('AlbumArt', () => {
     it('should render image element when albumId provided', async () => {
       render(<AlbumArt albumId={1} />);
 
-      expect(await screen.findByRole('img', { name: 'Album 1 artwork' })).toBeInTheDocument();
+      expect(await screen.findByRole('img', { name: 'Album artwork' })).toBeInTheDocument();
     });
 
     it('should use correct image URL pattern', async () => {
@@ -124,7 +124,7 @@ describe('AlbumArt', () => {
       const handleClick = vi.fn();
       render(<AlbumArt albumId={1} onClick={handleClick} />);
 
-      await user.click(screen.getByRole('button', { name: 'Album 1 artwork' }));
+      await user.click(screen.getByRole('button', { name: 'Album artwork' }));
 
       expect(handleClick).toHaveBeenCalledTimes(1);
     });
@@ -134,7 +134,7 @@ describe('AlbumArt', () => {
       const handleClick = vi.fn();
       render(<AlbumArt albumId={1} onClick={handleClick} />);
 
-      const artworkButton = screen.getByRole('button', { name: 'Album 1 artwork' });
+      const artworkButton = screen.getByRole('button', { name: 'Album artwork' });
       await user.tab();
       expect(artworkButton).toHaveFocus();
       await user.keyboard('{Enter} ');
@@ -230,5 +230,40 @@ describe('AlbumArt', () => {
 
       expect(document.body).toBeInTheDocument();
     });
+  });
+});
+
+describe('AlbumArt accessible names (#6467)', () => {
+  // Same preloading stub as above: the <img> only mounts once `new Image()` fires onload.
+  class LoadingImage {
+    onload: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    set src(_url: string) {
+      queueMicrotask(() => this.onload?.());
+    }
+  }
+  beforeEach(() => vi.stubGlobal('Image', LoadingImage));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('never puts the database id in the image alt', async () => {
+    render(<AlbumArt albumId={42} />);
+    expect(await screen.findByRole('img', { name: 'Album artwork' })).toBeInTheDocument();
+  });
+
+  it('names a clickable cover generically unless told otherwise, without the id', () => {
+    const { rerender } = render(<AlbumArt albumId={42} onClick={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Album artwork' })).toBeInTheDocument();
+
+    rerender(<AlbumArt albumId={42} onClick={vi.fn()} alt="Oktubre" />);
+    expect(screen.getByRole('button', { name: 'Oktubre' })).toBeInTheDocument();
+  });
+
+  it('renders the image as decorative when alt is empty, but keeps a clickable cover named', async () => {
+    const { container, rerender } = render(<AlbumArt albumId={42} alt="" />);
+    await waitFor(() => expect(container.querySelector('img')).not.toBeNull());
+    expect(container.querySelector('img')).toHaveAttribute('alt', '');
+
+    rerender(<AlbumArt albumId={42} alt="" onClick={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Album artwork' })).toBeInTheDocument();
   });
 });

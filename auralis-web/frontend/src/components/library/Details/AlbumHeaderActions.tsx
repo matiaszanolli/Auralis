@@ -71,6 +71,7 @@ export const AlbumHeaderActions = ({
             albumId={album.id}
             size={280}
             borderRadius={0}
+            alt="" // decorative: the album title is the header's h1 (#6467)
           />
         </Box>
       }

@@ -19,7 +19,15 @@ interface AlbumArtProps {
   borderRadius?: number | string;
   onClick?: () => void;
   style?: CSSProperties;
+  /**
+   * Text alternative for the cover. Omit for the generic "Album artwork"; pass "" where the album's
+   * title is rendered beside the cover, which makes the image decorative. Never derived from the
+   * database id (#6467).
+   */
+  alt?: string;
 }
+
+const DEFAULT_ALT = 'Album artwork';
 
 const ArtworkContainer = styled(Box, {
   shouldForwardProp: (prop) => prop !== 'clickable' && prop !== 'size'
@@ -90,6 +98,7 @@ export const AlbumArt = ({
   borderRadius = 8,
   onClick,
   style,
+  alt,
 }: AlbumArtProps) => {
   // Subscribe to artwork_updated WS messages for cache-busting (#2867)
   const artworkRevision = useArtworkRevision(albumId ?? 0);
@@ -99,7 +108,9 @@ export const AlbumArt = ({
   const artworkUrl = albumId
     ? getArtworkUrl(albumId, { size: sizeHint, revision: artworkRevision })
     : '';
-  const artworkLabel = albumId ? `Album ${albumId} artwork` : 'Album artwork';
+  const imageAlt = alt ?? DEFAULT_ALT;
+  // A clickable cover is a button and needs a name even when the image itself is decorative.
+  const buttonLabel = alt || DEFAULT_ALT;
 
   return (
     <ArtworkContainer
@@ -107,7 +118,7 @@ export const AlbumArt = ({
       clickable={!!onClick}
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
-      aria-label={onClick ? artworkLabel : undefined}
+      aria-label={onClick ? buttonLabel : undefined}
       onClick={onClick}
       onKeyDown={
         onClick
@@ -124,7 +135,7 @@ export const AlbumArt = ({
     >
       <ProgressiveImage
         src={artworkUrl}
-        alt={artworkLabel}
+        alt={imageAlt}
         width="100%"
         height="100%"
         borderRadius={borderRadius}

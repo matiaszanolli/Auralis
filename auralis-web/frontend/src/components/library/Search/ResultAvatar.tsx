@@ -39,6 +39,7 @@ export const ResultAvatar = ({ result }: ResultAvatarProps) => {
         albumId={result.albumId || result.id}
         size={40}
         borderRadius={4}
+        alt="" // decorative: the result row renders its title (#6467)
       />
     );
   }
