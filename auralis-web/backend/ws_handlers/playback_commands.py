@@ -91,19 +91,6 @@ async def handle_play_enhanced(
             preset = DEFAULT_PRESET
         if intensity is None:
             intensity = DEFAULT_INTENSITY
-        # Write the accepted values back (#4601). The payload is authoritative
-        # here, but nothing ever recorded that, so the REST global kept the OLD
-        # preset while the stream ran on the new one. GET
-        # /api/processing/parameters keys off the global: it looks up
-        # _last_content_profiles by preset, a map the running
-        # ChunkedAudioProcessor writes under the STREAM's preset — so it missed
-        # and returned hardcoded `is_default: True` placeholders as though no
-        # processing were happening, which reads as "engine idle" while it is
-        # in fact busy.
-        # Mutated in place: the dict is shared by reference with the routers
-        # (#4409), so rebinding here would be invisible to them.
-        settings["preset"] = preset
-        settings["intensity"] = intensity
         logger.info(f"Using enhancement settings (frontend+stored): enabled={enhancement_enabled}, preset={preset}, intensity={intensity}")
     else:
         # No stored dict to fall back on: an unresolvable preset is a client
@@ -136,6 +123,17 @@ async def handle_play_enhanced(
         except Exception as e:
             logger.error(f"Failed to send enhancement disabled error: {e}")
         return
+
+    # Write the accepted values back (#4601) only once the command is accepted: a command
+    # rejected above must not move state that REST and other connections' fallbacks read (#6466).
+    # The payload is authoritative here, but nothing ever recorded that, so the REST global kept
+    # the OLD preset while the stream ran on the new one, and GET /api/processing/parameters
+    # (keyed off that global) missed the running stream's profile and returned `is_default: True`
+    # placeholders. Mutated in place: the dict is shared by reference with the routers (#4409),
+    # so rebinding here would be invisible to them.
+    if settings is not None:
+        settings["preset"] = preset
+        settings["intensity"] = intensity
 
     ws_id = _ws_id(websocket)
 
