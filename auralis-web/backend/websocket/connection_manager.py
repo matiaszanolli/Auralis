@@ -18,6 +18,7 @@ from typing import Any, NoReturn
 from fastapi import WebSocket
 
 from config.limits import WS_MAX_CONNECTIONS
+from config.log_throttle import warn_throttled
 
 logger = logging.getLogger(__name__)
 
@@ -103,8 +104,8 @@ class ConnectionManager:
         self._lock = asyncio.Lock()
 
     @staticmethod
-    async def _reject_origin(websocket: WebSocket, reason: str, code: int = 1008) -> NoReturn:
-        """Complete the handshake, then close with 1008 (Policy Violation), and raise.
+    async def _reject_origin(websocket: WebSocket, key: str, detail: str, reason: str, code: int = 1008) -> NoReturn:
+        """Log (throttled: a web page can loop this, #6486), complete the handshake, close 1008, raise.
 
         A close *before* accept() is answered as an HTTP 403 handshake failure,
         which a browser reports as close code 1006 -- indistinguishable from a
@@ -113,6 +114,7 @@ class ConnectionManager:
         client. Nothing is registered and no message is ever read from the
         socket, so accepting here grants no access.
         """
+        warn_throttled(logger, key, f"WebSocket connection rejected: {reason}", detail=detail)
         await websocket.accept()
         await websocket.close(code=code)
         raise WebSocketOriginRejected(reason)
@@ -137,18 +139,15 @@ class ConnectionManager:
         if origin:
             # Non-empty Origin: must be in the allowlist (fixes #2413).
             if origin not in ALLOWED_WS_ORIGINS:
-                logger.warning(f"WebSocket connection rejected: untrusted origin {origin!r}")
-                await self._reject_origin(websocket, f"untrusted origin {origin!r}")
+                await self._reject_origin(websocket, "ws.untrusted_origin", origin, f"untrusted origin {origin!r}")
         else:
             # Empty Origin: allow only from loopback so non-browser processes
             # on non-loopback interfaces cannot bypass the check (fixes #3845).
             client_host = (websocket.client.host if websocket.client else "").lower()
             if client_host not in LOOPBACK_HOSTS:
-                logger.warning(
-                    f"WebSocket connection rejected: empty Origin from non-loopback host {client_host!r}"
-                )
                 await self._reject_origin(
-                    websocket, f"empty Origin from non-loopback host {client_host!r}"
+                    websocket, "ws.non_loopback_no_origin", client_host,
+                    f"empty Origin from non-loopback host {client_host!r}",
                 )
 
         await websocket.accept()
@@ -159,7 +158,7 @@ class ConnectionManager:
         if full:
             # Checked under the lock AFTER accept, so two handshakes that both passed an earlier
             # check cannot both register (#6171). 1013: try again later, not a policy refusal.
-            logger.warning(f"WebSocket connection refused: {WS_MAX_CONNECTIONS} connections already open")
+            warn_throttled(logger, "ws.connection_limit", f"WebSocket connection refused: {WS_MAX_CONNECTIONS} connections already open")
             await websocket.close(code=1013)
             raise WebSocketOriginRejected(f"connection limit ({WS_MAX_CONNECTIONS}) reached")
         client = websocket.client

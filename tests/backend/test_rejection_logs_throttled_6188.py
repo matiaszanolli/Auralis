@@ -116,3 +116,67 @@ def test_a_new_detail_inside_the_window_is_logged_and_the_set_is_bounded(caplog)
     logged = [r.getMessage() for r in caplog.records]
     assert logged[:2] == ["benign", "hostile"]
     assert len(logged) == log_throttle.MAX_DETAILS_PER_WINDOW
+
+
+# --- WebSocket handshake rejections (#6486) ---------------------------------------------
+
+def _handshake_ws(origin: str, client_host: str = "127.0.0.1"):
+    from unittest.mock import AsyncMock, MagicMock
+
+    ws = MagicMock()
+    ws.headers = {"origin": origin} if origin else {}
+    ws.client = MagicMock(host=client_host, port=1)
+    ws.accept = AsyncMock()
+    ws.close = AsyncMock()
+    return ws
+
+
+@pytest.mark.asyncio
+async def test_a_websocket_origin_flood_logs_one_warning_and_still_rejects_each(caplog):
+    from websocket.connection_manager import ConnectionManager, WebSocketOriginRejected
+
+    manager = ConnectionManager()
+    with caplog.at_level(logging.WARNING):
+        for _ in range(50):
+            ws = _handshake_ws("http://evil.example")
+            with pytest.raises(WebSocketOriginRejected):
+                await manager.connect(ws)
+            ws.close.assert_awaited_once_with(code=1008)
+
+    rejected = [r for r in caplog.records if "untrusted origin" in r.getMessage()]
+    assert len(rejected) == 1
+    assert manager.active_connections == []
+
+
+@pytest.mark.asyncio
+async def test_a_websocket_flood_of_distinct_origins_stays_bounded(caplog):
+    from websocket.connection_manager import ConnectionManager, WebSocketOriginRejected
+
+    manager = ConnectionManager()
+    with caplog.at_level(logging.WARNING):
+        for i in range(100):
+            with pytest.raises(WebSocketOriginRejected):
+                await manager.connect(_handshake_ws(f"http://evil{i}.example"))
+
+    rejected = [r for r in caplog.records if "untrusted origin" in r.getMessage()]
+    assert len(rejected) == log_throttle.MAX_DETAILS_PER_WINDOW
+
+
+@pytest.mark.asyncio
+async def test_the_other_websocket_rejections_are_throttled_too(caplog, monkeypatch):
+    from websocket import connection_manager as cm
+
+    manager = cm.ConnectionManager()
+    monkeypatch.setattr(cm, "WS_MAX_CONNECTIONS", 1)
+    with caplog.at_level(logging.WARNING):
+        for _ in range(20):
+            with pytest.raises(cm.WebSocketOriginRejected):
+                await manager.connect(_handshake_ws("", client_host="203.0.113.9"))
+        await manager.connect(_handshake_ws("http://localhost:8765"))  # fills the one slot
+        for _ in range(20):
+            with pytest.raises(cm.WebSocketOriginRejected):
+                await manager.connect(_handshake_ws("http://localhost:8765"))
+
+    messages = [r.getMessage() for r in caplog.records]
+    assert sum("empty Origin from non-loopback host" in m for m in messages) == 1
+    assert sum("connections already open" in m for m in messages) == 1
