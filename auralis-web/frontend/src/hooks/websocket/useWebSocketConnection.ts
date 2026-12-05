@@ -88,13 +88,8 @@ export function useWebSocketConnection({
   );
 
   /**
-   * Connect to WebSocket (Uses WebSocketManager with singleton pattern).
-   *
-   * Does not touch `connState.refCount` (#6423): the mount effect takes the
-   * provider's reference, and the network retry and the manual Reconnect
-   * button call this again after mount. Counting those calls left the count
-   * above the number of mounted providers, so the last unmount never closed
-   * the socket.
+   * Connect to WebSocket (singleton). Never touches `connState.refCount` (#6423):
+   * the mount effect counts providers; network retry and Reconnect call this again.
    */
   const connect = useCallback(async () => {
     // A manager built for a DIFFERENT url is the one case where replacement is
