@@ -130,6 +130,9 @@ async def run_enhanced_stream(
         # THIS task re-raises out of the drain (#5083) and would skip everything after it (#5378).
         if stream.buffer_task is not None and not stream.buffer_task.done():
             stream.buffer_task.cancel()
+        # Every exit, not only a cancellation: a chunk timeout ends the stream normally, and a follower
+        # this stream parked in wait_for_leader (or a leader's pending persist) polls only this event (#6491).
+        stream.chunk_cancel_event.set()
         controller._stream_semaphore.release()
         # Release the temp WAV a non-natively-seekable format converts per processor (#5253) and return
         # this stream's leased HybridProcessor to the factory (#6091).
