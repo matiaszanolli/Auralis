@@ -324,6 +324,43 @@ describe('useWebSocketConnection - singleton reuse (issue #4522)', () => {
     expect(managers).toHaveLength(2);
   });
 
+  it('closes the rebuilt socket on unmount after network and manual retries (#6423)', async () => {
+    const managers: MockWSManager[] = [];
+    let firstConfig: any;
+    vi.mocked(WebSocketManager).mockImplementation(function (_url: string, config: any) {
+      const { mgr } = makeMockManager({ connected: false });
+      if (managers.length === 0) firstConfig = config;
+      managers.push(mgr);
+      return mgr as any;
+    });
+
+    const { result, unmount } = renderConnection();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(connState.refCount).toBe(1);
+
+    await act(async () => {
+      firstConfig.onMaxAttemptsExceeded();
+    });
+    // Network retry, then the manual Reconnect button: neither mounts a provider.
+    await act(async () => {
+      window.dispatchEvent(new Event('online'));
+      await Promise.resolve();
+    });
+    await act(async () => {
+      await result.current.connect();
+    });
+    expect(managers).toHaveLength(2);
+    expect(connState.refCount).toBe(1);
+
+    unmount();
+
+    expect(connState.refCount).toBe(0);
+    expect(managers[1].close).toHaveBeenCalledTimes(1);
+    expect(connState.manager).toBeNull();
+  });
+
   it('does not retry on online while it is still connected or connecting (#5917)', async () => {
     const managers: MockWSManager[] = [];
     vi.mocked(WebSocketManager).mockImplementation(function () {
