@@ -24,6 +24,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.ws_broadcast_scan import discriminators, is_broadcast_typed
+
 _REPO = Path(__file__).resolve().parents[2]
 _BACKEND = _REPO / "auralis-web" / "backend"
 _REGISTRY_TS = _REPO / "auralis-web" / "frontend" / "src" / "types" / "ws" / "registry.ts"
@@ -62,7 +64,7 @@ def _backend_emitted() -> dict[str, set[str]]:
         except SyntaxError:  # pragma: no cover - a broken file fails elsewhere
             continue
         for node in ast.walk(tree):
-            literal: str | None = None
+            literals: list[str] = []
             if isinstance(node, ast.Dict):
                 for key, value in zip(node.keys, node.values):
                     if (
@@ -71,19 +73,12 @@ def _backend_emitted() -> dict[str, set[str]]:
                         and isinstance(value, ast.Constant)
                         and isinstance(value.value, str)
                     ):
-                        literal = value.value
+                        literals = [value.value]
                         break
-            elif (
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Name)
-                and node.func.id == "broadcast_typed"
-                and len(node.args) >= 2
-                and isinstance(node.args[1], ast.Constant)
-                and isinstance(node.args[1].value, str)
-            ):
-                literal = node.args[1].value
+            elif isinstance(node, ast.Call) and is_broadcast_typed(node):
+                literals = discriminators(node) or []
 
-            if literal is not None:
+            for literal in literals:
                 site = f"{path.relative_to(_REPO)}:{node.lineno}"
                 emitted.setdefault(literal, set()).add(site)
     return emitted

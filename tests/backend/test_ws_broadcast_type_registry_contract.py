@@ -19,7 +19,7 @@ import ast
 import re
 from pathlib import Path
 
-import pytest
+from tests.ws_broadcast_scan import discriminators, is_broadcast_typed
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _BACKEND = _REPO_ROOT / "auralis-web" / "backend"
@@ -57,19 +57,12 @@ def _backend_broadcast_types() -> dict[str, list[str]]:
         for path in base.rglob("*.py"):
             tree = ast.parse(path.read_text())
             for node in ast.walk(tree):
-                if not isinstance(node, ast.Call):
+                if not isinstance(node, ast.Call) or not is_broadcast_typed(node):
                     continue
-                if not (
-                    isinstance(node.func, ast.Name)
-                    and node.func.id == "broadcast_typed"
-                    and len(node.args) >= 2
-                    and isinstance(node.args[1], ast.Constant)
-                    and isinstance(node.args[1].value, str)
-                ):
-                    continue
-                found.setdefault(node.args[1].value, []).append(
-                    str(path.relative_to(_REPO_ROOT))
-                )
+                for message_type in discriminators(node) or []:
+                    found.setdefault(message_type, []).append(
+                        str(path.relative_to(_REPO_ROOT))
+                    )
     return found
 
 

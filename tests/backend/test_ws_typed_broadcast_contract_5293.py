@@ -7,6 +7,8 @@ from typing import Any, Literal, get_args, get_origin, get_overloads, is_typeddi
 
 import pytest
 
+from tests.ws_broadcast_scan import discriminators, is_broadcast_typed
+
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _BACKEND = _REPO_ROOT / "auralis-web" / "backend"
 _BOUNDARY = _BACKEND / "websocket" / "outbound_messages.py"
@@ -92,17 +94,6 @@ def test_all_backend_manager_broadcasts_are_centralized() -> None:
     assert direct_calls[0].startswith(f"{_BOUNDARY.relative_to(_REPO_ROOT)}:")
 
 
-def _literal_discriminators(node: ast.expr) -> list[object] | None:
-    """The literal(s) an emitter passes: a constant, or an ``a if c else b`` of two
-    constants (PlaybackService.play announces a resume or a start, #6725)."""
-    if isinstance(node, ast.Constant):
-        return [node.value]
-    if isinstance(node, ast.IfExp):
-        body, orelse = _literal_discriminators(node.body), _literal_discriminators(node.orelse)
-        return body + orelse if body is not None and orelse is not None else None
-    return None
-
-
 def test_production_emitters_use_literal_discriminators() -> None:
     calls: list[str] = []
     invalid: list[str] = []
@@ -113,16 +104,12 @@ def test_production_emitters_use_literal_discriminators() -> None:
             continue
         tree = ast.parse(path.read_text())
         for node in ast.walk(tree):
-            if not (
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Name)
-                and node.func.id == "broadcast_typed"
-            ):
+            if not isinstance(node, ast.Call) or not is_broadcast_typed(node):
                 continue
             site = f"{path.relative_to(_REPO_ROOT)}:{node.lineno}"
             calls.append(site)
-            literals = _literal_discriminators(node.args[1]) if len(node.args) >= 2 else None
-            if literals is None or not set(literals) <= declared:
+            types = discriminators(node)
+            if types is None or not set(types) <= declared:
                 invalid.append(site)
 
     assert not invalid
