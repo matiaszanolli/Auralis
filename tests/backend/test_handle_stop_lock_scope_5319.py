@@ -33,7 +33,7 @@ def _state_with_slow_teardown(
     ws_id: str,
     teardown_started: asyncio.Event,
     release_teardown: asyncio.Event,
-) -> tuple[StreamState, asyncio.Event]:
+) -> StreamState:
     async def _stream() -> None:
         try:
             await asyncio.sleep(3600)
@@ -43,15 +43,12 @@ def _state_with_slow_teardown(
             teardown_started.set()
             await release_teardown.wait()
 
-    other_pause = asyncio.Event()
-    other_pause.set()
-    state = StreamState(
+    return StreamState(
         active_tasks={ws_id: asyncio.create_task(_stream())},
         active_tasks_lock=asyncio.Lock(),
-        pause_events={ws_id: asyncio.Event(), "other": other_pause},
+        pause_events={ws_id: asyncio.Event()},
         flow_events={},
     )
-    return state, other_pause
 
 
 @pytest.fixture
@@ -66,7 +63,7 @@ def sent(monkeypatch: pytest.MonkeyPatch) -> AsyncMock:
 async def test_other_connection_pause_is_not_blocked_by_stop_teardown(sent: AsyncMock) -> None:
     teardown_started = asyncio.Event()
     release_teardown = asyncio.Event()
-    state, other_pause = _state_with_slow_teardown("stopper", teardown_started, release_teardown)
+    state = _state_with_slow_teardown("stopper", teardown_started, release_teardown)
     await asyncio.sleep(0)  # let the stream task reach its sleep
 
     stop = asyncio.create_task(playback_control.handle_stop(_Socket("stopper"), state))  # type: ignore[arg-type]
@@ -74,10 +71,9 @@ async def test_other_connection_pause_is_not_blocked_by_stop_teardown(sent: Asyn
 
     # Connection B's pause must complete while A's teardown is still parked.
     await asyncio.wait_for(
-        playback_control.handle_pause(_Socket("other"), state),  # type: ignore[arg-type]
+        playback_control.handle_pause(_Socket("other")),  # type: ignore[arg-type]
         timeout=1,
     )
-    assert other_pause.is_set() is False
     assert not stop.done()
 
     release_teardown.set()
@@ -96,7 +92,7 @@ async def test_other_connection_pause_is_not_blocked_by_stop_teardown(sent: Asyn
 async def test_rest_pause_is_not_blocked_by_ws_stop_teardown(sent: AsyncMock) -> None:
     teardown_started = asyncio.Event()
     release_teardown = asyncio.Event()
-    state, _ = _state_with_slow_teardown("stopper", teardown_started, release_teardown)
+    state = _state_with_slow_teardown("stopper", teardown_started, release_teardown)
     await asyncio.sleep(0)
 
     stop = asyncio.create_task(playback_control.handle_stop(_Socket("stopper"), state))  # type: ignore[arg-type]

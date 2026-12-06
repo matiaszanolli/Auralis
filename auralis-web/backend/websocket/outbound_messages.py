@@ -56,6 +56,7 @@ class BroadcastManager(Protocol):
 BroadcastMessageType = Literal[
     "player_state",
     "playback_started",
+    "playback_resumed",
     "playback_paused",
     "playback_stopped",
     "track_loaded",
@@ -89,8 +90,8 @@ async def broadcast_typed(
 ) -> None: ...
 @overload
 async def broadcast_typed(
-    manager: BroadcastManager, message_type: Literal["playback_started"], data: PlaybackStartedPayload,
-    *, suppress_errors: bool = False,
+    manager: BroadcastManager, message_type: Literal["playback_started", "playback_resumed"],
+    data: PlaybackStartedPayload, *, suppress_errors: bool = False,
 ) -> None: ...
 @overload
 async def broadcast_typed(
@@ -219,8 +220,7 @@ async def broadcast_typed(
     manager: BroadcastManager,
     message_type: BroadcastMessageType,
     data: object,
-    *,
-    suppress_errors: bool = False,
+    *, suppress_errors: bool = False,
 ) -> None:
     """Broadcast one typed ``{type, data}`` envelope."""
     try:

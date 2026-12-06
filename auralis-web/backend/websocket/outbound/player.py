@@ -50,6 +50,8 @@ class PlayerStatePayload(TypedDict):
 
 
 class PlaybackStartedPayload(TypedDict):
+    """Also the payload of ``playback_resumed``, a resume reported over WS (#6725)."""
+
     state: Literal["playing"]
     seq: int
 

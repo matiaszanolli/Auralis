@@ -164,15 +164,19 @@ over the connection's older snapshot.
 
 ### `pause` / `resume` / `stop`
 
-Direct replies to the sender (not broadcast):
+`pause` and `resume` are reports, not commands (#6725): the renderer pauses
+its own engine, and the stream paces itself through `buffer_full` /
+`buffer_ready`, so neither one gates chunk delivery.
 
 | Command | Effect | Reply |
 |---|---|---|
-| `pause` | holds chunk delivery | `playback_paused` |
-| `resume` | releases it | `playback_resumed` |
-| `stop` | cancels the stream task, clears the connection's stream state, waits for the task to quiesce | `playback_stopped` |
+| `pause` | `PlaybackService.pause()`: engine pause, `PlayerState` not playing | `playback_paused`, broadcast |
+| `resume` | `PlaybackService.play(resumed=True)`: engine play, `PlayerState` playing | `playback_resumed`, broadcast |
+| `stop` | cancels the stream task, clears the connection's stream state, waits for the task to quiesce | `playback_stopped`, to the sender |
 
-Each reply is `{ "state": "paused" | "playing" | "stopped", "seq": number }`,
+`pause` and `resume` are broadcast to every client, the sender included, after
+a `player_state` snapshot. While the player is not initialised they reach the
+sender alone. Each reply is `{ "state": "paused" | "playing" | "stopped", "seq": number }`,
 with `seq` drawn from the process-wide transport sequencer
 (`services/playback_event_sequencer.py`).
 
@@ -204,7 +208,8 @@ client re-asserts `buffer_full` for that chunk.
 | `track_loaded` | `{ track_id }` | `POST /api/player/load` |
 | `track_changed` | `{ action: "next" \| "previous", track_index: number, seq }` | `POST /api/player/next`, `POST /api/player/previous` |
 | `playback_started` | `{ state: "playing", seq }` | `PlaybackService.play()`; no registered route calls it today |
-| `playback_paused` / `playback_stopped` / `playback_resumed` | `{ state, seq }` | WS `pause` / `stop` / `resume` (reply to the sender); `PlaybackService.pause()` / `stop()` also broadcast the first two, but no registered route calls them |
+| `playback_paused` / `playback_resumed` | `{ state, seq }` | WS `pause` / `resume`, broadcast by `PlaybackService.pause()` / `play(resumed=True)` |
+| `playback_stopped` | `{ state: "stopped", seq }` | WS `stop` (reply to the sender); `PlaybackService.stop()` also broadcasts it, but no registered route calls it |
 | `seek_started` | `{ track_id, position }` | reply to WS `seek` |
 
 `seq` is a monotonic ordering counter; a client drops any event older than the

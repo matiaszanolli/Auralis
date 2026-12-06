@@ -89,11 +89,11 @@ class PlaybackService(PlaybackServiceBase):
             # committed by this point, so the lock protects nothing the
             # broadcast reads — but holding it across a per-client send meant
             # one stalled WebSocket client froze play/pause/stop for everyone.
-            payload = {"state": "playing", "seq": event_seq}
-            if resumed:
-                await broadcast_typed(self.connection_manager, "playback_resumed", payload)
-            else:
-                await broadcast_typed(self.connection_manager, "playback_started", payload)
+            await broadcast_typed(
+                self.connection_manager,
+                "playback_resumed" if resumed else "playback_started",
+                {"state": "playing", "seq": event_seq},
+            )
 
             logger.info("▶️  Playback started")
             return {"message": "Playback started", "state": "playing"}

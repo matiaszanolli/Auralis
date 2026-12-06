@@ -88,9 +88,9 @@ async def wait_for_stream_gates(websocket: WebSocket) -> None:
     than park the stream forever — the client's drain watch or its next
     flow signal re-syncs the buffer state. A client that re-asserted
     buffer_full after the last forced chunk is alive and full (paused), so
-    the gate keeps waiting for its buffer_ready instead (#6553). The pause gate stays unbounded:
-    pause is user-initiated and its resume arrives through a separate,
-    always-available path (handle_resume / the next play command).
+    the gate keeps waiting for its buffer_ready instead (#6553). The pause gate is unbounded,
+    and since #6725 nothing closes it: the WS pause/resume handlers are reports that
+    never gate the stream, so the renderer's own engine and the flow gate do the pausing.
     """
     key = _asc.ws_id(websocket)
     pause_evt = stream_pause_events.get(key)

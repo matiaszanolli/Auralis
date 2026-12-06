@@ -92,6 +92,17 @@ def test_all_backend_manager_broadcasts_are_centralized() -> None:
     assert direct_calls[0].startswith(f"{_BOUNDARY.relative_to(_REPO_ROOT)}:")
 
 
+def _literal_discriminators(node: ast.expr) -> list[object] | None:
+    """The literal(s) an emitter passes: a constant, or an ``a if c else b`` of two
+    constants (PlaybackService.play announces a resume or a start, #6725)."""
+    if isinstance(node, ast.Constant):
+        return [node.value]
+    if isinstance(node, ast.IfExp):
+        body, orelse = _literal_discriminators(node.body), _literal_discriminators(node.orelse)
+        return body + orelse if body is not None and orelse is not None else None
+    return None
+
+
 def test_production_emitters_use_literal_discriminators() -> None:
     calls: list[str] = []
     invalid: list[str] = []
@@ -110,11 +121,8 @@ def test_production_emitters_use_literal_discriminators() -> None:
                 continue
             site = f"{path.relative_to(_REPO_ROOT)}:{node.lineno}"
             calls.append(site)
-            if (
-                len(node.args) < 2
-                or not isinstance(node.args[1], ast.Constant)
-                or node.args[1].value not in declared
-            ):
+            literals = _literal_discriminators(node.args[1]) if len(node.args) >= 2 else None
+            if literals is None or not set(literals) <= declared:
                 invalid.append(site)
 
     assert not invalid

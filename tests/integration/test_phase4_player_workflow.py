@@ -406,12 +406,12 @@ def backend() -> BackendClient:
                     state.state.state = player_state.PlaybackState.PAUSED
                     state.state.is_playing = False
                     state.state.is_paused = True
-                    await handle_pause(websocket, stream_state)
+                    await handle_pause(websocket)
                 elif message_type == "resume":
                     state.state.state = player_state.PlaybackState.PLAYING
                     state.state.is_playing = True
                     state.state.is_paused = False
-                    await handle_resume(websocket, stream_state)
+                    await handle_resume(websocket)
                 elif message_type == "stop":
                     state.state.state = player_state.PlaybackState.STOPPED
                     state.state.is_playing = False

@@ -29,22 +29,20 @@ async def test_rest_and_websocket_controls_share_one_transport_sequence(
     monkeypatch.setattr(playback_control, "_ws_id", lambda _websocket: ws_id)
     monkeypatch.setattr(playback_control, "safe_send_text", sent)
 
-    pause_event = asyncio.Event()
-    pause_event.set()
     state = StreamState(
         active_tasks={},
         active_tasks_lock=asyncio.Lock(),
-        pause_events={ws_id: pause_event},
+        pause_events={},
         flow_events={},
     )
 
-    await playback_control.handle_pause(websocket, state)  # type: ignore[arg-type]
+    # Without a PlaybackService (deps=None) a pause/resume report is acknowledged to the
+    # sender alone; with one it is broadcast by PlaybackService itself (#6725).
+    await playback_control.handle_pause(websocket)  # type: ignore[arg-type]
     paused = sent.await_args_list[-1].args[1]
-    assert pause_event.is_set() is False
 
-    await playback_control.handle_resume(websocket, state)  # type: ignore[arg-type]
+    await playback_control.handle_resume(websocket)  # type: ignore[arg-type]
     resumed = sent.await_args_list[-1].args[1]
-    assert pause_event.is_set() is True
 
     await playback_control.handle_stop(websocket, state)  # type: ignore[arg-type]
     stopped = sent.await_args_list[-1].args[1]
