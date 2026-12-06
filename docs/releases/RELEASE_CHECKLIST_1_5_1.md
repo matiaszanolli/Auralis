@@ -169,6 +169,9 @@ installed artifacts on their target systems.
 - [ ] Windows installer installs, launches, upgrades/uninstalls, and passes the smoke.
 - [ ] macOS Apple Silicon DMG passes the full working-state smoke. State the Gatekeeper
   limitation until the app bundle has a Developer ID signature and notarization.
+- [ ] The macOS app's `Contents/Info.plist` carries `LSMinimumSystemVersion` 13.0 or higher
+  (`build.mac.minimumSystemVersion`; Electron 44 dropped macOS 12), and the README, user guide,
+  and release notes state the same floor.
 - [ ] Signing status is stated for each platform. Authenticode, Developer ID, and notarization
   are not configured (#4905), and `verifyUpdateCodeSignature`, `hardenedRuntime`, and
   `gatekeeperAssess` stay disabled in `desktop/package.json` until they are.

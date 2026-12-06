@@ -112,7 +112,10 @@ in the [changelog](CHANGELOG.md#unreleased).
 There are no v1.5.1 artifacts. During recovery, run from source with the launcher described in
 [FIRST_TIME_SETUP.md](../../FIRST_TIME_SETUP.md) and the [README](../../README.md).
 Do not tag v1.5.1: the tag triggers cross-platform builds and creates a draft GitHub release.
-The macOS target is Apple Silicon only. Signing and notarization credentials are not configured
+The macOS target is Apple Silicon only, and needs **macOS 13 (Ventura) or later**: the desktop
+shell moved to Electron 45, and Electron 44 dropped macOS 12. `desktop/package.json` sets
+`build.mac.minimumSystemVersion` to `13.0`, so macOS refuses the app on version 12 with a clear
+message instead of a crash at launch. Signing and notarization credentials are not configured
 (#4905), so any CI-produced DMG or Windows installer is an unsigned test artifact until that
 release gate is completed. The workflow GPG-signs `SHA256SUMS.txt` only when the repository key is
 configured; the key fingerprint is not yet published.

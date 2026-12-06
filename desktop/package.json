@@ -113,7 +113,8 @@
       "icon": "assets/icon.icns",
       "category": "public.app-category.music",
       "hardenedRuntime": false,
-      "gatekeeperAssess": false
+      "gatekeeperAssess": false,
+      "minimumSystemVersion": "13.0"
     },
     "linux": {
       "target": [

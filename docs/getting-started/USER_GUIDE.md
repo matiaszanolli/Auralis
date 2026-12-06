@@ -6,6 +6,9 @@ never uploaded anywhere.
 
 To get Auralis, see the downloads section of the [project README](../../README.md).
 
+**System requirements:** Windows or Linux (x64), or **macOS 13 (Ventura) or later on Apple
+Silicon**.
+
 ## Contents
 
 1. [First launch](#first-launch)

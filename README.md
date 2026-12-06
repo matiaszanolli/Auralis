@@ -80,6 +80,10 @@ The [user guide](docs/getting-started/USER_GUIDE.md) walks through every screen 
 | Windows | [.exe](https://github.com/matiaszanolli/Auralis/releases/tag/v1.2.0-beta.2) | Run the installer |
 | macOS | [.dmg](https://github.com/matiaszanolli/Auralis/releases/tag/v1.2.0-beta.2) | Drag to Applications; first launch with right-click → Open |
 
+**macOS requirements.** v1.5.1 and later need **macOS 13 (Ventura) or later on Apple Silicon**,
+because Electron 44 dropped macOS 12. The v1.2.0-beta.2 `.dmg` linked above predates that bump and
+is the build to use on older macOS versions.
+
 ### Verifying a download
 
 Release binaries are **not code-signed** (#4905). No Windows Authenticode or Apple Developer ID
