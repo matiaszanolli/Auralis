@@ -106,7 +106,7 @@ value falls back to its default with a logged warning.
 | Task | Command |
 |------|---------|
 | Type check | `mypy auralis/ auralis-web/backend/ --ignore-missing-imports` |
-| Unused imports and locals (a CI gate) | `pipx run ruff==0.12.12 check --no-cache --select F401,F811,F841 auralis auralis-web/backend scripts tools` |
+| Unused imports and locals (a CI gate) | `pipx run ruff==0.14.0 check --no-cache --select F401,F811,F841 auralis auralis-web/backend scripts tools` |
 | Format and lint | `pre-commit run --files <changed files>` (black, isort, pylint, mypy, ruff) |
 | Scoped tests | `python -m pytest -q -m "not slow" tests/<subdir>` |
 | Coverage for one area | `python -m pytest -q -m "not slow" --cov=auralis --cov-report=html tests/<subdir>` |

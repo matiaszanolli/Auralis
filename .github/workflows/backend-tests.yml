@@ -270,4 +270,4 @@ jobs:
       # installed it. Same version and rules as .pre-commit-config.yaml.
       - name: Check for unused imports and locals
         if: ${{ !cancelled() }}
-        run: pipx run ruff==0.12.12 check --no-cache --select F401,F811,F841 auralis auralis-web/backend scripts tools
+        run: pipx run ruff==0.14.0 check --no-cache --select F401,F811,F841 auralis auralis-web/backend scripts tools
