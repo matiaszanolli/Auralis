@@ -13,6 +13,7 @@ to ensure consistency and reduce code duplication.
 
 
 import numpy as np
+from scipy.signal.windows import hann
 
 from ....dsp.utils.audio_info import to_mono
 from auralis.dsp.basic import rms
@@ -73,7 +74,7 @@ class EstimationOperations:
         if len(audio_segment) < 2:
             return None
 
-        magnitude = np.abs(np.fft.rfft(audio_segment * np.hanning(len(audio_segment))))
+        magnitude = np.abs(np.fft.rfft(audio_segment * hann(len(audio_segment))))
         n_bins = len(magnitude)
         search_lo, search_hi = 10, n_bins // 2
         if search_hi <= search_lo:
@@ -172,7 +173,7 @@ class EstimationOperations:
             return -90.0
 
         n_fft = EstimationOperations._NOISE_FFT
-        window = np.hanning(n_fft)
+        window = hann(n_fft)
         hop = n_fft // 2
         padded = audio_mono
         if len(padded) < n_fft:

@@ -17,8 +17,6 @@ Users: the backend's chunk renders (``chunk_single_flight.py``) and Tier-3 extra
 :license: AGPL-3.0-or-later (dual-licensed, see LICENSE / COMMERCIAL_LICENSE.md)
 """
 
-from __future__ import annotations
-
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field

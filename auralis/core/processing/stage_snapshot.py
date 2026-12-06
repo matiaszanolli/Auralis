@@ -16,6 +16,7 @@ from dataclasses import dataclass
 
 import numpy as np
 from scipy.fft import rfft, rfftfreq
+from scipy.signal.windows import hann
 
 from .base import FullAudioMeasurement, StereoWidthProcessor
 from ...dsp.utils.adaptive import calculate_loudness_units
@@ -73,7 +74,7 @@ def _compute_3band_energy(audio: np.ndarray, sample_rate: int) -> tuple[float, f
     bass = mid = high = 0.0
     for chunk in _analysis_windows(audio, sample_rate):
         signal = to_mono(chunk)
-        power = np.abs(rfft(signal * np.hanning(len(signal)))) ** 2
+        power = np.abs(rfft(signal * hann(len(signal)))) ** 2
         freqs = rfftfreq(len(signal), d=1.0 / sample_rate)
         bass += power[freqs < 250].sum()
         mid += power[(freqs >= 250) & (freqs < 4000)].sum()

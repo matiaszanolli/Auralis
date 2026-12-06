@@ -9,8 +9,6 @@ each function takes the extractor (sample_rate, n_mfcc…) as first argument.
 :license: AGPL-3.0-or-later (dual-licensed, see LICENSE / COMMERCIAL_LICENSE.md)
 """
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import numpy as np
