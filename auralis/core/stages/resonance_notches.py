@@ -1,5 +1,7 @@
 """Resonance Notch Stage — apply pre-detected narrow band cuts."""
 
+from typing import Any
+
 import numpy as np
 
 from . import no_op
@@ -12,7 +14,7 @@ def apply(
     sample_rate: int,
     notches: list[Notch],
     verbose: bool,
-) -> tuple[np.ndarray, dict | None]:
+) -> tuple[np.ndarray, dict[str, Any] | None]:
     """Apply pre-detected narrow notches to tame room modes and recording resonances.
 
     Notches are detected once per file by the pipeline and applied to every

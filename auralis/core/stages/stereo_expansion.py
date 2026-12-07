@@ -1,5 +1,7 @@
 """Stereo Expansion Stage — gentle adaptive multiband stereo widening."""
 
+from typing import Any
+
 import numpy as np
 
 from . import no_op
@@ -56,7 +58,7 @@ def apply(
     spectral_centroid: float = 0.5,
     air_pct: float = 0.1,
     phase_correlation: float = 1.0,
-) -> tuple[np.ndarray, dict | None]:
+) -> tuple[np.ndarray, dict[str, Any] | None]:
     """Apply gentle adaptive stereo expansion with brightness preservation.
 
     CONSERVATIVE: Very narrow mixes (< 20%) are likely intentional production choices.

@@ -1,6 +1,6 @@
 """Transient Shaper Stage — restore kick/bass attack on compressed low-end."""
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -23,7 +23,7 @@ def apply(
     sample_rate: int,
     verbose: bool,
     config: 'SimpleMasteringConfig',
-) -> tuple[np.ndarray, dict | None]:
+) -> tuple[np.ndarray, dict[str, Any] | None]:
     """Restore kick/bass attack on compressed low-end.
 
     Activates when the overall crest factor suggests the bass/lo-mid bands

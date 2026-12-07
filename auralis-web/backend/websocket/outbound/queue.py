@@ -12,7 +12,9 @@ discriminators.
 
 from typing import Literal, NotRequired, TypedDict
 
-from .player import RepeatMode, TrackPayload
+from schemas import RepeatMode
+
+from .player import TrackPayload
 
 QueueChangeAction = Literal[
     "added",

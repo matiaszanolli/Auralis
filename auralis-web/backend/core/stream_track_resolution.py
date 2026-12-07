@@ -56,6 +56,8 @@ async def resolve_and_validate_track(
     ``None`` — the caller should ``return`` immediately.
     """
     try:
+        if controller._get_repository_factory is None:
+            raise RuntimeError("Repository factory not available")
         factory = controller._get_repository_factory()
         track = await asyncio.to_thread(factory.tracks.get_by_id, track_id)
         if not track:
