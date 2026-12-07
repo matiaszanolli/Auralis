@@ -11,7 +11,7 @@ import reducer, {
   resetCache,
 } from '../cacheSlice';
 import type { CacheState } from '../cacheSlice';
-import type { CacheStats, CacheHealth } from '@/services/api/cacheShapeGuards';
+import type { CacheStats, CacheHealth } from '@/types/api';
 
 const initialState: CacheState = {
   stats: null,

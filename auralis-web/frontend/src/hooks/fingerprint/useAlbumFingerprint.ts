@@ -15,7 +15,7 @@
 import { useQuery, useQueries } from '@tanstack/react-query';
 import type { AudioFingerprint } from '@/utils/fingerprintToGradient';
 import { get, getOrNullOn404 } from '@/utils/apiRequest';
-import { hasFingerprintObject } from '@/api/responseGuards';
+import { hasFingerprintObject, hasArrayField } from '@/api/responseGuards';
 import { QUERY_GC_TIME_MS, QUERY_STALE_TIME_MS } from '@/config/timing';
 
 interface AlbumFingerprintResponse {
@@ -136,8 +136,7 @@ interface AlbumFingerprintsResponse {
 }
 
 /** The batch is read as `data.albums.map(...)`: without the array that is a TypeError (#6063). */
-const isAlbumFingerprintsResponse = (v: unknown): v is AlbumFingerprintsResponse =>
-  v !== null && typeof v === 'object' && Array.isArray((v as { albums?: unknown }).albums);
+const isAlbumFingerprintsResponse = hasArrayField<AlbumFingerprintsResponse>('albums');
 
 interface PendingFingerprint {
   albumId: number;

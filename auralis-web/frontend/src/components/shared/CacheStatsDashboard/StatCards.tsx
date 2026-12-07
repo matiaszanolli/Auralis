@@ -8,7 +8,7 @@
 
 import { tokens, withOpacity } from '@/design-system';
 import { themeVars } from '@/theme/semanticTheme';
-import { CacheStats } from '@/services/api/cacheShapeGuards';
+import type { CacheStats } from '@/types/api';
 
 /**
  * Formats percentage values with color coding

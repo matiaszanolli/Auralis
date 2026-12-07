@@ -12,7 +12,7 @@
  *
  * This module is the app's only transport, so timeout, retry and error
  * normalisation each have one implementation (#4442, #4467). Cache telemetry
- * types and shape guards live in `services/api/cacheShapeGuards.ts`.
+ * types live in `types/api.ts`, the shape guards in `api/responseGuards.ts`.
  * `hooks/api/useRestAPI.ts` holds only the React surface — loading/error
  * state, per-hook AbortControllers, stale-request filtering — as a thin
  * wrapper over the `fetchWithTimeout` / `buildUrl` exported here, with no

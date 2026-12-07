@@ -3,7 +3,7 @@
  * ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
  *
  * `API_BASE_URL` / `WS_BASE_URL` were hardcoded with no env-var escape hatch,
- * while the retired standardized client (now `services/api/cacheShapeGuards.ts`) always read
+ * while the retired standardized client always read
  * `import.meta.env.VITE_API_URL ?? API_BASE_URL`. With port 8765 hardcoded
  * there was no way to move the backend if that port was already taken.
  *

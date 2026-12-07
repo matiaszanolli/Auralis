@@ -122,7 +122,7 @@ at the boundary. `src/hooks/api/useRestAPI.ts` wraps it for hooks that need a co
 
 Domain modules in `src/services/` (`libraryService`, `playlistService`, `queueService`,
 `settingsService`, `artworkService`, `keyboardShortcutsService`, `scanRequestTimeout`) wrap the
-endpoints; `src/services/api/cacheShapeGuards.ts` holds the cache-stats types and guards.
+endpoints; the cache-stats types are in `src/types/api.ts`.
 
 `src/config/api.ts`: `API_BASE_URL` is empty (relative URLs) in both modes, served through the
 Vite proxy in development and by the backend's own origin in production. `WS_BASE_URL` is the

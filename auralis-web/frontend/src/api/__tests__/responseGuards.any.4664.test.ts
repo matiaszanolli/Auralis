@@ -5,13 +5,6 @@
  * and narrows it with no compiler pushback — the exact opposite of what a guard
  * is for. Every guard on the API-response path takes `unknown`.
  *
- * #4693 retired `StandardizedAPIClient`, taking `isSuccessResponse` /
- * `isErrorResponse` and the envelope they described with it — nothing in
- * production called them, and the endpoints send their payload bare. The
- * signature check below therefore now covers the guard that survived,
- * `isCacheStatsShape`, which is the same property on the code that still
- * exists (`isCacheHealthShape` went with its last caller, #6454).
- *
  * The second half of the issue is bookkeeping: a repo-wide `any` sweep keeps
  * being re-reported, so the accepted uses are recorded here as an allowlist that
  * a new occurrence has to be added to deliberately.
@@ -53,12 +46,7 @@ const ALLOWED_ANY_FILES: Record<string, string> = {
   'types/window.d.ts': 'ambient global augmentation',
   'utils/apiRequest.ts': 'the untyped fetch boundary itself',
   'hooks/api/useRestAPI.ts': 'generic REST hook over unconstrained shapes',
-  'api/responseGuards.ts': 'documents that Response.json() is Promise<any>',
   'components/player/QueuePanel/QueuePanelExpanded.tsx': 'virtualizer ref interop',
-
-  // The retired client module's entry (now cacheShapeGuards.ts) named the
-  // client's internal response cache map. #4693 retired the client, so the file
-  // holds only types and guards and contains no `any` at all.
 };
 
 describe('the remaining any usage is a recorded set, not a growing one (#4664)', () => {
@@ -89,29 +77,21 @@ describe('the remaining any usage is a recorded set, not a growing one (#4664)',
     expect(offenders).toEqual([]);
   });
 
-  it('the surviving cache guards declare `unknown`, not `any`', async () => {
-    // Type-level, so runtime assertions cannot discriminate — this is the one
-    // check that does, and it is why it exists. Repointed by #4693 from
-    // isSuccessResponse/isErrorResponse, which were removed with the client,
-    // onto the guards that outlived it; isCacheHealthShape left with #6454.
-    const source = (await import('../cacheShapeGuards?raw')).default as string;
+  it('every exported guard takes `unknown`, not `any`', async () => {
+    // Type-level, so runtime assertions cannot discriminate: this is the one
+    // check that does, and it is why it exists.
+    const source = (await import('../responseGuards?raw')).default as string;
+    const guards = source
+      .split('\n')
+      .filter((line) => /^export function is\w+/.test(line));
 
-    for (const guard of ['isCacheStatsShape']) {
-      const signature = source
-        .split('\n')
-        .find((line) => line.includes(`export function ${guard}`));
-
-      expect(signature, `${guard} signature not found`).toBeDefined();
-      expect(signature).toContain('v: unknown');
-      expect(signature).not.toContain('v: any');
-    }
+    expect(guards.length).toBeGreaterThan(10);
+    expect(guards.filter((line) => !line.includes('(v: unknown)'))).toEqual([]);
   });
 
-  it('the cache guards module is NOT on the allowlist', () => {
-    // It was allowed only for the client's internal response-cache map, which
-    // #4693 deleted. With the file down to types and guards there is nothing
-    // to pre-approve, so a future `any` there must be caught by the sweep above
-    // rather than found already permitted.
-    expect(ALLOWED_ANY_FILES['services/api/cacheShapeGuards.ts']).toBeUndefined();
+  it('the guards module is NOT on the allowlist', () => {
+    // There is nothing there to pre-approve, so a future `any` must be caught by
+    // the sweep above rather than found already permitted.
+    expect(ALLOWED_ANY_FILES['api/responseGuards.ts']).toBeUndefined();
   });
 });

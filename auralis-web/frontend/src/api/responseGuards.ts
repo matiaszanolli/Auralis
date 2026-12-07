@@ -13,8 +13,8 @@
  * on — enough to catch a renamed, dropped, or retyped field, cheap enough to run
  * on every response.
  *
- * Extends the `isCacheStatsShape` pattern established for #4440 in what is now
- * services/api/cacheShapeGuards.ts.
+ * New guards belong here. Compose them from the factories at the end of this
+ * file rather than re-spelling the object and field checks at a call site.
  *
  * Every guard is a type predicate tied to its wire type (#5637): passing a
  * guard to a call typed with a different response shape is a compile error,
@@ -43,6 +43,7 @@ import type { ArtistTracksResponse } from '@/services/libraryService';
 import type { CreatePlaylistResponse, PlaylistWire, PlaylistsResponse } from '@/services/playlistService';
 import type { QueueResponse } from '@/services/queueService';
 import type { UserSettings } from '@/services/settingsService';
+import type { CacheStats } from '@/types/api';
 import type { LibraryStats } from '@/types/domain';
 
 /** Narrow an unknown value to an indexable object. */
@@ -245,4 +246,35 @@ export function isEnhancementStatusShape(v: unknown): v is Omit<EnhancementState
 export function hasFingerprintObject<T extends { fingerprint: object }>(v: unknown): v is T {
   const o = asObject(v);
   return o !== null && asObject(o.fingerprint) !== null;
+}
+
+/**
+ * `GET /api/cache/stats`: the payload arrives bare, not wrapped in a success
+ * envelope, so the three sections are checked at the top level (#4440).
+ */
+export function isCacheStatsShape(v: unknown): v is CacheStats {
+  const o = asObject(v);
+  if (!o) return false;
+  return asObject(o.tier1) !== null && asObject(o.tier2) !== null && asObject(o.overall) !== null;
+}
+
+/** A guard for an object whose named fields are all numbers. */
+export function hasNumericField<T extends object>(...keys: Array<keyof T & string>) {
+  return (v: unknown): v is T => {
+    const o = asObject(v);
+    return o !== null && keys.every((key) => typeof o[key] === 'number');
+  };
+}
+
+/** A guard for an object whose named field is an array. */
+export function hasArrayField<T extends object>(key: keyof T & string) {
+  return (v: unknown): v is T => Array.isArray(asObject(v)?.[key]);
+}
+
+/** A guard for an object whose named field is present and is an object or null. */
+export function hasNullableObjectField<T extends object>(key: keyof T & string) {
+  return (v: unknown): v is T => {
+    const o = asObject(v);
+    return o !== null && key in o && (o[key] === null || asObject(o[key]) !== null);
+  };
 }

@@ -14,7 +14,7 @@
  */
 
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
-import type { CacheStats, CacheHealth } from '@/services/api/cacheShapeGuards';
+import type { CacheStats, CacheHealth } from '@/types/api';
 
 export interface CacheState {
   stats: CacheStats | null;

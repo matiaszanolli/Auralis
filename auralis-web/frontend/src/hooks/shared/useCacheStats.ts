@@ -30,10 +30,8 @@
 
 import { useCallback, useMemo, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  CacheStats,
-  isCacheStatsShape,
-} from '@/services/api/cacheShapeGuards';
+import { isCacheStatsShape } from '@/api/responseGuards';
+import type { CacheStats } from '@/types/api';
 import { get } from '@/utils/apiRequest';
 import { useWebSocketMessages } from '@/hooks/websocket/useWebSocketMessages';
 import type { WebSocketMessageType } from '@/types/websocket';

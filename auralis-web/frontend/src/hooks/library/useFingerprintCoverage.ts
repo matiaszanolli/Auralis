@@ -13,6 +13,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { hasNumericField } from '@/api/responseGuards';
 import { get, post } from '@/utils/apiRequest';
 
 /** Matches `FingerprintingStatusResponse` in `routers/fingerprint_status.py`. */
@@ -57,12 +58,12 @@ export const POLL_INTERVAL_MS = 10_000;
  * Every field is read below; a missing `pending_tracks` used to leave `pendingTracks`
  * undefined, so the `=== 0` poll stop never fired and the 10 s poll ran forever (#6454).
  */
+const hasCoverageCounts = hasNumericField<RawCoverage>(
+  'total_tracks', 'fingerprinted_tracks', 'pending_tracks', 'progress_percent',
+  'estimated_remaining_seconds');
+
 function isRawCoverage(v: unknown): v is RawCoverage {
-  if (!v || typeof v !== 'object') return false;
-  const o = v as Record<string, unknown>;
-  const numeric = ['total_tracks', 'fingerprinted_tracks', 'pending_tracks', 'progress_percent',
-    'estimated_remaining_seconds'] as const;
-  return numeric.every((key) => typeof o[key] === 'number') && typeof o.status === 'string';
+  return hasCoverageCounts(v) && typeof v.status === 'string';
 }
 
 function toCoverage(raw: RawCoverage): FingerprintCoverage {

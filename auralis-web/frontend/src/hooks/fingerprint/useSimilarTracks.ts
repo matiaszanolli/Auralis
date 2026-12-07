@@ -25,6 +25,7 @@
  */
 
 import { useState, useCallback, useEffect, useRef } from 'react';
+import { hasNumericField } from '@/api/responseGuards';
 import { isAbortError } from '@/utils/errorGuards';
 import { get, APIRequestError } from '@/utils/apiRequest';
 // LRU + TTL cache, keyed on every parameter that reaches the wire (#4629).
@@ -34,12 +35,12 @@ import {
   writeSimilarityCache,
 } from './similarityCache';
 
-/** Wire shape of GET /api/similarity/tracks/{id}/similar (snake_case). */
 /** The endpoint answers a bare array; an entry without a numeric `track_id` is not one of ours (#6063). */
+const isRawSimilarTrack = hasNumericField<RawSimilarTrack>('track_id');
 const isRawSimilarTracks = (v: unknown): v is RawSimilarTrack[] =>
-  Array.isArray(v) &&
-  v.every((item) => item !== null && typeof item === 'object' && typeof (item as { track_id?: unknown }).track_id === 'number');
+  Array.isArray(v) && v.every(isRawSimilarTrack);
 
+/** Wire shape of GET /api/similarity/tracks/{id}/similar (snake_case). */
 interface RawSimilarTrack {
   track_id: number;
   distance: number;

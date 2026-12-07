@@ -225,8 +225,7 @@ See [frontend.md](../subsystems/frontend.md).
   (`useRestAPI`), `app/`, `audio/`, `shared/`.
 - `services/` : `audio/` (`PCMStreamBuffer.ts`, `AudioPlaybackEngine.ts`, `BufferScheduler.ts`,
   `WorkletOutput.ts`, position tracking), REST service wrappers (`libraryService.ts`,
-  `playlistService.ts`, `queueService.ts`, `settingsService.ts`, `artworkService.ts`),
-  `api/cacheShapeGuards.ts`.
+  `playlistService.ts`, `queueService.ts`, `settingsService.ts`, `artworkService.ts`).
 - `utils/` : `apiRequest.ts` (the only HTTP transport), `audio/pcmDecoding.ts`, error handling,
   formatting, colour utilities. `api/` : response guards and `transformers/` (REST to domain types).
 - `types/` : `ws/` (message-type registry and per-domain unions), `domain.ts`, `api.ts`.

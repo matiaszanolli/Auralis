@@ -9,6 +9,7 @@
  */
 
 import { useState, useEffect, useRef } from 'react';
+import { hasNullableObjectField } from '@/api/responseGuards';
 import { isAbortError } from '@/utils/errorGuards';
 import { get, put, APIRequestError } from '@/utils/apiRequest';
 
@@ -32,11 +33,7 @@ interface TrackMetadataResponse {
 }
 
 /** The form reads `data.metadata`: an object, or null for a track with no tags (#6454). */
-function isTrackMetadataResponse(v: unknown): v is TrackMetadataResponse {
-  if (!v || typeof v !== 'object' || !('metadata' in v)) return false;
-  const { metadata } = v as { metadata: unknown };
-  return metadata === null || (typeof metadata === 'object' && !Array.isArray(metadata));
-}
+const isTrackMetadataResponse = hasNullableObjectField<TrackMetadataResponse>('metadata');
 
 /**
  * Message to show for a failed request (#5019).

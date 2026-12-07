@@ -12,7 +12,7 @@
 import { post } from '@/utils/apiRequest';
 import { ENDPOINTS, LIBRARY_MAX_PAGE_LIMIT } from '@/config/api';
 import { createCrudService } from '@/utils/serviceFactory';
-import { isCreatePlaylistResponseShape, isPlaylistShape, isPlaylistsListShape } from '@/api/responseGuards';
+import { isCreatePlaylistResponseShape, isPlaylistShape, isPlaylistsListShape, hasNumericField } from '@/api/responseGuards';
 import { transformTracks } from '@/api/transformers';
 import type { TrackApiResponse } from '@/api/transformers';
 
@@ -244,8 +244,7 @@ export async function deletePlaylist(playlistId: number): Promise<void> {
 }
 
 // The count is read as `data.added_count`; a body without it returned undefined as a number (#6063).
-const hasNumericAddedCount = (v: unknown): v is { added_count: number } =>
-  v !== null && typeof v === 'object' && typeof (v as { added_count?: unknown }).added_count === 'number';
+const hasNumericAddedCount = hasNumericField<{ added_count: number }>('added_count');
 
 /**
  * Add tracks to playlist (pass a one-element array for a single track)

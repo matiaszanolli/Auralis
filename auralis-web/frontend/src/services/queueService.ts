@@ -7,6 +7,7 @@
  * initial fetch through useQueueFetch, so this module carries none of them.
  */
 
+import { hasNumericField } from '@/api/responseGuards';
 import type { RepeatMode } from '@/types/domain';
 import { ENDPOINTS } from '@/config/api';
 import { post } from '@/utils/apiRequest';
@@ -73,8 +74,7 @@ export async function addTrackToQueue(trackId: number, position?: number): Promi
  */
 type AddTracksToQueueResult = { added_count: number; requested_count: number; queue_size: number };
 
-const isAddTracksToQueueResult = (v: unknown): v is AddTracksToQueueResult =>
-  v !== null && typeof v === 'object' && typeof (v as { added_count?: unknown }).added_count === 'number';
+const isAddTracksToQueueResult = hasNumericField<AddTracksToQueueResult>('added_count');
 
 export async function addTracksToQueue(trackIds: number[]): Promise<AddTracksToQueueResult> {
   return post<AddTracksToQueueResult>(ENDPOINTS.QUEUE_ADD_TRACKS, { track_ids: trackIds }, { validate: isAddTracksToQueueResult });

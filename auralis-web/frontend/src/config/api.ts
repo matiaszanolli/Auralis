@@ -14,7 +14,7 @@
  *
  * VITE_API_URL / VITE_WS_URL override both (#4468); an absolute VITE_API_URL alone also
  * moves the WebSocket (#5654), and VITE_WS_URL still wins. Same `??` semantics as the
- * retired services/api client (now cacheShapeGuards.ts): only an undefined
+ * retired services/api client: only an undefined
  * override falls through to the default, so an explicit empty string still
  * selects the relative URL.
  */

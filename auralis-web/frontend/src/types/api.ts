@@ -91,3 +91,51 @@ export class ApiErrorHandler {
     return error.status === 422;
   }
 }
+
+/** `GET /api/cache/stats`: returned bare, with no success envelope (#4440). */
+export interface CacheStats {
+  tier1: {
+    chunks: number;
+    size_mb: number;
+    hits: number;
+    misses: number;
+    hit_rate: number;
+  };
+  tier2: {
+    chunks: number;
+    size_mb: number;
+    hits: number;
+    misses: number;
+    hit_rate: number;
+  };
+  overall: {
+    total_chunks: number;
+    total_size_mb: number;
+    total_hits: number;
+    total_misses: number;
+    overall_hit_rate: number;
+    tracks_cached: number;
+  };
+  tracks: Record<string, {
+    track_id: number;
+    completion_percent: number;
+    fully_cached: boolean;
+  }>;
+}
+
+/**
+ * Cache health response
+ */
+export interface CacheHealth {
+  healthy: boolean;
+  tier1_size_mb: number;
+  tier1_healthy: boolean;
+  tier2_size_mb: number;
+  tier2_healthy: boolean;
+  total_size_mb: number;
+  memory_healthy: boolean;
+  tier1_hit_rate: number;
+  overall_hit_rate: number;
+  /** Optional: the /api/cache/health endpoint does not currently emit this (#4440). */
+  timestamp?: string;
+}
