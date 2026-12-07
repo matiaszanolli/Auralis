@@ -153,25 +153,17 @@ class ContinuousDSPOpsMixin:
 
         return audio
 
-    def _normalize_chunk_loudness(
+    def _chunk_loudness_gain_db(
         self, audio: np.ndarray, target_lufs: float,
         measure_lufs: Callable[[np.ndarray], float] | None = None,
-    ) -> np.ndarray:
-        """Per-chunk LUFS normalisation, for targets with no track-level source loudness.
+    ) -> float:
+        """Per-chunk LUFS normalisation gain in dB, 0.0 for none.
 
         Used only for fixed targets without ``source_lufs`` (legacy sidecars); every
         fingerprint-derived target carries it.
         ``measure_lufs`` replaces ``calculate_loudness_units`` for the reading,
         so a caller that already measured ``audio`` (the journal) is not re-run.
         """
-        gain_db = self._chunk_loudness_gain_db(audio, target_lufs, measure_lufs)
-        return amplify(audio, gain_db) if gain_db else audio
-
-    def _chunk_loudness_gain_db(
-        self, audio: np.ndarray, target_lufs: float,
-        measure_lufs: Callable[[np.ndarray], float] | None = None,
-    ) -> float:
-        """The gain ``_normalize_chunk_loudness`` applies, in dB; 0.0 for none."""
         if measure_lufs is not None:
             current_lufs = measure_lufs(audio)
         else:
@@ -216,7 +208,7 @@ class ContinuousDSPOpsMixin:
     ) -> np.ndarray:
         """Apply final loudness and peak normalization using unified pipeline.
 
-        ``measure_lufs`` is passed to the per-chunk path; see ``_normalize_chunk_loudness``.
+        ``measure_lufs`` is passed to the per-chunk path; see ``_chunk_loudness_gain_db``.
         The stage journal snapshots the output, so nothing is measured here after the limiter.
         """
 

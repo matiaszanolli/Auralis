@@ -2,7 +2,7 @@
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The per-chunk target was built as ``fp['lufs'] + lift`` on the fingerprint's RMS
-proxy (``20*log10(rms of the mono mean) - 0.7``), but ``_normalize_chunk_loudness``
+proxy (``20*log10(rms of the mono mean) - 0.7``), but the per-chunk path
 chased it with the K-weighted, channel-summed meter, which reads ~3-4 dB higher
 on the same audio. The realised gain was ``lift - offset``: loud masters were
 attenuated although the generator never intended attenuation, and quiet material

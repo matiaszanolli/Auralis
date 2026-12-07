@@ -1,6 +1,6 @@
 """The -50 LUFS silence floor is a ramp, not a step (#6108)
 
-``_normalize_chunk_loudness`` left audio untouched at or below -50 LUFS and otherwise applied the
+The per-chunk path left audio untouched at or below -50 LUFS and otherwise applied the
 full (up to 24 dB) correction, so inputs 0.2 dB apart around the floor got gains ~22 dB apart.
 The correction now fades in over ``SILENCE_KNEE_DB`` above the floor.
 """
@@ -39,8 +39,7 @@ def _noise_at(lufs: float) -> np.ndarray:
 
 
 def _applied_gain_db(ops, audio: np.ndarray) -> float:
-    out = ops._normalize_chunk_loudness(audio.copy(), TARGET)
-    return float(20 * np.log10(np.max(np.abs(out)) / np.max(np.abs(audio))))
+    return ops._chunk_loudness_gain_db(audio, TARGET)
 
 
 def test_gain_is_continuous_across_the_floor(ops):
@@ -64,4 +63,4 @@ def test_gain_grows_monotonically_through_the_knee(ops):
 def test_audio_at_or_below_the_floor_is_untouched(ops):
     audio = _noise_at(SILENCE_FLOOR_LUFS - 5.0)
 
-    np.testing.assert_array_equal(ops._normalize_chunk_loudness(audio.copy(), TARGET), audio)
+    assert _applied_gain_db(ops, audio) == 0.0
