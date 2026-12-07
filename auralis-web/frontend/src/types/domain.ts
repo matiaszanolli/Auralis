@@ -124,7 +124,12 @@ export const isEnhancementPreset = (value: unknown): value is EnhancementPreset 
   ENHANCEMENT_PRESETS.includes(value as EnhancementPreset);
 
 /** Queue repeat behaviour. The store, the wire types and the UI all use this one union (#6048). */
-export type RepeatMode = 'off' | 'all' | 'one';
+export const REPEAT_MODES = ['off', 'all', 'one'] as const;
+export type RepeatMode = (typeof REPEAT_MODES)[number];
+
+/** Runtime guard for a repeat mode off the wire: an unknown value would halt next/previous (#4159). */
+export const isRepeatMode = (value: unknown): value is RepeatMode =>
+  REPEAT_MODES.includes(value as RepeatMode);
 
 /** Which streaming path serves a track; also the `stream_type` / `play_*` wire value (#6048). */
 export type StreamType = 'normal' | 'enhanced';

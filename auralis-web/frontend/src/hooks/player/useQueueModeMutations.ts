@@ -12,7 +12,7 @@ import {
   setIsShuffled as reduxSetIsShuffled,
   setRepeatMode as reduxSetRepeatMode,
 } from '@/store/slices/queueSlice';
-import type { RepeatMode } from '@/types/domain';
+import { isRepeatMode, type RepeatMode } from '@/types/domain';
 import type { AppDispatch } from '@/store';
 import type { QueueMutationRunner } from './queueMutationRunner';
 
@@ -40,7 +40,7 @@ export function useQueueModeMutations({ runMutation, snapshot, setError }: Queue
     (mode: RepeatMode): Promise<void> => {
       // Validate before any in-flight accounting: the old order set isLoading and then threw
       // on an invalid mode without clearing it, wedging every queue control behind a spinner.
-      if (!['off', 'all', 'one'].includes(mode)) {
+      if (!isRepeatMode(mode)) {
         const apiError = { message: `Invalid repeat mode: ${mode}`, code: 'INVALID_REPEAT_MODE', status: 400 };
         setError(apiError);
         return Promise.reject(apiError);
