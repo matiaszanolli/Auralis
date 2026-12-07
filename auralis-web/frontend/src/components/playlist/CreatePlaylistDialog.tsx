@@ -1,10 +1,7 @@
-
-import { DialogContent } from '@mui/material';
 import * as playlistService from '@/services/playlistService';
-import { StyledDialog, StyledDialogTitle } from '@/components/library/Styles/Dialog.styles';
-import { useCreatePlaylistForm } from './useCreatePlaylistForm';
-import { CreatePlaylistFormFields } from './CreatePlaylistFormFields';
-import { CreatePlaylistDialogActions } from './CreatePlaylistDialogActions';
+import { PlaylistDialog } from './PlaylistDialog';
+import { TrackCountNote } from './TrackCountNote';
+import { usePlaylistForm } from './usePlaylistForm';
 
 interface CreatePlaylistDialogProps {
   open: boolean;
@@ -15,14 +12,6 @@ interface CreatePlaylistDialogProps {
 
 /**
  * CreatePlaylistDialog - Dialog for creating new playlists
- *
- * Features:
- * - Create playlist with name and optional description
- * - Display number of initial tracks to be added
- * - Keyboard shortcut support (Enter to create)
- * - Loading state during creation
- * - Form validation (playlist name required)
- * - Auto-reset form on successful creation
  *
  * @example
  * <CreatePlaylistDialog
@@ -38,42 +27,27 @@ export const CreatePlaylistDialog = ({
   onPlaylistCreated,
   initialTrackIds,
 }: CreatePlaylistDialogProps) => {
-  const {
-    name,
-    setName,
-    description,
-    setDescription,
-    loading,
-    handleCreate,
-    handleClose,
-    handleKeyPress,
-  } = useCreatePlaylistForm({
-    initialTrackIds,
-    onPlaylistCreated,
+  const form = usePlaylistForm({
+    action: 'create',
+    submit: (fields) =>
+      playlistService.createPlaylist({ ...fields, track_ids: initialTrackIds }),
+    onSubmitted: onPlaylistCreated,
     onClose,
   });
 
   return (
-    <StyledDialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
-      <StyledDialogTitle>Create New Playlist</StyledDialogTitle>
-      <DialogContent>
-        <CreatePlaylistFormFields
-          name={name}
-          onNameChange={setName}
-          description={description}
-          onDescriptionChange={setDescription}
-          loading={loading}
-          onKeyDown={handleKeyPress}
-          initialTrackIds={initialTrackIds}
-        />
-      </DialogContent>
-      <CreatePlaylistDialogActions
-        loading={loading}
-        nameEmpty={!name.trim()}
-        onCreate={handleCreate}
-        onCancel={handleClose}
-      />
-    </StyledDialog>
+    <PlaylistDialog
+      open={open}
+      title="Create New Playlist"
+      submitLabel="Create Playlist"
+      busyLabel="Creating..."
+      form={form}
+      note={
+        initialTrackIds?.length ? (
+          <TrackCountNote count={initialTrackIds.length} suffix="will be added to this playlist" />
+        ) : null
+      }
+    />
   );
 };
 

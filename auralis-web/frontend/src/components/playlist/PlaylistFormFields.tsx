@@ -1,6 +1,6 @@
-import { KeyboardEvent } from 'react';
+import { KeyboardEvent, ReactNode } from 'react';
 import { StyledTextField } from '@/components/library/Styles/FormFields.styles';
-import { DialogContentBox } from './EditPlaylistDialog.styles';
+import { DialogContentBox } from './PlaylistDialog.styles';
 
 interface PlaylistFormFieldsProps {
   name: string;
@@ -9,6 +9,8 @@ interface PlaylistFormFieldsProps {
   onDescriptionChange: (value: string) => void;
   loading: boolean;
   onKeyDown: (e: KeyboardEvent) => void;
+  /** Shown below the inputs. */
+  children?: ReactNode;
 }
 
 /**
@@ -17,7 +19,7 @@ interface PlaylistFormFieldsProps {
  * Displays:
  * - Name input field (required, with autofocus)
  * - Description textarea (optional)
- * - Keyboard shortcut support (Enter to save)
+ * - Keyboard shortcut support (Enter to submit)
  */
 export const PlaylistFormFields = ({
   name,
@@ -26,6 +28,7 @@ export const PlaylistFormFields = ({
   onDescriptionChange,
   loading,
   onKeyDown,
+  children,
 }: PlaylistFormFieldsProps) => {
   return (
     <DialogContentBox>
@@ -49,8 +52,7 @@ export const PlaylistFormFields = ({
         disabled={loading}
         placeholder="Add a description for your playlist"
       />
+      {children}
     </DialogContentBox>
   );
 };
-
-export default PlaylistFormFields;

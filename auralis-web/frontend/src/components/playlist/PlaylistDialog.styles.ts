@@ -3,14 +3,14 @@ import { tokens } from '@/design-system';
 import { themeVars } from '@/theme/semanticTheme';
 
 export const DialogContentBox = styled(Box)({
-  pt: 2,
+  paddingTop: tokens.spacing.md,
   display: 'flex',
   flexDirection: 'column',
-  gap: 2,
+  gap: tokens.spacing.md,
 });
 
 export const TrackCountBox = styled(Box)({
-  p: 2,
+  padding: tokens.spacing.md,
   background: tokens.colors.opacityScale.accent.veryLight,
   borderRadius: tokens.borderRadius.sm,
   border: `1px solid ${tokens.colors.opacityScale.accent.standard}`,

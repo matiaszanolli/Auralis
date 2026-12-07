@@ -1,11 +1,7 @@
-
-import { DialogContent } from '@mui/material';
 import * as playlistService from '@/services/playlistService';
-import { StyledDialog, StyledDialogTitle } from '@/components/library/Styles/Dialog.styles';
-import { useEditPlaylistForm } from './useEditPlaylistForm';
-import { PlaylistFormFields } from './PlaylistFormFields';
-import { PlaylistTrackCount } from './PlaylistTrackCount';
-import { EditPlaylistDialogActions } from './EditPlaylistDialogActions';
+import { PlaylistDialog } from './PlaylistDialog';
+import { TrackCountNote } from './TrackCountNote';
+import { usePlaylistForm } from './usePlaylistForm';
 
 interface EditPlaylistDialogProps {
   open: boolean;
@@ -16,13 +12,6 @@ interface EditPlaylistDialogProps {
 
 /**
  * EditPlaylistDialog - Dialog for editing playlist name and description
- *
- * Features:
- * - Edit playlist name and description
- * - Display track count in playlist
- * - Keyboard shortcut support (Enter to save)
- * - Loading state during save
- * - Form validation (playlist name required)
  *
  * @example
  * <EditPlaylistDialog
@@ -38,44 +27,27 @@ export const EditPlaylistDialog = ({
   playlist,
   onPlaylistUpdated,
 }: EditPlaylistDialogProps) => {
-  const {
-    name,
-    setName,
-    description,
-    setDescription,
-    loading,
-    handleSave,
-    handleClose,
-    handleKeyPress,
-  } = useEditPlaylistForm({
+  const form = usePlaylistForm({
     playlist,
-    onPlaylistUpdated,
+    action: 'update',
+    submit: async (fields) => {
+      if (playlist) await playlistService.updatePlaylist(playlist.id, fields);
+    },
+    onSubmitted: onPlaylistUpdated,
     onClose,
   });
 
   if (!playlist) return null;
 
   return (
-    <StyledDialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
-      <StyledDialogTitle>Edit Playlist</StyledDialogTitle>
-      <DialogContent>
-        <PlaylistFormFields
-          name={name}
-          onNameChange={setName}
-          description={description}
-          onDescriptionChange={setDescription}
-          loading={loading}
-          onKeyDown={handleKeyPress}
-        />
-        <PlaylistTrackCount trackCount={playlist.track_count} />
-      </DialogContent>
-      <EditPlaylistDialogActions
-        loading={loading}
-        nameEmpty={!name.trim()}
-        onSave={handleSave}
-        onCancel={handleClose}
-      />
-    </StyledDialog>
+    <PlaylistDialog
+      open={open}
+      title="Edit Playlist"
+      submitLabel="Save Changes"
+      busyLabel="Saving..."
+      form={form}
+      note={<TrackCountNote count={playlist.track_count} suffix="in this playlist" />}
+    />
   );
 };
 

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CreatePlaylistDialog } from '@/components/playlist/CreatePlaylistDialog';
 import { EditPlaylistDialog } from '@/components/playlist/EditPlaylistDialog';
-import { useEditPlaylistForm } from '@/components/playlist/useEditPlaylistForm';
+import { usePlaylistForm } from '@/components/playlist/usePlaylistForm';
 import { createPlaylist, updatePlaylist, type Playlist } from '@/services/playlistService';
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
@@ -36,6 +36,7 @@ describe('EditPlaylistDialog', () => {
     const description = screen.getByRole('textbox', { name: /description/i });
     expect(name).toHaveValue('Morning');
     expect(description).toHaveValue('Original description');
+    expect(screen.getByText('2 tracks in this playlist')).toBeInTheDocument();
     await user.clear(description);
     await user.type(description, '  New description  ');
     await user.clear(name);
@@ -71,11 +72,13 @@ describe('EditPlaylistDialog', () => {
   });
 
   it('rejects a blank name at the form handler', async () => {
-    const { result } = renderHook(() => useEditPlaylistForm({ playlist, onClose: vi.fn() }));
+    const submit = vi.fn();
+    const { result } = renderHook(() =>
+      usePlaylistForm({ playlist, action: 'update', submit, onClose: vi.fn() }));
     act(() => result.current.setName('  '));
-    await act(() => result.current.handleSave());
+    await act(() => result.current.handleSubmit());
     expect(toast.error).toHaveBeenCalledWith('Please enter a playlist name');
-    expect(updatePlaylist).not.toHaveBeenCalled();
+    expect(submit).not.toHaveBeenCalled();
   });
 });
 
@@ -95,6 +98,30 @@ describe('CreatePlaylistDialog', () => {
       name: 'Morning', description: '', track_ids: [4, 9],
     });
     expect(onPlaylistCreated).toHaveBeenCalledWith(playlist);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(name).toHaveValue('');
+  });
+});
+
+describe('CreatePlaylistDialog form reset and track note (#6748)', () => {
+  it('says how many tracks will be added, and only when there are some', () => {
+    const { unmount } = render(<CreatePlaylistDialog open onClose={vi.fn()} initialTrackIds={[4]} />);
+    expect(screen.getByText('1 track will be added to this playlist')).toBeInTheDocument();
+    unmount();
+
+    render(<CreatePlaylistDialog open onClose={vi.fn()} initialTrackIds={[]} />);
+    expect(screen.queryByText(/will be added/)).not.toBeInTheDocument();
+  });
+
+  it('clears what was typed when cancelled', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(<CreatePlaylistDialog open onClose={onClose} />);
+    const name = screen.getByRole('textbox', { name: 'Playlist Name' });
+    await user.type(name, 'Draft');
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(name).toHaveValue('');
   });
