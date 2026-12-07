@@ -25,7 +25,6 @@ export {
   SegmentedControl,
   CircularProgress,
   List,
-  Alert,
 } from './primitives';
 
 export type {

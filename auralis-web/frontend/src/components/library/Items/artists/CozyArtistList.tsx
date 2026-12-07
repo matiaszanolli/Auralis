@@ -30,7 +30,7 @@ import { ArtistListLoading } from './ArtistListLoading';
 import { ArtistListEmptyState } from './ArtistListEmptyState';
 import { ArtistListContent } from './ArtistListContent';
 import { ArtistInfoModal } from './ArtistInfoModal';
-import { useArtistsQuery } from '@/hooks/library';
+import { useArtistsQuery } from '@/hooks/library/useLibraryQuery';
 import { LIBRARY_CHANGE_MESSAGES } from '@/hooks/library/useLibraryChangeSync';
 import { useWebSocketMessages } from '@/hooks/websocket/useWebSocketMessages';
 import { useReconnected } from '@/hooks/websocket/useReconnected';

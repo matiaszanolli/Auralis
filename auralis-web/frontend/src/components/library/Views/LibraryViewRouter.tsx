@@ -24,7 +24,7 @@ import { ViewContainer } from './ViewContainer';
 import { AlbumCharacterPane } from '@/components/library/AlbumCharacterPane';
 import { SegmentedControl } from '@/design-system';
 import { useAlbumFingerprint } from '@/hooks/fingerprint/useAlbumFingerprint';
-import { useRecentlyTouched } from '@/hooks/library';
+import { useRecentlyTouched } from '@/hooks/library/useRecentlyTouched';
 
 /** Sort options for album grid */
 const ALBUM_SORT_OPTIONS: readonly { value: AlbumSortOption; label: string }[] = [

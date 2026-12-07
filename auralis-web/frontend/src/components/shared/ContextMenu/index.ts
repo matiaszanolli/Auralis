@@ -6,7 +6,6 @@
  */
 
 export { default as ContextMenu } from './ContextMenu';
-export type { ContextMenuProps } from './ContextMenu';
 
 export { useContextMenu } from './useContextMenu';
 
@@ -16,6 +15,3 @@ export {
   getPlaylistContextActions,
 } from './contextMenuActions';
 export type { ContextMenuAction } from './contextMenuActions';
-
-export { PlaylistSection } from './PlaylistSection';
-export type { PlaylistSectionProps } from './PlaylistSection';

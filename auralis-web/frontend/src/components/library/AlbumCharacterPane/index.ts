@@ -3,4 +3,3 @@
  */
 
 export { AlbumCharacterPane } from './AlbumCharacterPane';
-export type { AlbumCharacterPaneProps } from './AlbumCharacterPane';

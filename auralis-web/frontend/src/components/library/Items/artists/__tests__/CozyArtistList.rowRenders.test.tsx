@@ -38,8 +38,8 @@ const artists: Artist[] = [
   { id: 3, name: 'Boards of Canada', albumCount: 1, trackCount: 9 } as Artist,
 ];
 
-vi.mock('@/hooks/library', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/hooks/library')>();
+vi.mock('@/hooks/library/useLibraryQuery', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/hooks/library/useLibraryQuery')>();
   return {
     ...actual,
     useArtistsQuery: () => ({

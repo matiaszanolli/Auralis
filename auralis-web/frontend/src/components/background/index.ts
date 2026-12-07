@@ -5,5 +5,3 @@
  */
 
 export { StarfieldBackground } from './StarfieldBackground';
-export { default } from './StarfieldBackground';
-export type { AudioVisualizationData } from '@/hooks/audio/audioVisualization';

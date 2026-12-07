@@ -29,8 +29,8 @@ vi.mock('@/hooks/websocket/useWebSocketMessages', async (importOriginal) => ({
   },
 }));
 
-vi.mock('@/hooks/library', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/hooks/library')>();
+vi.mock('@/hooks/library/useLibraryQuery', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/hooks/library/useLibraryQuery')>();
   return { ...actual, useArtistsQuery: () => query.current };
 });
 

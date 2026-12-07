@@ -11,7 +11,7 @@
 export { List } from './layout';
 export type { ListProps } from './layout';
 
-export { Alert, Card, Chip, CircularProgress, Tooltip } from './surface';
+export { Card, Chip, CircularProgress, Tooltip } from './surface';
 export type {
   CardProps,
   ChipProps,
