@@ -122,7 +122,6 @@ that need a decision before work starts are listed first.
 | Code-signing credentials | #4905 | Windows Authenticode and Apple Developer ID plus notarization need the maintainer's certificates; the GPG signing of `SHA256SUMS.txt` is wired and waits on a key |
 | Per-album mastering consistency | #3481 | Phase 1 target derivation landed; the render pipeline does not use it |
 | Wire EQ, dynamics, level matching, and genre override into the offline pipeline | #5098 | Follow-up to #3490 |
-| Mastering fingerprint window | #6346 | `MasteringFingerprint` still reads the 90 s body window while the 25D fingerprint is whole-track |
 | Fingerprint air band | #6721 | Analysis at 22.05 kHz stops at 11 kHz, so no path corrects the top octave |
 | Offline loudness maximizer window | #6361 | Driven by a 30 s middle window, not the whole track |
 | CSP `script-src 'unsafe-inline'` | #5484 | Revisit when Vite CSP/nonce support or a browser test suite lands |

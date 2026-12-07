@@ -4,10 +4,9 @@ Fingerprint window geometry has one home (#5797).
 
 The 22050 Hz rate, 90 s body window, 30 s probe windows and the 25/50/75 %
 positions were function-local variables in ``compute_windowed_fingerprint``,
-with the rate and the 90 s duplicated in ``audio_fingerprint_analyzer``,
-``mastering_fingerprint`` and the backend target service. The multi-window study
-behind them showed LUFS bias moves with the window, so the library fingerprint and
-the mastering fingerprint must not drift apart. They all read ``windows.py`` now.
+with the rate and the 90 s duplicated in ``audio_fingerprint_analyzer`` and the
+backend target service. The multi-window study behind them showed LUFS bias moves
+with the window, so no consumer may drift. They all read ``windows.py`` now.
 
 :copyright: (C) 2024 Auralis Team
 :license: AGPL-3.0-or-later (dual-licensed, see LICENSE / COMMERCIAL_LICENSE.md)
@@ -53,7 +52,6 @@ def test_the_documented_geometry_is_unchanged():
     [
         "auralis/analysis/fingerprint/windowed_compute.py",
         "auralis/analysis/fingerprint/audio_fingerprint_analyzer.py",
-        "auralis/analysis/mastering_fingerprint.py",
         "auralis-web/backend/core/mastering_target_service.py",
     ],
 )

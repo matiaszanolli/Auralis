@@ -30,7 +30,6 @@ from core.audio_stream_controller import AudioStreamController
 from core.chunk_stream_state import ChunkCancelledError
 from core.processor_factory import ProcessorFactory
 from core.processor_init_handoff import ProcessorInitHandoff
-from services.recommendation_analysis import cached_or_analyzed_recommendation
 
 SR = 44100
 
@@ -63,38 +62,6 @@ def _stream(wav: str, factory: ProcessorFactory, **kwargs) -> "cp.ChunkedAudioPr
     return cp.ChunkedAudioProcessor(
         track_id=1, filepath=wav, preset="adaptive", processor_factory=factory, **kwargs
     )
-
-
-# --- recommendation analysis ---------------------------------------------------
-
-
-def _cache_manager() -> MagicMock:
-    cache = MagicMock()
-    cache.get_mastering_recommendation.return_value = None
-    return cache
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("track_id", [101, 102, 103])
-async def test_recommendation_analysis_returns_its_lease(wav, factory, track_id):
-    rec = MagicMock()
-    rec.to_response.return_value = {"track_id": track_id}
-    with patch.object(cp.ChunkedAudioProcessor, "get_mastering_recommendation", return_value=rec):
-        result = await cached_or_analyzed_recommendation(_cache_manager(), track_id, wav, 0.4)
-
-    assert result == {"track_id": track_id}
-    assert factory._active_processors == {}
-
-
-@pytest.mark.asyncio
-async def test_recommendation_analysis_returns_its_lease_when_analysis_raises(wav, factory):
-    with patch.object(
-        cp.ChunkedAudioProcessor, "get_mastering_recommendation", side_effect=RuntimeError("boom")
-    ):
-        with pytest.raises(RuntimeError):
-            await cached_or_analyzed_recommendation(_cache_manager(), 7, wav, 0.4)
-
-    assert factory._active_processors == {}
 
 
 # --- closed processors refuse to lease -----------------------------------------

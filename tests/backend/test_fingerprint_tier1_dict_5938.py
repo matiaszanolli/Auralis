@@ -2,17 +2,15 @@
 Tier-1 DB fingerprint load returns the 25D dict (#5938)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-``load_from_database()`` constructed ``MasteringFingerprint(**fp_dict)``
-with the 25 fingerprint columns against a 7-field dataclass of *different*
-names — TypeError, swallowed by the blanket except at DEBUG, so the
-database tier of the three-tier hierarchy always missed silently
-(regression of #4578's wiring fix). Every library-fingerprinted track
-streamed without DB-derived fixed mastering targets and nothing logged it.
+``load_from_database()`` wrapped the 25 fingerprint columns in a 7-field
+dataclass of *different* names: TypeError, swallowed by the blanket except at
+DEBUG, so the database tier of the three-tier hierarchy always missed silently
+(regression of #4578's wiring fix). Every library-fingerprinted track streamed
+without DB-derived fixed mastering targets and nothing logged it.
 
-The fix returns the dict itself — the shape Tiers 2/3 already return and
-``generate_targets_from_fingerprint`` consumes — and logs tier failures at
-WARNING. The recommendation path (chunk_mastering) now extracts its own
-7-field MasteringFingerprint instead of receiving the dict (#5952 sibling).
+The fix returns the dict itself, the shape Tiers 2/3 already return and
+``generate_targets_from_fingerprint`` consumes, and logs tier failures at
+WARNING.
 """
 
 import sys
@@ -74,7 +72,7 @@ def test_load_from_database_returns_the_25d_dict(db_with_fingerprint):
     assert result['lufs'] == pytest.approx(-16.5)
     assert result['crest_db'] == pytest.approx(13.2)
     assert 'sub_bass_pct' in result
-    # Same shape as Tier 2/3: a plain dict, not MasteringFingerprint.
+    # Same shape as Tier 2/3: a plain dict.
     assert isinstance(result, dict)
 
 
@@ -109,52 +107,3 @@ def test_load_fingerprint_tier1_end_to_end(db_with_fingerprint):
 def test_missing_row_returns_none(db_with_fingerprint):
     db, _, _ = db_with_fingerprint
     assert load_from_database(lambda: db.fingerprints, 424242) is None
-
-
-def test_recommendation_path_handles_a_dict_fingerprint(tmp_path, monkeypatch):
-    """#5952 sibling: with Tier 1 live, processor.fingerprint is the 25D dict;
-    the recommendation path must extract its own 7-field object instead of
-    crashing on attribute access."""
-    from core import chunk_mastering as cm
-    from auralis.analysis.mastering_fingerprint import MasteringFingerprint
-
-    def _mf() -> MasteringFingerprint:
-        return MasteringFingerprint(
-            loudness_dbfs=-16.0, peak_dbfs=-1.0, crest_db=15.0,
-            spectral_centroid=2000.0, spectral_rolloff=9000.0,
-            zero_crossing_rate=0.05, spectral_spread=1200.0,
-        )
-
-    class FakeEngine:
-        def recommend_weighted(self, fingerprint, confidence_threshold=0.4):
-            # Proves the engine received the 7-field object, not the dict.
-            assert isinstance(fingerprint, MasteringFingerprint)
-            rec = type('Rec', (), {})()
-            rec.primary_profile = type('P', (), {'name': 'balanced'})()
-            rec.confidence_score = 0.9
-            rec.weighted_profiles = []
-            return rec
-
-    class FakeProcessor:
-        filepath = str(tmp_path / 'x.flac')
-        fingerprint = _fingerprint_25d()  # the dict — the crash input
-        mastering_recommendation = None
-        adaptive_mastering_engine = FakeEngine()
-
-    called = {}
-
-    def _fake_from_file(cls, path, sr=44100):
-        called['path'] = path
-        return _mf()
-
-    monkeypatch.setattr(
-        cm.MasteringFingerprint, 'from_audio_file',
-        classmethod(_fake_from_file),
-    )
-
-    processor = FakeProcessor()
-    rec = cm.compute_mastering_recommendation(processor)
-    assert rec is not None
-    assert called['path'] == processor.filepath
-    # The 25D dict is preserved for the fixed-target path.
-    assert isinstance(processor.fingerprint, dict)

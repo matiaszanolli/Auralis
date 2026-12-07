@@ -17,7 +17,6 @@ dependency_overrides keyed on routers.enhancement providers keep working.
 - enhancement_models.py          request/response bodies
 - enhancement_deps.py            per-router dependency binding + Depends() providers
 - enhancement_controls.py        toggle / preset / intensity / status handlers
-- enhancement_recommendation.py  mastering-recommendation handler
 
 :copyright: (C) 2024 Auralis Team
 :license: AGPL-3.0-or-later (dual-licensed, see LICENSE / COMMERCIAL_LICENSE.md)
@@ -28,15 +27,9 @@ from collections.abc import Callable
 from typing import Any
 
 from fastapi import APIRouter, Depends
-from schemas import (
-    MasteringRecommendationResponse,
-)
 
 from .enhancement_models import EnhancementSettings, EnhancementSettingsResponse
 from .enhancement_deps import _EnhancementDeps, _deps
-from .enhancement_recommendation import (
-    get_mastering_recommendation,
-)
 from .enhancement_controls import (
     get_enhancement_status,
     set_enhancement_intensity,
@@ -120,11 +113,5 @@ def create_enhancement_router(
     router.add_api_route("/api/player/enhancement/preset", set_enhancement_preset, methods=["POST"], response_model=EnhancementSettingsResponse)
     router.add_api_route("/api/player/enhancement/intensity", set_enhancement_intensity, methods=["POST"], response_model=EnhancementSettingsResponse)
     router.add_api_route("/api/player/enhancement/status", get_enhancement_status, methods=["GET"], response_model=EnhancementSettings)
-    router.add_api_route(
-        "/api/player/mastering/recommendation/{track_id}",
-        get_mastering_recommendation,
-        methods=["GET"],
-        response_model=MasteringRecommendationResponse,
-    )
 
     return router

@@ -365,28 +365,7 @@ reached from several threads (`to_thread` workers, a cancelled chunk's abandoned
 
 ---
 
-## 10. Mastering recommendation (advisory)
-
-[`auralis/analysis/adaptive_mastering_engine.py`](../../auralis/analysis/adaptive_mastering_engine.py)
-`::AdaptiveMasteringEngine` classifies a track against seven built-in
-[`MasteringProfile`](../../auralis/analysis/mastering_profile.py)s
-([`mastering_profiles_builtin.py`](../../auralis/analysis/mastering_profiles_builtin.py)). The input is the
-7-field `MasteringFingerprint` ([`mastering_fingerprint.py`](../../auralis/analysis/mastering_fingerprint.py):
-loudness, peak, crest, centroid, rolloff, zero-crossing rate, spectral spread), not the 25D one.
-`recommend_weighted` returns the best profile with a confidence score and, when confidence is below
-the threshold (default 0.4), a confidence-weighted blend of the top profiles, with the predicted
-loudness, crest and centroid change.
-
-It is **advisory and does not drive processing**. Its one consumer is
-`GET /api/player/mastering/recommendation/{track_id}`
-([`services/recommendation_analysis.py`](../../auralis-web/backend/services/recommendation_analysis.py),
-cached per track and threshold). The audio path takes its parameters from §2.
-[`reference_profile.py`](../../auralis/analysis/reference_profile.py) (PLR, crest over time, per-band
-width) is a separate measurement used by the reference bench script, not by the engine.
-
----
-
-## 11. Where to start reading
+## 10. Where to start reading
 
 1. [`hybrid_processor.py`](../../auralis/core/hybrid_processor.py) and
    [`hybrid_stage_dispatch.py`](../../auralis/core/hybrid_stage_dispatch.py): the orchestrator and

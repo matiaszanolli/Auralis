@@ -131,10 +131,9 @@ def load_from_database(
 
             # Return the 25D dict itself — the same shape Tier 2 (.25d file)
             # and Tier 3 (extract) return and that
-            # generate_targets_from_fingerprint consumes. Constructing a
-            # MasteringFingerprint here raised TypeError (25 kwargs vs 7
-            # unrelated fields), which the blanket except below swallowed at
-            # DEBUG, so the DB tier always missed silently (#5938).
+            # generate_targets_from_fingerprint consumes. Wrapping it in another
+            # type here once raised TypeError, which the blanket except below
+            # swallowed at DEBUG, so the DB tier always missed silently (#5938).
             logger.info(
                 f"✅ Loaded fingerprint from database for track {track_id} "
                 f"(LUFS: {fp_record.lufs:.1f}, Crest: {fp_record.crest_db:.1f})"

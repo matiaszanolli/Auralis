@@ -4,11 +4,10 @@ Fingerprint analysis window geometry
 
 Where in a track the fingerprint is measured, and at what rate. These were
 function-local variables inside ``compute_windowed_fingerprint`` (a 300-line
-function), a second ``_TARGET_SR = 22050`` in ``audio_fingerprint_analyzer`` and
-a bare ``90.0`` in ``mastering_fingerprint``. The 90 s body window matters beyond
-tidiness: the multi-window study that chose it showed LUFS bias moving with the
-window (single window RMSE 1.96 dB vs 1.07 dB with the probes below), so the
-library fingerprint and the mastering fingerprint must keep using the same one.
+function) and a second ``_TARGET_SR = 22050`` in ``audio_fingerprint_analyzer``.
+The 90 s body window matters beyond tidiness: the multi-window study that chose
+it showed LUFS bias moving with the window (single window RMSE 1.96 dB vs
+1.07 dB with the probes below).
 
 :copyright: (C) 2024 Auralis Team
 :license: AGPL-3.0-or-later (dual-licensed, see LICENSE / COMMERCIAL_LICENSE.md)

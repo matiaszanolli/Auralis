@@ -16,7 +16,6 @@ the rest from mixins (#5238):
 - ``eviction_mixin``: tier sizing and LRU eviction
 - ``status_mixin``: per-track status, statistics and Tier 1 warming
 - ``clearing_mixin``: per-track / full clearing incl. on-disk chunk files
-- ``recommendations_mixin``: the mastering recommendation cache
 
 Constants and record types live in ``models`` and are re-exported here.
 
@@ -27,9 +26,7 @@ Constants and record types live in ``models`` and are re-exported here.
 import asyncio
 import logging
 import time
-from collections import OrderedDict
 from pathlib import Path
-from typing import Any
 
 from config.limits import chunk_cache_dir
 from schemas import DEFAULT_INTENSITY, DEFAULT_PRESET
@@ -46,7 +43,6 @@ from .models import (
     TrackCacheStatus,
 )
 from .playback_mixin import CachePlaybackMixin
-from .recommendations_mixin import RecommendationCacheMixin
 from .status_mixin import CacheStatusMixin
 
 logger = logging.getLogger(__name__)
@@ -56,7 +52,6 @@ class StreamlinedCacheManager(
     CachePlaybackMixin,
     CacheStatusMixin,
     CacheClearingMixin,
-    RecommendationCacheMixin,
 ):
     """
     Simplified two-tier cache manager for predictable audio streaming.
@@ -88,16 +83,6 @@ class StreamlinedCacheManager(
 
         # Track cache status
         self.track_status: dict[int, TrackCacheStatus] = {}
-
-        # Mastering recommendations cache (Priority 4).
-        # OrderedDict so we can LRU-evict at MAX_RECOMMENDATIONS — prior
-        # code used a plain dict and the singleton instance accumulated
-        # entries for the entire backend lifetime, growing 1-5 KB per
-        # distinct track played (fixes #3555 / BE-NEW-97).
-        self.mastering_recommendations: OrderedDict[
-            tuple[int, float], tuple[float, dict[str, Any]]
-        ] = OrderedDict()
-        self.MAX_RECOMMENDATIONS = 256
 
         # Playback state
         self.current_track_id: int | None = None

@@ -128,7 +128,7 @@ in each route; the four marked *prefix* use `APIRouter(prefix=...)`.
 | Router (`routers/`) | Routes |
 |---|---|
 | `player.py` (+ `player_playback.py`, `player_queue.py`) | `/api/player/`: `status`, `load`, `seek`, `volume`, `next`, `previous`, `queue` (GET, POST), `queue/{index}` (DELETE), `queue/reorder`, `queue/clear`, `queue/add-track`, `queue/add-tracks`, `queue/move`, `queue/shuffle`, `queue/repeat` |
-| `enhancement.py` | `/api/player/enhancement/{toggle,preset,intensity,status}`, `GET /api/player/mastering/recommendation/{track_id}` |
+| `enhancement.py` | `/api/player/enhancement/{toggle,preset,intensity,status}` |
 | `library.py` | `/api/library/{stats,reset,refresh-references}` |
 | `tracks.py` | `/api/library/tracks`, `.../favorites`, `.../{track_id}`, `.../{track_id}/favorite` (POST, DELETE), `.../{track_id}/lyrics` |
 | `albums.py` | `/api/albums`, `/api/albums/fingerprints`, `/api/albums/{id}`, `.../tracks`, `.../fingerprint` |
@@ -247,7 +247,7 @@ The chunk directory is wiped at startup unless another live process owns it
 ## 6. Schemas and response models
 
 Pydantic v2. Each router owns its models in a sibling `*_models.py`; shared models live in
-`schemas/` (`library.py`, `system.py`, `mastering.py`, `enhancement.py`, `websocket.py`,
+`schemas/` (`library.py`, `system.py`, `enhancement.py`, `websocket.py`,
 `request_bounds.py`), re-exported from `schemas/__init__.py`. Every route declares
 `response_model=` except the two file responses (`GET /api/albums/{id}/artwork`,
 `GET /api/processing/job/{id}/download`). `routers/pagination.py` owns the shared `limit` (1-200,
@@ -289,7 +289,7 @@ events and the `transition_lock` that serializes play/pause/stop across REST and
 | Playback and navigation | `playback_service.py` (+ `playback_service_base.py`, `playback_protocols.py`), `navigation_service.py`, `playback_event_sequencer.py` |
 | Queue | `queue_service.py` composed from `queue_edit_mixin.py`, `queue_order_mixin.py`, `queue_set_mixin.py`, `queue_enrichment.py`, `queue_set_sequencer.py` |
 | Library scanning | `library_auto_scanner.py` (watchdog plus polling, `scanner_watchdog.py`, `scanner_event_filter.py`, `scanner_stop.py`), `scan_events.py`, `scan_complete_broadcast.py`, `scan_fingerprint_enqueue.py`, `missing_tracks.py` |
-| Analysis | `recommendation_analysis.py`, `similarity_autofit_worker.py`, `lyrics_extraction.py` |
+| Analysis | `similarity_autofit_worker.py`, `lyrics_extraction.py` |
 | Artwork | `artwork_downloader.py`, `artwork_providers/` |
 | Errors | `errors.py`: `ServiceError` subclasses `ServiceUnavailable`, `InvalidRequest`, `ResourceNotFound`, `OperationFailed`, mapped to HTTP by type in `routers/errors.py::raise_for_service_error` |
 

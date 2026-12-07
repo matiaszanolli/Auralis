@@ -24,8 +24,6 @@ from ..limits import (
     RATE_LIMIT_MAX_WINDOW_ENTRIES,
     RATE_LIMIT_PROCESSING_MAX,
     RATE_LIMIT_PROCESSING_WINDOW,
-    RATE_LIMIT_RECOMMENDATION_MAX,
-    RATE_LIMIT_RECOMMENDATION_WINDOW,
     RATE_LIMIT_RESET_MAX,
     RATE_LIMIT_RESET_WINDOW,
     RATE_LIMIT_SCAN_MAX,
@@ -61,10 +59,6 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         "/api/library/scan": (RATE_LIMIT_SCAN_MAX, RATE_LIMIT_SCAN_WINDOW),
         "/api/library/scan/status": (RATE_LIMIT_SCAN_STATUS_MAX, RATE_LIMIT_SCAN_STATUS_WINDOW),
         "/api/similarity": (RATE_LIMIT_SIMILARITY_MAX, RATE_LIMIT_SIMILARITY_WINDOW),
-        "/api/player/mastering/recommendation": (
-            RATE_LIMIT_RECOMMENDATION_MAX,
-            RATE_LIMIT_RECOMMENDATION_WINDOW,
-        ),
     }
 
     # Evict stale keys every N rate-limited requests, and the hard cap on live

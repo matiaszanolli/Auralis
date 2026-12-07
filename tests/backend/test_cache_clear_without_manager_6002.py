@@ -65,18 +65,15 @@ def test_track_clear_without_the_manager_reports_the_files_it_deleted(tmp_path, 
     assert other.exists()
 
 
-def test_track_clear_with_the_manager_reports_files_and_drops_recommendations(tmp_path, chunk_dir):
+def test_track_clear_with_the_manager_reports_files(tmp_path, chunk_dir):
     manager = StreamlinedCacheManager()
     manager.chunk_dir = chunk_dir
     for i in range(2):
         (chunk_dir / f"track_7_sig_adaptive_1.0_{i}.wav").write_bytes(b"wav")
-    manager.mastering_recommendations[(7, 0.5)] = (1e18, {"x": 1})
-    manager.mastering_recommendations[(8, 0.5)] = (1e18, {"x": 2})
 
     response = _client(tmp_path, manager).delete("/api/cache/track/7")
 
     assert response.json()["removed"] == 2
-    assert list(manager.mastering_recommendations) == [(8, 0.5)]
 
 
 def test_track_clear_drops_that_tracks_mastering_target_entry(tmp_path, chunk_dir, monkeypatch):

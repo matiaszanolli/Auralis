@@ -67,7 +67,6 @@ hiddenimports = [
     'cache.playback_mixin',
     'cache.status_mixin',
     'cache.clearing_mixin',
-    'cache.recommendations_mixin',
     'services',
     # Database dependencies
     'sqlalchemy',

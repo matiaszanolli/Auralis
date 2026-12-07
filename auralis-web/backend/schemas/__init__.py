@@ -40,7 +40,6 @@ from .library import (
     TrackListResponse,
     TrackResponse,
 )
-from .mastering import MasteringRecommendationResponse
 from .player import REPEAT_MODES, RepeatMode
 from .request_bounds import (
     MAX_TRACK_ID_LIST,
@@ -87,7 +86,6 @@ __all__ = [
     "FingerprintVectorResponse",
     "HealthResponse",
     "LibraryScanRequest",
-    "MasteringRecommendationResponse",
     "OverallCacheStats",
     "PlaylistResponse",
     "QueueIndex",

@@ -83,7 +83,6 @@ Every limit is `AURALIS_RATE_LIMIT_<NAME>_MAX` (requests) and
 | `SCAN` | `/api/library/scan` | 2 | 60 |
 | `SCAN_STATUS` | `/api/library/scan/status` | 30 | 60 |
 | `SIMILARITY` | `/api/similarity` | 20 | 60 |
-| `RECOMMENDATION` | `/api/player/mastering/recommendation` | 20 | 60 |
 
 ## Fixed limits (not env-tunable)
 

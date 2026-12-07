@@ -68,7 +68,7 @@ def test_default_intensity_is_one_definition_in_schemas_and_in_range():
 
 @pytest.mark.parametrize(
     "rel",
-    ["main.py", "helpers.py", "ws_handlers/connection.py", "services/recommendation_analysis.py",
+    ["main.py", "helpers.py", "ws_handlers/connection.py",
      "routers/system_streams.py", "cache/manager.py", "cache/playback_mixin.py", "cache/status_mixin.py"],
 )
 def test_no_module_above_core_spells_the_default_intensity_as_a_literal(rel):

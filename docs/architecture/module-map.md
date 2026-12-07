@@ -86,9 +86,7 @@ See [dsp-engine.md](../subsystems/dsp-engine.md).
   `preloaded_fingerprint.py`, `fingerprint_service.py`, `fingerprint_storage.py`,
   `normalizer.py`, `distance.py`, `dimension_weights.py`, `similarity.py`, `knn_graph.py`,
   `metrics/` (per-dimension helpers). See [fingerprinting.md](../subsystems/fingerprinting.md).
-- `adaptive_mastering_engine.py`, `mastering_profile.py`, `mastering_profiles_builtin.py`,
-  `mastering_recommendation.py`, `mastering_fingerprint.py`, `reference_profile.py` : mastering
-  profiles and recommendations.
+- `reference_profile.py` : reference measurements for the bench script.
 - `loudness_meter.py` (+ `loudness_filters.py`, `loudness_filter_design.py`, `loudness_range.py`,
   `loudness_true_peak.py`), `dynamic_range*.py`, `phase_correlation.py`, `spectrum_*.py` : meters.
 - `quality/` and `quality_assessors/` : loudness, dynamics, frequency, stereo and distortion
@@ -164,7 +162,7 @@ See [backend-api.md](../subsystems/backend-api.md) and
   `*_models.py` (request/response models).
   - Library: `library.py`, `library_scan*.py`, `tracks.py`, `albums*.py`, `artists*.py`,
     `playlists*.py`, `metadata*.py`, `artwork*.py`, `files*.py`.
-  - Playback: `player*.py` (state and queue), `enhancement*.py` (settings and recommendation),
+  - Playback: `player*.py` (state and queue), `enhancement*.py` (settings),
     `processing_*.py` (REST batch jobs), `system.py` + `system_streams.py` (the `/ws` endpoint).
   - Analysis: `similarity*.py`, `fingerprint_status.py`, `fingerprint_queue*.py`.
   - Other: `settings*.py`, `cache_streamlined.py`, `health*.py`.
@@ -182,7 +180,7 @@ See [backend-api.md](../subsystems/backend-api.md) and
     `chunk_boundary_manager.py`, `chunk_segment_extraction.py`.
   - Chunk rendering: `chunked_processor.py` (`ChunkedAudioProcessor`, a coordinator over
     `chunk_render.py`, `chunk_render_miss.py`, `chunk_streaming.py`, `chunk_processor_init.py`,
-    `chunk_file_loading.py`, `chunk_mastering.py`, `chunk_metadata.py`), `audio_processing_pipeline.py`,
+    `chunk_file_loading.py`, `chunk_metadata.py`), `audio_processing_pipeline.py`,
     `level_manager.py` (+ `level_*.py`), `seekable_source.py`, `converted_wav_registry.py`.
   - Chunk cache: `chunk_cache_manager.py`, `chunk_path_cache.py`, `chunk_single_flight.py`,
     `chunk_disk_prune.py`, `encoding/` (16-bit PCM WAV encoder).
@@ -205,8 +203,8 @@ See [backend-api.md](../subsystems/backend-api.md) and
 - `services/` : `library_auto_scanner.py` (+ `scanner_*.py`, `scan_*.py`, `missing_tracks.py`),
   `playback_service.py`, `queue_service.py` (+ `queue_*.py`), `navigation_service.py`,
   `artwork_downloader.py` + `artwork_providers/`, `similarity_autofit_worker.py`,
-  `lyrics_extraction.py`, `recommendation_analysis.py`.
-- `schemas/` : Pydantic models by domain (`enhancement.py`, `library.py`, `mastering.py`,
+  `lyrics_extraction.py`.
+- `schemas/` : Pydantic models by domain (`enhancement.py`, `library.py`,
   `system.py`, `websocket.py`, `request_bounds.py`). `security/` : path allowlist and validation.
 
 ---

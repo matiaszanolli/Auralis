@@ -42,7 +42,6 @@ from config.limits import chunk_cache_dir, create_secure_temp_dir
 from core.chunk_boundaries import CHUNK_DURATION
 from core import chunk_render, chunk_streaming
 from core.chunk_metadata import load_audio_metadata
-from core.chunk_mastering import compute_mastering_recommendation
 from core.chunk_processor_init import build_collaborators, init_fingerprint_and_processor
 from core.chunk_processor_lease import StreamProcessorLeaseMixin
 from core.intensity_key import intensity_cache_key
@@ -52,9 +51,7 @@ from core.file_signature import FileSignatureService  # Phase 5.1: File signatur
 from core.mastering_target_service import get_mastering_target_service  # Singleton (#4749)
 from core.processor_registry import get_processor_factory  # Singleton (injected, not constructed here)
 
-from auralis.analysis.adaptive_mastering_engine import AdaptiveMasteringEngine
 from auralis.core.config.preset_profiles import DEFAULT_PRESET_NAME
-from auralis.analysis.mastering_recommendation import MasteringRecommendation
 
 logger = logging.getLogger(__name__)
 
@@ -93,8 +90,7 @@ class ChunkedAudioProcessor(StreamProcessorLeaseMixin):
         self._cancel_event = cancel_event
 
         # Resolves `filepath` to a seekable path lazily, at most once per track
-        # (#4737), so get_mastering_recommendation() alone never decodes. Owns a
-        # temp dir only after a conversion — see close().
+        # (#4737). Owns a temp dir only after a conversion — see close().
         self._source = SeekableSource(filepath)
         self.file_signature = FileSignatureService.generate(filepath)  # cache integrity
 
@@ -170,10 +166,6 @@ class ChunkedAudioProcessor(StreamProcessorLeaseMixin):
         self._dsp_state_advanced = False
         self._dsp_fallback: str | None = None  # why the last render is a DSP fallback, not a mastered chunk (#6444)
 
-        # Weighted mastering-profile recommendation cache (real-time UI display).
-        self.mastering_recommendation: MasteringRecommendation | None = None
-        self.adaptive_mastering_engine: AdaptiveMasteringEngine | None = None
-
         logger.info(
             f"ChunkedAudioProcessor initialized: track_id={track_id}, "
             f"duration={self.total_duration:.1f}s, chunks={self.total_chunks}, "
@@ -244,6 +236,3 @@ class ChunkedAudioProcessor(StreamProcessorLeaseMixin):
         self._close_lease()
         self._source.close()
 
-    def get_mastering_recommendation(self, confidence_threshold: float = 0.4) -> Any | None:
-        """Weighted mastering profile recommendation. Delegates to chunk_mastering (#4245)."""
-        return compute_mastering_recommendation(self, confidence_threshold)

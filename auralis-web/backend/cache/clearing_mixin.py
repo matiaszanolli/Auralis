@@ -11,9 +11,7 @@ behind the entries (#5249/#5340). Split out of cache/manager.py (#5238).
 
 import asyncio
 import logging
-from collections import OrderedDict
 from pathlib import Path
-from typing import Any
 
 from core.cache_cleanup import delete_chunk_files
 
@@ -33,7 +31,6 @@ class CacheClearingMixin:
     tier1_cache: dict[str, CachedChunk]
     tier2_cache: dict[str, CachedChunk]
     track_status: dict[int, TrackCacheStatus]
-    mastering_recommendations: OrderedDict[tuple[int, float], tuple[float, dict[str, Any]]]
     _lock: asyncio.Lock
 
     async def clear_track(self, track_id: int) -> int:
@@ -46,8 +43,7 @@ class CacheClearingMixin:
         bytes on the very next request, making the user's "clear and retry"
         troubleshooting lever a no-op for anything already on disk.
 
-        Also drops the track's mastering recommendations (#6002). Returns the number of
-        on-disk chunk files removed.
+        Returns the number of on-disk chunk files removed.
         """
         async with self._lock:
             # Remove Tier 1 entries for this track
@@ -68,9 +64,6 @@ class CacheClearingMixin:
 
             # Remove track status
             self.track_status.pop(track_id, None)
-
-            for rec_key in [k for k in self.mastering_recommendations if k[0] == track_id]:
-                del self.mastering_recommendations[rec_key]
 
             removed = len(t1_removed) + len(t2_removed)
             chunk_paths = [chunk.chunk_path for _, chunk in (*t1_removed, *t2_removed)]
@@ -100,7 +93,6 @@ class CacheClearingMixin:
             self.tier1_cache.clear()
             self.tier2_cache.clear()
             self.track_status.clear()
-            self.mastering_recommendations.clear()
 
         await asyncio.to_thread(self._unlink_chunk_files, chunk_paths)
         logger.info(f"All caches cleared ({len(chunk_paths)} on-disk chunk file(s) removed)")
