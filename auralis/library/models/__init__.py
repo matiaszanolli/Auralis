@@ -9,7 +9,7 @@ Database models for music library management
 """
 
 # Base and associations
-from .base import Base, TimestampMixin, track_artist, track_genre, track_playlist
+from .base import Base, track_artist, track_genre, track_playlist
 
 # Core models
 from .album import Album
@@ -35,7 +35,6 @@ from .settings import UserSettings
 __all__ = [
     # Base
     'Base',
-    'TimestampMixin',
     # Association tables
     'track_artist',
     'track_genre',

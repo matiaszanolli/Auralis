@@ -13,12 +13,9 @@ from .factory import create_metadata_editor
 from .metadata_editor import MetadataEditor
 from .models import MetadataUpdate
 
-from mutagen import File as MutagenFile
-
 __all__ = [
     'MetadataUpdate',
     'MetadataEditor',
     'UnreadableAudioFileError',
     'create_metadata_editor',
-    'MutagenFile',
 ]

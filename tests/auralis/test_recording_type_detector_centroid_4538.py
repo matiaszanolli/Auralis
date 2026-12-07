@@ -17,10 +17,10 @@ from auralis.analysis.fingerprint.schema import (
     CENTROID_NORMALIZATION_HZ,
     centroid_to_hz,
 )
+from auralis.core.recording_type_centroid import _centroid_hz
 from auralis.core.recording_type_detector import (
     RecordingType,
     RecordingTypeDetector,
-    _centroid_hz,
 )
 
 

@@ -37,35 +37,11 @@ import numpy as np
 from ..analysis.fingerprint import AudioFingerprintAnalyzer
 from ..analysis.fingerprint.schema import centroid_to_hz
 from ..utils.logging import debug
+from .recording_type_parameters import (
+    AdaptiveParameters,
+    RecordingTypeParameterTables,
+)
 from .utils.fingerprint_unpacker import FingerprintUnpacker
-
-
-def _centroid_hz(
-    fingerprint: dict[str, float],
-    default_normalized: float | None = None,
-) -> float | None:
-    """Spectral centroid in Hz from the normalized 25D dimension.
-
-    The single denormalization point for this class (#4538). ``_classify()``
-    was fixed in 7f937cca to use ``centroid_to_hz`` (8 kHz), but the three
-    parameter generators kept a hand-rolled ``* 20000`` and so drove every
-    per-recording-type EQ decision from a value 2.5x too large. Re-deriving Hz
-    at four call sites inside one class is the mechanism of that bug, so the
-    derivation now lives here and nowhere else.
-
-    Args:
-        fingerprint: 25D fingerprint dict, ``spectral_centroid`` normalized 0-1.
-        default_normalized: Fallback in *normalized* units (not Hz), so a
-            missing key still round-trips through ``centroid_to_hz``.
-
-    Returns:
-        Centroid in Hz, or ``None`` when the key is absent and no default was
-        supplied — callers gate their fine-tuning on that.
-    """
-    value = fingerprint.get('spectral_centroid', default_normalized)
-    if value is None:
-        return None
-    return centroid_to_hz(value)
 
 
 class RecordingType(Enum):
@@ -74,12 +50,6 @@ class RecordingType(Enum):
     BOOTLEG = "bootleg"      # Concert bootleg (dark, bass-heavy, narrow)
     METAL = "metal"          # Metal recording (bright, compressed)
     UNKNOWN = "unknown"      # Unable to classify confidently
-
-
-from .recording_type_parameters import (  # noqa: E402  (defined there since #6272)
-    AdaptiveParameters,
-    RecordingTypeParameterTables,
-)
 
 
 class RecordingTypeDetector(RecordingTypeParameterTables):
