@@ -27,7 +27,7 @@ from auralis.io import loader as io_loader
 from auralis.io import audio_probe
 from auralis.io.loader import oversize_probe_detail
 from auralis.io.audio_probe import _get_info_with_ffprobe, _get_info_with_soundfile, get_audio_info
-from auralis.utils.logging import ModuleError
+from auralis.utils.logging import Code, ModuleError
 
 
 @pytest.fixture
@@ -171,3 +171,29 @@ class TestScanTimeDurationCap:
             lambda p: {"duration": 360000.0, "sample_rate": 44100, "channels": 2},
         )
         assert self._analyzer().extract_audio_info(str(path)) is None
+
+
+class TestLoadPathUsesTheSameRule:
+    """The FFmpeg load path takes its verdict from ``oversize_probe_detail`` and
+    keeps its own error code (#6743)."""
+
+    @pytest.mark.parametrize(
+        ("duration", "sample_rate", "channels"),
+        [(100_000.0, 44100, 2), (6_000.0, 192000, 8), (float("nan"), 44100, 2)],
+        ids=["too long", "too large decoded", "non-finite"],
+    )
+    def test_same_detail_under_the_ffmpeg_error_code(
+        self, short_wav, monkeypatch, duration, sample_rate, channels
+    ):
+        from auralis.io.loaders import ffmpeg_loader
+
+        monkeypatch.setattr(ffmpeg_loader, "_probe_audio", lambda _path: {
+            "duration": duration, "sample_rate": sample_rate, "channels": channels,
+        })
+        expected = oversize_probe_detail(duration, sample_rate, channels)
+        assert expected
+
+        with pytest.raises(ModuleError) as excinfo:
+            ffmpeg_loader._probe_or_fail(short_wav)
+
+        assert f"{Code.ERROR_FFMPEG_CONVERSION}: {expected}" in str(excinfo.value)

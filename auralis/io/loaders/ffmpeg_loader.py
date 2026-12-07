@@ -87,22 +87,12 @@ def _probe_or_fail(file_path: Path) -> tuple[float | None, int, int]:
 
     # #3671: reject over-long sources before decoding (a 90-minute MP3 peaked at ~2.7 GB RSS).
     # Imported here to avoid a cycle with auralis.io.loader.
-    from auralis.io.loader import MAX_DURATION_SECONDS, oversize_decode_detail
+    from auralis.io.loader import MAX_DURATION_SECONDS, oversize_probe_detail
     if expected_duration is not None:
-        if expected_duration > MAX_DURATION_SECONDS:
-            debug(f"Duration cap exceeded for: {file_path}")
-            raise ModuleError(
-                f"{Code.ERROR_FFMPEG_CONVERSION}: Audio file exceeds maximum duration "
-                f"({expected_duration:.0f}s > {MAX_DURATION_SECONDS}s)",
-                path=str(file_path),
-            )
-        # ffprobe already gave us sample_rate and channels above, so bound the
-        # actual decoded size rather than trusting duration as a proxy (#4875).
-        detail = oversize_decode_detail(
-            expected_duration, source_sample_rate, source_channels
-        )
+        # The probe paths' rule (duration, then decoded size, #4875), under this path's error code.
+        detail = oversize_probe_detail(expected_duration, source_sample_rate, source_channels)
         if detail:
-            debug(f"Decoded-size cap exceeded for: {file_path}")
+            debug(f"Probe cap exceeded for: {file_path}")
             raise ModuleError(f"{Code.ERROR_FFMPEG_CONVERSION}: {detail}", path=str(file_path))
     else:
         # #4128: no ffprobe duration (true-VBR MP3 without Xing/VBRI): reject by a size-based lower
