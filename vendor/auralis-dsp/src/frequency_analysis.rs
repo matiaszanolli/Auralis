@@ -14,7 +14,7 @@ pub(crate) fn frame_size(len: usize) -> usize {
     len.next_power_of_two().min(MAX_FRAME_SAMPLES)
 }
 
-/// The frames both band analyses (`compute_frequency_distribution` and the bass/mid ratio)
+/// The frames both band analyses (`band_distribution` and the bass/mid ratio)
 /// read: consecutive runs of `fft_size` samples. A tail shorter than half a frame is mostly
 /// zero padding: it adds leakage and no information, so it is dropped unless it is all there
 /// is. One iterator for both, so the two dimensions of a fingerprint cannot disagree about
@@ -55,8 +55,9 @@ pub struct FrequencyBands {
     pub air: f32,         // 8000-20000 Hz
 }
 
+#[cfg(test)]
 impl FrequencyBands {
-    pub fn sum(&self) -> f32 {
+    fn sum(&self) -> f32 {
         self.sub_bass + self.bass + self.low_mid + self.mid + self.upper_mid + self.presence + self.air
     }
 }
@@ -99,7 +100,9 @@ pub(crate) fn band_power(power: &[f64], start: usize, end: usize) -> f64 {
     power[start..end].iter().sum()
 }
 
-/// Compute frequency distribution across 7 perceptual bands
+/// Frequency distribution of raw audio across the 7 bands, as the tests read it. The
+/// fingerprint itself calls `accumulated_power` once and shares the spectrum.
+///
 ///
 /// # Arguments
 /// * `audio` - Audio samples in float32 format
@@ -107,7 +110,8 @@ pub(crate) fn band_power(power: &[f64], start: usize, end: usize) -> f64 {
 ///
 /// # Returns
 /// Array of 7 normalized frequency distribution values (sum = 1.0)
-pub fn compute_frequency_distribution(audio: &[f32], sample_rate: u32) -> FrequencyBands {
+#[cfg(test)]
+pub(crate) fn compute_frequency_distribution(audio: &[f32], sample_rate: u32) -> FrequencyBands {
     let (power, fft_size) = accumulated_power(audio);
     band_distribution(&power, fft_size, sample_rate)
 }
