@@ -43,17 +43,6 @@ def _raise_if_cancelled(processor: "ChunkedAudioProcessor", chunk_index: int) ->
         )
 
 
-class DspFallbackError(RuntimeError):
-    """The chunk could only be produced by a DSP fallback (unprocessed input, or silence for a
-    chunk trimmed to nothing), so there is no durable mastered file to hand out a path to (#6444)."""
-
-
-def _raise_if_dsp_fallback(processor: "ChunkedAudioProcessor", chunk_index: int) -> None:
-    """Refuse to publish a fallback render as the chunk's durable cache entry (#6444)."""
-    if processor._dsp_fallback is not None:
-        raise DspFallbackError(f"Chunk {chunk_index} is a DSP fallback ({processor._dsp_fallback})")
-
-
 def _invalidate_after_post_dsp_failure(
     processor: "ChunkedAudioProcessor",
     chunk_index: int,
