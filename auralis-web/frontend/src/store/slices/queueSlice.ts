@@ -16,7 +16,6 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import type { QueueTrack as Track } from '@/types/domain';
 import type { QueueState, RepeatMode } from './queueTypes';
-
 export { isRepeatMode } from '@/types/domain';
 export type { RepeatMode, QueueState } from './queueTypes';
 
