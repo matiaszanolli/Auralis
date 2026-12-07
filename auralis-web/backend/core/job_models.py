@@ -12,7 +12,7 @@ circular import back into ProcessingEngine. Import them from here.
 :license: AGPL-3.0-or-later (dual-licensed, see LICENSE / COMMERCIAL_LICENSE.md)
 """
 
-from auralis.core.config.settings import ProcessingMode
+from auralis.core.config.settings import DEFAULT_PROCESSING_MODE, ProcessingMode
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
@@ -49,7 +49,7 @@ class ProcessingJob:
         input_path: str,
         output_path: str,
         settings: dict[str, Any],
-        mode: ProcessingMode = "adaptive"
+        mode: ProcessingMode = DEFAULT_PROCESSING_MODE
     ):
         self.job_id = job_id
         self.input_path = input_path

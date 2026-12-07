@@ -16,6 +16,7 @@ from typing import Any
 # The mastering engine's real preset definitions — the presets endpoint
 # projects these rather than restating them (#5220).
 from auralis.core.config.preset_profiles import PresetProfile, create_preset_profiles
+from auralis.core.config.settings import DEFAULT_PROCESSING_MODE
 from auralis.dsp.utils.loudness_targets import DEFAULT_TARGET_LUFS
 from fastapi import Depends
 from schemas import DEFAULT_PRESET
@@ -51,7 +52,7 @@ def _preset_to_payload(profile: PresetProfile) -> dict[str, Any]:
         "description": profile.description,
         # Every profile is applied through the adaptive mastering path;
         # PresetProfile has no mode of its own.
-        "mode": "adaptive",
+        "mode": DEFAULT_PROCESSING_MODE,
         "settings": {
             "eq": {
                 "enabled": profile.eq_blend > 0.0,

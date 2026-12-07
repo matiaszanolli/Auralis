@@ -42,6 +42,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from auralis.core.config import UnifiedConfig
+from auralis.core.config.settings import mode_uses_reference
 from auralis.core.hybrid_processor import HybridProcessor
 from auralis.io.processing import resample_audio
 from auralis.io.saver import save
@@ -143,7 +144,7 @@ async def execute_job(
     # call keeps a job worker busy, never one of the DB-sized I/O pool's
     # (#5335).
     timeout = engine.processing_timeout
-    if job.mode == "reference" or job.mode == "hybrid":
+    if mode_uses_reference(job.mode):
         # Load reference audio if needed
         reference_path = job.settings.get("reference_path")
         if reference_path and await asyncio.to_thread(Path(reference_path).exists):  # off the loop (#6494)

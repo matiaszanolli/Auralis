@@ -30,6 +30,8 @@ class ProcessingJobRecord(Base):
     job_id: Mapped[str] = mapped_column(String, primary_key=True)
     input_path: Mapped[str] = mapped_column(Text, nullable=False)
     output_path: Mapped[str] = mapped_column(Text, nullable=False)
+    # Literal on purpose (a column default is part of the schema); keep equal to
+    # auralis.core.config.settings.DEFAULT_PROCESSING_MODE.
     mode: Mapped[str] = mapped_column(String, nullable=False, default='adaptive')
     status: Mapped[str] = mapped_column(String, nullable=False)
     progress: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)

@@ -8,7 +8,11 @@ out of routers/processing_api.py, which re-exports every name here.
 :license: AGPL-3.0-or-later (dual-licensed, see LICENSE / COMMERCIAL_LICENSE.md)
 """
 
-from auralis.core.config.settings import ProcessingMode
+from auralis.core.config.settings import (
+    DEFAULT_PROCESSING_MODE,
+    ProcessingMode,
+    mode_uses_reference,
+)
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
@@ -25,7 +29,7 @@ class ProcessingSettings(BaseModel):
     # config defaulted to. Now a 422 at the route boundary.
     # The vocabulary is the engine's ProcessingMode (settings.py) — one
     # definition, imported (#6218).
-    mode: ProcessingMode = "adaptive"
+    mode: ProcessingMode = DEFAULT_PROCESSING_MODE
     # Literal, not a bare str (#4746): output_format is interpolated straight
     # into the output filename extension, and bit_depth is mapped through a
     # subtype table (core/processing_engine.py) with a silent PCM_16
@@ -59,7 +63,7 @@ class ProcessingSettings(BaseModel):
         time (#4735 for reference, #5058 for hybrid), rather than degrading to
         adaptive-mastered audio labelled as a reference/hybrid job.
         """
-        return self.mode in ("reference", "hybrid")
+        return mode_uses_reference(self.mode)
 
     @model_validator(mode="after")
     def _validate_format_bit_depth_combo(self) -> ProcessingSettings:

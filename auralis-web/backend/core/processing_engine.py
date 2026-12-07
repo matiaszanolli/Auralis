@@ -35,6 +35,7 @@ import numpy as np
 sys.path.append(str(Path(__file__).parent.parent.parent))
 
 from auralis.core.config import UnifiedConfig
+from auralis.core.config.settings import DEFAULT_PROCESSING_MODE, ProcessingMode
 from auralis.core.hybrid_processor import HybridProcessor
 
 from config.limits import PROCESSING_TEMP_DIRNAME, create_secure_temp_dir
@@ -137,7 +138,7 @@ class ProcessingEngine:
         self,
         input_path: str,
         settings: dict[str, Any],
-        mode: str = "adaptive",
+        mode: ProcessingMode = DEFAULT_PROCESSING_MODE,
         reference_path: str | None = None
     ) -> ProcessingJob:
         """Create a new processing job. Thin delegate; see job_lifecycle.py."""

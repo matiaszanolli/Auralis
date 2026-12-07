@@ -16,13 +16,22 @@ from typing import Literal, get_args
 #: validation list and job-builder dispatch imports these two names.
 ProcessingMode = Literal["reference", "adaptive", "hybrid"]
 PROCESSING_MODES: tuple[str, ...] = get_args(ProcessingMode)
+#: The mode a request, job or config gets when none is named.
+DEFAULT_PROCESSING_MODE: ProcessingMode = "adaptive"
+#: The modes that consume a reference file.
+REFERENCE_MODES: tuple[str, ...] = ("reference", "hybrid")
+
+
+def mode_uses_reference(mode: str) -> bool:
+    """Whether a job in `mode` reads a reference file (#4735, #6747)."""
+    return mode in REFERENCE_MODES
 
 
 @dataclass
 class AdaptiveConfig:
     """Configuration for adaptive processing features"""
     # Processing mode
-    mode: ProcessingMode = "adaptive"
+    mode: ProcessingMode = DEFAULT_PROCESSING_MODE
 
     # Adaptation settings
     adaptation_strength: float = 0.8  # 0.0 = no adaptation, 1.0 = full adaptation

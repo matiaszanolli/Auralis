@@ -54,6 +54,11 @@ import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
+from auralis.core.config.settings import (
+    DEFAULT_PROCESSING_MODE,
+    ProcessingMode,
+    mode_uses_reference,
+)
 from core.job_cleanup import discard_upload_input
 from core.job_error_mapping import _safe_error_message
 from core.job_models import ProcessingJob, ProcessingStatus
@@ -71,7 +76,7 @@ async def create_job(
     engine: "ProcessingEngine",
     input_path: str,
     settings: dict[str, Any],
-    mode: str = "adaptive",
+    mode: ProcessingMode = DEFAULT_PROCESSING_MODE,
     reference_path: str | None = None,
 ) -> ProcessingJob:
     """Create a new processing job and register it on the engine."""
@@ -97,7 +102,7 @@ async def create_job(
     # `processor.process(audio)` with reference=None while the config was
     # already in reference mode, and HybridProcessor._process_impl matched
     # none of its three dispatch arms: ValueError, 100% of the time (#4735).
-    if mode in ("reference", "hybrid") and reference_path:
+    if mode_uses_reference(mode) and reference_path:
         job.settings["reference_path"] = reference_path
 
     async with engine._jobs_lock:
