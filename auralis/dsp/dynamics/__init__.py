@@ -15,17 +15,11 @@ from .brick_wall_limiter import (
 )
 from .compressor import AdaptiveCompressor
 from .envelope import EnvelopeFollower
-from .settings import (
-    CompressorSettings,
-    DynamicsMode,
-    DynamicsSettings,
-)
+from .settings import CompressorSettings
 
 __all__ = [
-    # Enums and settings
-    'DynamicsMode',
+    # Settings
     'CompressorSettings',
-    'DynamicsSettings',
     'BrickWallLimiterSettings',
 
     # Processors

@@ -1,10 +1,4 @@
-"""Regression coverage for shared clamp bounds in dynamics settings (#5022).
-
-CompressorSettings.ratio/DynamicsSettings.gate_ratio,
-CompressorSettings.threshold_db/DynamicsSettings.gate_threshold_db used to clamp
-via independently re-typed bare literal bounds. This locks the shared constants
-and proves the sibling dataclasses still clamp to the same value.
-"""
+"""CompressorSettings clamps out-of-range values to its named bounds (#5022)."""
 
 import pytest
 
@@ -12,22 +6,17 @@ from auralis.dsp.dynamics.settings import (
     RATIO_BOUNDS,
     THRESHOLD_DB_BOUNDS,
     CompressorSettings,
-    DynamicsSettings,
 )
 
 
 @pytest.mark.regression
-class TestSharedClampBounds:
-    def test_ratio_and_gate_ratio_share_upper_bound(self) -> None:
-        compressor = CompressorSettings(ratio=150.0)
-        dynamics = DynamicsSettings(gate_ratio=150.0)
+class TestClampBounds:
+    @pytest.mark.parametrize(("value", "expected"), [(150.0, 100.0), (0.0, 1.0)])
+    def test_ratio_clamps_to_its_bounds(self, value: float, expected: float) -> None:
+        assert CompressorSettings(ratio=value).ratio == expected
+        assert expected in RATIO_BOUNDS
 
-        assert compressor.ratio == RATIO_BOUNDS[1] == 100.0
-        assert dynamics.gate_ratio == RATIO_BOUNDS[1] == 100.0
-
-    def test_threshold_db_and_gate_threshold_db_share_lower_bound(self) -> None:
-        compressor = CompressorSettings(threshold_db=-200.0)
-        dynamics = DynamicsSettings(gate_threshold_db=-200.0)
-
-        assert compressor.threshold_db == THRESHOLD_DB_BOUNDS[0] == -80.0
-        assert dynamics.gate_threshold_db == THRESHOLD_DB_BOUNDS[0] == -80.0
+    @pytest.mark.parametrize(("value", "expected"), [(-200.0, -80.0), (6.0, 0.0)])
+    def test_threshold_db_clamps_to_its_bounds(self, value: float, expected: float) -> None:
+        assert CompressorSettings(threshold_db=value).threshold_db == expected
+        assert expected in THRESHOLD_DB_BOUNDS

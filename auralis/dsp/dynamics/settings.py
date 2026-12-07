@@ -9,17 +9,8 @@ Configuration classes for dynamics processing
 """
 
 from dataclasses import dataclass
-from enum import Enum
 
-from ..utils.loudness_targets import DEFAULT_TARGET_LUFS
-from auralis.dsp.constants import DEFAULT_SAMPLE_RATE
-
-# Bound pairs shared by more than one field below. Promoted to named
-# constants (#5022) after two pairs were independently re-typed as identical
-# bare literals months apart with no cross-reference: CompressorSettings.ratio
-# / DynamicsSettings.gate_ratio and CompressorSettings.threshold_db /
-# DynamicsSettings.gate_threshold_db. Fields whose valid range is not
-# shared with another field keep their own inline bounds.
+# Valid ranges for the two settings whose limits tests pin by name (#5022).
 THRESHOLD_DB_BOUNDS: tuple[float, float] = (-80.0, 0.0)
 RATIO_BOUNDS: tuple[float, float] = (1.0, 100.0)
 
@@ -28,15 +19,6 @@ def _clamp(value: float, bounds: tuple[float, float]) -> float:
     """Clamp ``value`` to the closed interval ``(lo, hi)``."""
     lo, hi = bounds
     return max(lo, min(hi, value))
-
-
-class DynamicsMode(Enum):
-    """Dynamics processing modes"""
-    TRANSPARENT = "transparent"      # Minimal processing, preserve dynamics
-    MUSICAL = "musical"             # Musical compression, enhance groove
-    BROADCAST = "broadcast"         # Consistent loudness for broadcast
-    MASTERING = "mastering"         # Professional mastering chain
-    ADAPTIVE = "adaptive"           # Content-aware automatic processing
 
 
 @dataclass
@@ -55,33 +37,3 @@ class CompressorSettings:
         self.attack_ms = _clamp(self.attack_ms, (0.01, 500.0))
         self.release_ms = _clamp(self.release_ms, (1.0, 5000.0))
         self.knee_db = _clamp(self.knee_db, (0.0, 24.0))
-
-
-@dataclass
-class DynamicsSettings:
-    """Complete dynamics processing settings"""
-    mode: DynamicsMode = DynamicsMode.ADAPTIVE
-    sample_rate: int = DEFAULT_SAMPLE_RATE
-
-    # Processing chain configuration
-    enable_gate: bool = True
-    gate_threshold_db: float = -60.0
-    gate_ratio: float = 10.0
-
-    enable_compressor: bool = True
-    compressor: CompressorSettings | None = None
-
-    # Adaptive settings
-    adaptation_speed: float = 0.1
-    target_lufs: float = DEFAULT_TARGET_LUFS
-    target_lra: float = 7.0  # Loudness Range
-
-    def __post_init__(self) -> None:
-        self.gate_threshold_db = _clamp(self.gate_threshold_db, THRESHOLD_DB_BOUNDS)
-        self.gate_ratio = _clamp(self.gate_ratio, RATIO_BOUNDS)
-        self.adaptation_speed = _clamp(self.adaptation_speed, (0.0, 1.0))
-        self.target_lufs = _clamp(self.target_lufs, (-70.0, 0.0))
-        self.target_lra = _clamp(self.target_lra, (0.0, 25.0))
-
-        if self.compressor is None:
-            self.compressor = CompressorSettings()
