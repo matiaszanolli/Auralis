@@ -122,6 +122,9 @@ The Rust module is required: without it the backend never reports ready and the 
 stops. Electron is the supported product; the browser preview is a development tool, not a
 web edition. To build installers, see the [build reference](docs/development/BUILD_QUICK_REFERENCE.md).
 
+To master the audio track of a video file offline, run
+`bash scripts/master-video-audio.sh input.mp4` (needs FFmpeg and the virtual environment above).
+
 ---
 
 ## How it works

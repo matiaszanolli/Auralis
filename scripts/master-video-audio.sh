@@ -3,7 +3,7 @@ set -e
 
 # Script: master-video-audio.sh
 # Description: Extract audio from video, master it with auto_master.py, and replace the original audio
-# Usage: ./master-video-audio.sh input.mp4 [-o output.mp4] [-i 0.8]
+# Usage: bash scripts/master-video-audio.sh input.mp4 [-o output.mp4] [-i 0.8]
 
 # Check dependencies
 command -v ffmpeg >/dev/null 2>&1 || { echo "❌ Error: ffmpeg is not installed"; exit 1; }
@@ -69,15 +69,14 @@ if [ -z "$OUTPUT_FILE" ]; then
     OUTPUT_FILE="${BASENAME}_mastered.${EXTENSION}"
 fi
 
-# Create temporary files in scratchpad
-TEMP_DIR="/tmp/claude/-mnt-data-src-matchering/169c7d9b-32ff-4d20-9d4e-70afc3efd25b/scratchpad"
-mkdir -p "$TEMP_DIR"
-TEMP_AUDIO="${TEMP_DIR}/temp_audio_$$.wav"
-TEMP_MASTERED="${TEMP_DIR}/temp_mastered_$$.wav"
+# Private temporary directory, removed on exit
+TEMP_DIR="$(mktemp -d)"
+TEMP_AUDIO="${TEMP_DIR}/audio.wav"
+TEMP_MASTERED="${TEMP_DIR}/mastered.wav"
 
 # Cleanup function
 cleanup() {
-    rm -f "$TEMP_AUDIO" "$TEMP_MASTERED"
+    rm -rf "$TEMP_DIR"
 }
 trap cleanup EXIT
 
@@ -93,9 +92,9 @@ echo ""
 
 # Step 2: Master the audio with auto_master.py
 echo "🎚️  Step 2/3: Mastering audio..."
-# Resolve auto_master.py relative to this script so the caller's CWD doesn't matter
+# Resolve auto_master.py (repo root) from this script so the caller's CWD doesn't matter
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-python3 "${SCRIPT_DIR}/auto_master.py" "$TEMP_AUDIO" -o "$TEMP_MASTERED" -i "$INTENSITY"
+python3 "${SCRIPT_DIR}/../auto_master.py" "$TEMP_AUDIO" -o "$TEMP_MASTERED" -i "$INTENSITY"
 echo "  ✓ Audio mastered"
 echo ""
 

@@ -6,7 +6,7 @@
 >
 > - `auralis-web/frontend/src/design-system/` — the actual token source of truth (colors, spacing, typography, effects, surfaces — see the `tokens/` subdirectory)
 > - [docs/UI_STYLE_GUIDE.md](../UI_STYLE_GUIDE.md) — the live UI rules (the old UI_DESIGN_GUIDELINES.md is archived under `docs/archive/frontend-history/`)
-> - `FIGMA_TOKENS_EXPORT.json` (repo root) — the one file from this redesign's original file list that does still exist
+> - *FIGMA_TOKENS_EXPORT.json* (repo root) — deleted as unused (#6739)
 >
 > The rest of this file is kept below for historical color/scheme context only — do not follow its "Next Steps" as an active plan, and do not click the document links, they don't resolve.
 
