@@ -7,26 +7,11 @@
  * Color values are sourced from '@/design-system' tokens.
  *
  * Shadow Categories:
- * - Button shadows: Hover/active state glows
  * - Card shadows: Card elevation and hover effects
  * - Container shadows: Search results, dropdowns, modals
  */
 
 import { tokens } from '@/design-system';
-
-/**
- * Button shadow presets - Used for button hover/active states
- */
-export const buttonShadows = {
-  // Primary action button hover shadow (3px offset, 12px blur)
-  primary: `0 4px 12px ${tokens.colors.opacityScale.accent.veryStrong}`,
-  // Subtle button hover shadow (2px offset, 8px blur, medium opacity)
-  secondary: `0 2px 8px ${tokens.colors.opacityScale.accent.strong}`,
-  // Subtle button focus/hover shadow (low opacity)
-  tertiary: `0 2px 8px ${tokens.colors.opacityScale.accent.standard}`,
-  // Dark button shadow (for contrast backgrounds)
-  dark: `0 4px 12px ${tokens.colors.opacityScale.dark.standard}`,
-};
 
 /**
  * Card shadow presets - Used for cards, modals, and elevated surfaces

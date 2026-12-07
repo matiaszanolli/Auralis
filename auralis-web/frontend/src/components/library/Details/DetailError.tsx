@@ -1,7 +1,6 @@
 import { Box, Container } from '@mui/material';
 import ArrowBack from '@mui/icons-material/ArrowBack';
 import { Button, tokens } from '@/design-system';
-import { themeVars } from '@/theme/semanticTheme';
 import { EmptyState } from '@/components/shared/ui/feedback';
 
 interface DetailErrorProps {
@@ -32,20 +31,6 @@ export const DetailError = ({ title, description, onBack, backLabel, alert }: De
         <Button
           onClick={onBack}
           startIcon={<ArrowBack />}
-          sx={{
-            background: tokens.gradients.aurora,
-            color: themeVars.onAccent,
-            fontWeight: tokens.typography.fontWeight.semibold,
-            padding: `${tokens.spacing.sm} ${tokens.spacing.lg}`,
-            borderRadius: tokens.borderRadius.md,
-            border: 'none',
-            transition: tokens.transitions.all,
-            boxShadow: tokens.shadows.md,
-            '&:hover': {
-              transform: 'translateY(-2px)',
-              boxShadow: tokens.shadows.glowMd,
-            },
-          }}
         >
           {backLabel}
         </Button>

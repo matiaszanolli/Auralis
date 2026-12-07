@@ -20,6 +20,7 @@ import { useScanProgress } from '@/hooks/library/useScanProgress';
 import { describeFailures } from '@/utils/scanFailures';
 import { pathBasename } from '@/utils/pathBasename';
 import { themeVars } from '@/theme/semanticTheme';
+import { GlassStatusCard } from './GlassStatusCard';
 
 interface ScanStatusCardProps {
   /** Disable the Scan Now button (no folders configured) */
@@ -33,15 +34,8 @@ export const ScanStatusCard = ({ disabled = false, onScanNow }: ScanStatusCardPr
   // --- No folders configured ---
   if (disabled) {
     return (
-      <Box
+      <GlassStatusCard
         sx={{
-          // #6056: glass.subtle.background is a dark tint with no light-mode variant
-        // (secondary text fell to 3.5:1 on it); surfaceTranslucent resolves per mode (#4534).
-        background: themeVars.surfaceTranslucent,
-        backdropFilter: tokens.glass.subtle.backdropFilter,
-        border: tokens.glass.subtle.border,
-        boxShadow: tokens.glass.subtle.boxShadow,
-          borderRadius: tokens.borderRadius.sm,
           p: tokens.spacing.md,
           display: 'flex',
           alignItems: 'center',
@@ -55,25 +49,12 @@ export const ScanStatusCard = ({ disabled = false, onScanNow }: ScanStatusCardPr
         <Typography variant="body2" sx={{ color: themeVars.textMuted }}>
           Add folders above to begin scanning
         </Typography>
-      </Box>
+      </GlassStatusCard>
     );
   }
 
   return (
-    <Box
-      aria-live="polite"
-      role="status"
-      sx={{
-        // #6056: glass.subtle.background is a dark tint with no light-mode variant
-        // (secondary text fell to 3.5:1 on it); surfaceTranslucent resolves per mode (#4534).
-        background: themeVars.surfaceTranslucent,
-        backdropFilter: tokens.glass.subtle.backdropFilter,
-        border: tokens.glass.subtle.border,
-        boxShadow: tokens.glass.subtle.boxShadow,
-        borderRadius: tokens.borderRadius.sm,
-        overflow: 'hidden',
-      }}
-    >
+    <GlassStatusCard aria-live="polite" role="status">
       {/* Scanning state */}
       {isScanning ? (
         <Box sx={{ p: tokens.spacing.md }}>
@@ -212,7 +193,7 @@ export const ScanStatusCard = ({ disabled = false, onScanNow }: ScanStatusCardPr
           </Box>
         </>
       )}
-    </Box>
+    </GlassStatusCard>
   );
 };
 

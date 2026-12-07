@@ -16,6 +16,7 @@ import AnalyseIcon from '@mui/icons-material/GraphicEq';
 import { Button, tokens } from '@/design-system';
 import { themeVars } from '@/theme/semanticTheme';
 import { useFingerprintCoverage } from '@/hooks/library/useFingerprintCoverage';
+import { GlassStatusCard } from './GlassStatusCard';
 
 interface FingerprintCoverageCardProps {
   /** Skip fetching entirely (e.g. the Library tab is not visible). */
@@ -49,20 +50,7 @@ export const FingerprintCoverageCard = ({ enabled = true }: FingerprintCoverageC
   const hasPending = (coverage?.pendingTracks ?? 0) > 0;
 
   return (
-    <Box
-      aria-live="polite"
-      role="status"
-      sx={{
-        // #6056: glass.subtle.background is a dark tint with no light-mode variant
-        // (secondary text fell to 3.5:1 on it); surfaceTranslucent resolves per mode (#4534).
-        background: themeVars.surfaceTranslucent,
-        backdropFilter: tokens.glass.subtle.backdropFilter,
-        border: tokens.glass.subtle.border,
-        boxShadow: tokens.glass.subtle.boxShadow,
-        borderRadius: tokens.borderRadius.sm,
-        overflow: 'hidden',
-      }}
-    >
+    <GlassStatusCard aria-live="polite" role="status">
       <Box sx={{ p: tokens.spacing.md }}>
         {error ? (
           <Typography variant="body2" sx={{ color: themeVars.error }}>
@@ -146,7 +134,7 @@ export const FingerprintCoverageCard = ({ enabled = true }: FingerprintCoverageC
           </Box>
         </>
       )}
-    </Box>
+    </GlassStatusCard>
   );
 };
 

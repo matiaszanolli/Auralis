@@ -11,7 +11,7 @@ import { Dialog, DialogTitle, DialogActions, Box, styled } from '@mui/material';
 import { tokens } from '@/design-system';
 import { themeVars } from '@/theme/semanticTheme';
 export { DialogTabs } from './Tabs.styles';
-export { SaveButton, CancelButton } from './Button.styles';
+export { CancelButton } from './Button.styles';
 export { SectionLabel, SectionDescription } from './Typography.styles';
 
 /**

@@ -84,7 +84,7 @@ const WHITE_ALPHA_FILL =
  * elements, which are dark in both modes. Matched by basename. This list may
  * only shrink; the test below fails on an entry that no longer matches.
  *
- * - Button.styles.ts, PlaybackControlsStyles.ts, MediaCard.tsx,
+ * - PlaybackControlsStyles.ts, MediaCard.tsx,
  *   WaveformVisualization.tsx, CharacterTags.tsx: rings/highlights on gradient
  *   buttons and artwork-coloured chips.
  * - TrackRowAlbumArt.tsx: glyph on the dark artwork placeholder tile.
@@ -92,7 +92,6 @@ const WHITE_ALPHA_FILL =
  *   as a hover wash - the same defect class, not in #6056's scope.
  */
 const DARK_BY_DESIGN = new Set([
-  'Button.styles.ts',
   'PlaybackControlsStyles.ts',
   'MediaCard.tsx',
   'WaveformVisualization.tsx',

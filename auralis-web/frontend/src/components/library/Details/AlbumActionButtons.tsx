@@ -44,33 +44,6 @@ export const AlbumActionButtons = ({
         startIcon={isPlaying && firstTrackId ? <Pause /> : <PlayArrow />}
         onClick={onPlay}
         disabled={savingFavorite}
-        sx={{
-          background: tokens.gradients.aurora,
-          color: themeVars.onAccent,
-          fontWeight: tokens.typography.fontWeight.semibold,
-          padding: `${tokens.spacing.sm} ${tokens.spacing.lg}`,
-          borderRadius: tokens.borderRadius.md,
-          border: 'none',
-          cursor: 'pointer',
-          transition: tokens.transitions.all,
-          boxShadow: tokens.shadows.md,
-          outline: 'none',
-          '&:focus-visible': {
-            outline: `2px solid ${tokens.colors.accent.primary}`,
-            outlineOffset: '2px',
-          },
-          '&:hover': {
-            transform: 'translateY(-2px)',
-            boxShadow: tokens.shadows.glowMd,
-          },
-          '&:active': {
-            transform: 'translateY(0)',
-          },
-          '&:disabled': {
-            opacity: 0.5,
-            cursor: 'not-allowed',
-          },
-        }}
       >
         {isPlaying && firstTrackId ? 'Pause' : 'Play Album'}
       </Button>

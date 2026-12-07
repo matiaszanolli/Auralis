@@ -21,13 +21,12 @@ import { useEffect, useRef } from 'react';
 import { Dialog, DialogContent } from '@mui/material';
 import SaveIcon from '@mui/icons-material/Save';
 import CloseIcon from '@mui/icons-material/Close';
-import { CircularProgress } from '@/design-system';
+import { Button, CircularProgress } from '@/design-system';
 import { MetadataFormFields } from './MetadataFormFields';
 import { EditMetadataDialogHeader } from './EditMetadataDialogHeader';
 import { MetadataDialogAlerts } from './MetadataDialogAlerts';
 import {
   MetadataDialogActions,
-  SaveButton,
   CancelButton,
   DialogPaperProps,
 } from '@/components/library/Styles/Dialog.styles';
@@ -96,14 +95,14 @@ export const EditMetadataDialog = ({
         <CancelButton onClick={handleClose} disabled={saving} startIcon={<CloseIcon />}>
           Cancel
         </CancelButton>
-        <SaveButton
+        <Button
           onClick={handleSave}
           disabled={saving || loading}
           variant="primary"
           startIcon={saving ? <CircularProgress size={16} /> : <SaveIcon />}
         >
           {saving ? 'Saving...' : 'Save'}
-        </SaveButton>
+        </Button>
       </MetadataDialogActions>
     </Dialog>
   );

@@ -98,20 +98,6 @@ export const PlaylistDetailView = ({
             <Button
               onClick={onBack}
               startIcon={<ArrowBack />}
-              sx={{
-                background: tokens.gradients.aurora,
-                color: themeVars.onAccent,
-                fontWeight: tokens.typography.fontWeight.semibold,
-                padding: `${tokens.spacing.sm} ${tokens.spacing.lg}`,
-                borderRadius: tokens.borderRadius.md,
-                border: 'none',
-                transition: tokens.transitions.all,
-                boxShadow: tokens.shadows.md,
-                '&:hover': {
-                  transform: 'translateY(-2px)',
-                  boxShadow: tokens.shadows.glowMd,
-                },
-              }}
             >
               Back to Songs
             </Button>
@@ -163,14 +149,6 @@ export const PlaylistDetailView = ({
           onClick={handlePlayPlaylist}
           disabled={tracks.length === 0}
           size="small"
-          sx={{
-            background: tokens.gradients.aurora,
-            color: themeVars.onAccent,
-            fontWeight: tokens.typography.fontWeight.semibold,
-            borderRadius: tokens.borderRadius.md,
-            textTransform: 'none',
-            '&:hover': { boxShadow: tokens.shadows.glowMd },
-          }}
         >
           Play
         </Button>

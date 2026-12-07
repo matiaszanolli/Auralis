@@ -77,6 +77,13 @@ const StyledButton = styled(MuiButton as ComponentType<Omit<MuiButtonProps, 'var
     '& .MuiButton-label': {
       textTransform: 'none',
     },
+
+    // MUI removes the outline, and the global :focus-visible rule cannot win
+    // against a component class (#6030).
+    '&:focus-visible': {
+      outline: `2px solid ${themeVars.accent}`,
+      outlineOffset: '2px',
+    },
   };
 
   // Map Material-UI sizes to design system sizes
@@ -113,18 +120,27 @@ const StyledButton = styled(MuiButton as ComponentType<Omit<MuiButtonProps, 'var
 
   // Variant styles
   const variantStyles = {
+    // The one definition of the primary action look: restyle it here, not with
+    // a wrapper or an sx override at the call site (#6749).
     primary: {
       background: tokens.gradients.aurora,
+      // onAccent, not textPrimary: the aurora gradient is a fixed vibrant fill in
+      // both modes, so the label must stay light (#4534).
       color: themeVars.onAccent,
       boxShadow: tokens.shadows.md,
 
       '&:hover': {
-        boxShadow: tokens.shadows.lg,
+        boxShadow: tokens.shadows.glowMd,
         transform: 'scale(1.02)',              // Scale-based hover (Design Language §5)
       },
 
       '&:active': {
         transform: 'scale(0.98)',              // Press inward for tactile feedback
+      },
+
+      '&:disabled': {
+        background: tokens.colors.opacityScale.accent.strong,
+        color: themeVars.onAccentDisabled,
       },
     },
 

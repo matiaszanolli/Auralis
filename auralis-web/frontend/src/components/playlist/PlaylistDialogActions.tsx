@@ -1,5 +1,6 @@
 import { DialogActions } from '@mui/material';
-import { CancelButton, GradientButton } from '@/components/library/Styles/Button.styles';
+import { CancelButton } from '@/components/library/Styles/Button.styles';
+import { Button } from '@/design-system';
 
 interface PlaylistDialogActionsProps {
   loading: boolean;
@@ -28,9 +29,9 @@ export const PlaylistDialogActions = ({
       <CancelButton onClick={onCancel} disabled={loading}>
         Cancel
       </CancelButton>
-      <GradientButton onClick={onSubmit} disabled={nameEmpty || loading}>
+      <Button variant="primary" onClick={onSubmit} disabled={nameEmpty || loading}>
         {loading ? busyLabel : submitLabel}
-      </GradientButton>
+      </Button>
     </DialogActions>
   );
 };
