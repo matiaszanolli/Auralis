@@ -6,7 +6,8 @@ Process-wide performance instrumentation for the mastering pipeline.
 
 What remains is what actually runs: the singleton whose ``PerformanceProfiler``
 wraps ``AdaptiveMode.process`` at import time (hybrid_setup.apply_module_optimizations;
-profiling only, never memoization — #4524).
+profiling only, never memoization — #4524). The backend logs the report at
+shutdown (hybrid_setup.performance_report_lines, #6734).
 
 The rest of the surface this class used to carry is gone because nothing drove it:
 #5325 deleted the apply-points (``cached_function``, ``optimize_real_time_processing``,
@@ -34,10 +35,6 @@ class PerformanceOptimizer:
         self.profiler: PerformanceProfiler = PerformanceProfiler()
 
         info("Performance optimizer initialized")
-
-    def shutdown(self) -> None:
-        """Shutdown optimizer and cleanup resources"""
-        info("Performance optimizer shutdown complete")
 
 
 # Global performance optimizer instance

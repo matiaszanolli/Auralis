@@ -126,17 +126,20 @@ def apply_module_optimizations() -> None:
         # memoization bought little while risking wrong-audio output.
         original_process = AdaptiveMode.process
         AdaptiveMode.process = perf_opt.profiler.time_function(  # type: ignore[method-assign]
-            original_process.__name__
+            original_process.__qualname__
         )(original_process)
         AdaptiveMode._optimized = True  # type: ignore[attr-defined]
-
-        # Note: we don't optimize HybridProcessor.process() at module level
-        # because it's an instance method. It will use the optimizer's cached methods
-        # if called frequently (the optimizer tracks hot methods internally).
-
-        # Note: ContentAnalyzer.analyze_content caching is managed by the
-        # performance_optimizer internally for cache coherency
 
         info("Module-level performance optimizations applied (one-time)")
     except Exception as e:
         debug(f"Warning: Could not apply module optimizations: {e}")
+
+
+def performance_report_lines() -> list[str]:
+    """One line per profiled method with its call count and timings; empty when nothing ran."""
+    report = get_performance_optimizer().profiler.get_performance_report()
+    return [
+        f"{name}: {stats['total_calls']} calls, avg {stats['avg_time_ms']:.1f} ms, "
+        f"max {stats['max_time_ms']:.1f} ms, total {stats['total_time_ms']:.1f} ms"
+        for name, stats in sorted(report.items())
+    ]

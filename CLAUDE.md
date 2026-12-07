@@ -131,7 +131,8 @@ auralis/                          Core Python audio engine
 │   ├── performance_optimizer.py    get_performance_optimizer(); hybrid_processor.py
 │   │                                 calls hybrid_setup.apply_module_optimizations() at
 │   │                                 import, which wraps AdaptiveMode.process for
-│   │                                 PROFILING ONLY, never memoization (#4524)
+│   │                                 PROFILING ONLY, never memoization (#4524);
+│   │                                 backend shutdown logs the report (#6734)
 │   └── profiling/
 │                                   (parallel/ + parallel_processor.py deleted #4565;
 │                                    NO rust_integration.py — see #5168)

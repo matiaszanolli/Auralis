@@ -27,6 +27,16 @@ from .rollback import (
 logger = logging.getLogger(__name__)
 
 
+def _log_performance_report() -> None:
+    """Log what the profiler measured over this run; silent when nothing was profiled (#6734)."""
+    try:
+        from auralis.core.hybrid_setup import performance_report_lines
+        for line in performance_report_lines():
+            logger.info(f"Performance: {line}")
+    except Exception as report_err:
+        logger.warning(f"⚠️  Performance report error: {report_err}")
+
+
 async def _stop_components(globals_dict: dict[str, Any]) -> None:
     """Stop every worker, engine and cache: all of shutdown except the database and thread pools.
 
@@ -158,6 +168,8 @@ async def _stop_components(globals_dict: dict[str, Any]) -> None:
             await asyncio.to_thread(converted_wavs.shutdown)
         except Exception as temp_err:
             logger.warning(f"⚠️  Seekable temp WAV cleanup error: {temp_err}")
+
+        _log_performance_report()
     except Exception as e:
         logger.error(f"Error during shutdown: {e}")
 
