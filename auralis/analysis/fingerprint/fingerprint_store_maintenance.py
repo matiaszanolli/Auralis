@@ -2,8 +2,8 @@
 Fingerprint Store Maintenance
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Lifecycle upkeep of the central ``.25d`` fingerprint store: deleting one entry,
-sweeping entries nothing can load again, and clearing the store.
+Lifecycle upkeep of the central ``.25d`` fingerprint store: sweeping entries
+nothing can load again, and clearing the store.
 
 Reading and writing entries, and the cache directory / key derivation they share
 with these functions, stay on ``FingerprintStorage``; nothing here re-derives them.
@@ -20,35 +20,6 @@ from pathlib import Path
 from .fingerprint_storage import FingerprintStorage
 
 logger = logging.getLogger(__name__)
-
-
-def delete_entry(audio_path: Path, strategy: str = "sampling") -> bool:
-    """
-    Delete cached fingerprint for this audio file if it exists.
-
-    Args:
-        audio_path: Path to source audio file
-        strategy: Fingerprint strategy ("sampling" or "full-track")
-
-    Returns:
-        True if cache was deleted, False if it didn't exist
-
-    Example:
-        >>> delete_entry(Path("track.flac"))
-        True
-    """
-    cache_dir = FingerprintStorage._get_cache_dir()
-    cache_key = FingerprintStorage._get_cache_key(audio_path, strategy)
-    cache_path = cache_dir / f"{cache_key}.25d"
-
-    if cache_path.exists():
-        try:
-            cache_path.unlink()
-            return True
-        except OSError:
-            return False
-
-    return False
 
 
 def sweep_orphans(min_age_s: float = 60.0) -> int:

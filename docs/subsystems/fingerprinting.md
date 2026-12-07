@@ -151,7 +151,7 @@ ignored: the track is re-analysed and a signed one written in its place, so side
 between installations. The central cache is not signed.
 
 **Maintenance** ([`fingerprint_store_maintenance.py`](../../auralis/analysis/fingerprint/fingerprint_store_maintenance.py)):
-`delete_entry`; `sweep_orphans` (entries nothing can load again: unreadable, wrong format, missing
+`sweep_orphans` (entries nothing can load again: unreadable, wrong format, missing
 source, or not the key the source would produce today; skips entries younger than 60 s), run at
 startup and on Clear Cache; `clear_all_entries`, run by a library reset. Reading, writing and key
 derivation stay on `FingerprintStorage`.
