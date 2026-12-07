@@ -181,16 +181,6 @@ class ChunkedAudioProcessor(StreamProcessorLeaseMixin):
         )
 
     @property
-    def chunk_rms_history(self) -> list[float]:
-        """RMS levels of the chunks processed so far (owned by the LevelManager)."""
-        return list(self._level_manager.history)
-
-    @property
-    def chunk_gain_history(self) -> list[float]:
-        """Gain adjustments applied to the chunks so far (owned by the LevelManager)."""
-        return list(self._level_manager.gain_adjustments)
-
-    @property
     def duration(self) -> float | None:
         """Total duration in seconds; the stream entry points read it under this name."""
         return self.total_duration
@@ -222,10 +212,6 @@ class ChunkedAudioProcessor(StreamProcessorLeaseMixin):
         self.channels = meta.channels
         self.total_duration = meta.total_duration
         self.total_chunks = meta.total_chunks
-
-    def _get_chunk_path(self, chunk_index: int) -> Path:
-        """Chunk's on-disk WAV path. Delegates to ChunkPathCache (#4245)."""
-        return self._path_cache.get_chunk_path(chunk_index)
 
     def _lookup_cached_chunk(self, chunk_index: int) -> Path | None:
         """In-memory, then on-disk WAV cache lookup. Delegates to ChunkPathCache (#4245, #4792)."""

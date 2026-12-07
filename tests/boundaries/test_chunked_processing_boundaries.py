@@ -455,7 +455,7 @@ def test_single_chunk_processing_preserves_duration(temp_audio_dir):
     processor.process_chunk(0)
 
     # Load processed chunk
-    chunk_path = processor._get_chunk_path(0)
+    chunk_path = processor._path_cache.get_chunk_path(0)
     processed, sr = load_audio(str(chunk_path))
 
     processed_duration = len(processed) / sr

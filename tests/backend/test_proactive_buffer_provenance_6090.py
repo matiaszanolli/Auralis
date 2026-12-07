@@ -33,9 +33,6 @@ class _FakeChunkedProcessor:
         self.closed = False
         _FakeChunkedProcessor.instances.append(self)
 
-    def _get_chunk_path(self, chunk_idx: int) -> Path:
-        raise AssertionError("the buffer must not probe the chunk path itself (.exists() shortcut)")
-
     async def process_chunk_safe(self, chunk_idx: int):
         self.calls.append(chunk_idx)
         if chunk_idx in self.cached:  # cache hit: level restored from the file

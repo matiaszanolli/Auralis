@@ -82,7 +82,7 @@ def unregister_allowed_directory(directory: Path) -> None:
 def clear_extra_allowed_directories() -> None:
     """Remove all runtime-registered extra directories (fixes #3842).
 
-    Called on settings reset: `reset_to_defaults` wipes `scan_folders`, so none
+    Called on settings reset: the reset wipes `scan_folders`, so none
     of the registered directories should stay implicitly trusted.
     """
     logger.info("Cleared %d extra allowed directories", len(_extra_allowed_dirs))

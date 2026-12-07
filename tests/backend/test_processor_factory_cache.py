@@ -190,7 +190,7 @@ def test_a_lease_is_exclusive_while_held():
         factory.acquire(track_id=7, preset="adaptive")
 
     assert factory._processor_cache == {}
-    assert factory.active_processors == {7: first}
+    assert factory._active_processors == {7: first}
 
 
 def test_discarded_lease_is_closed_and_never_returned_to_the_cache():

@@ -353,10 +353,10 @@ class TestSettingsRepositoryDetachedAccess:
         assert settings.theme == 'light'
 
     def test_reset_to_defaults_accessible(self, settings_repository):
-        """reset_to_defaults() must return an accessible object with default values"""
+        """A reset must return an accessible object with default values"""
         settings_repository.update_settings({'volume': 0.1, 'theme': 'light'})
 
-        settings = settings_repository.reset_to_defaults()
+        settings, _ = settings_repository.reset_to_defaults_with_previous_folders()
         assert settings is not None
         assert settings.volume == 0.8
         assert settings.theme == 'dark'

@@ -33,7 +33,8 @@ class SettingsRepository(BaseRepository):
     #
     # Until #5334 only add_scan_folder/remove_scan_folder took it. The other
     # writers of the same row — update_settings (PUT /api/settings, which can
-    # carry scan_folders), reset_to_defaults (which deletes the row) and
+    # carry scan_folders), reset_to_defaults_with_previous_folders (which
+    # deletes the row) and
     # get_settings' default-row creation — ran unlocked, so they could drop a
     # locked add/remove's edit or delete the row underneath it. Class-level,
     # so every repository instance shares the one lock.
@@ -139,15 +140,6 @@ class SettingsRepository(BaseRepository):
             session.refresh(settings)
             session.expunge(settings)
             return settings, previous_folders
-
-    def reset_to_defaults(self) -> UserSettings:
-        """
-        Reset all settings to default values
-
-        Returns:
-            UserSettings object with default values
-        """
-        return self.reset_to_defaults_with_previous_folders()[0]
 
     def reset_to_defaults_with_previous_folders(self) -> tuple[UserSettings, list[str]]:
         """Reset to defaults and return the scan folders stored just before.

@@ -191,7 +191,7 @@ class TestSettingsPutSyncsRuntimeDict:
         settings_sync_client._connection_manager.broadcast.assert_not_awaited()
 
     def test_reset_always_resyncs_even_though_it_takes_no_payload(self, settings_sync_client):
-        """reset_to_defaults() has no `updates` dict to key a guard on — the
+        """A reset has no `updates` dict to key a guard on — the
         re-seed must fire unconditionally, not only when some tracked field
         set happens to be present."""
         settings_sync_client._enhancement_settings["intensity"] = 0.2
@@ -200,7 +200,7 @@ class TestSettingsPutSyncsRuntimeDict:
         resp = settings_sync_client.post("/api/settings/reset")
 
         assert resp.status_code == 200
-        # reset_to_defaults() -> UserSettings() column defaults, per _FakeSettingsRow.
+        # a reset -> UserSettings() column defaults, per _FakeSettingsRow.
         assert settings_sync_client._enhancement_settings["preset"] == "adaptive"
         assert settings_sync_client._enhancement_settings["intensity"] == 1.0
         assert settings_sync_client._enhancement_settings["enabled"] is False

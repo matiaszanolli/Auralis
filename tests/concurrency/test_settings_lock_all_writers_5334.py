@@ -4,7 +4,7 @@ Every writer of the singleton settings row shares one lock (issue #5334)
 
 #4956 serialized ``add_scan_folder``/``remove_scan_folder`` with an in-process
 lock, but the other paths that touch the same row — ``update_settings`` (the
-PUT /api/settings route, which can carry ``scan_folders``), ``reset_to_defaults``
+PUT /api/settings route, which can carry ``scan_folders``), ``reset_to_defaults_with_previous_folders``
 (which deletes the row) and ``get_settings``' default-row creation — took no
 lock. They could overwrite a locked add/remove's edit or delete the row from
 under it.
@@ -24,7 +24,7 @@ import pytest
 
 WRITERS = {
     "update_settings": lambda repo: repo.update_settings({"scan_folders": ["/music/replaced"]}),
-    "reset_to_defaults": lambda repo: repo.reset_to_defaults(),
+    "reset": lambda repo: repo.reset_to_defaults_with_previous_folders(),
     "get_settings": lambda repo: repo.get_settings(),
 }
 
@@ -105,7 +105,7 @@ def test_update_after_a_locked_add_is_last_writer_wins(settings_repository, park
 
 
 def test_concurrent_add_and_reset_never_raise(settings_repository):
-    """reset_to_defaults deleting the row mid-add used to surface as a
+    """A reset deleting the row mid-add used to surface as a
     StaleDataError (a 500 from the settings routes)."""
     errors: list[BaseException] = []
 
@@ -122,7 +122,7 @@ def test_concurrent_add_and_reset_never_raise(settings_repository):
         def reset() -> None:
             try:
                 barrier.wait(timeout=5)
-                settings_repository.reset_to_defaults()
+                settings_repository.reset_to_defaults_with_previous_folders()
             except BaseException as exc:  # pragma: no cover - surfaced via assert below
                 errors.append(exc)
 

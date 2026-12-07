@@ -12,11 +12,10 @@ import asyncio
 import inspect
 import math
 import sys
-import tempfile
 import threading
 import time
 from pathlib import Path
-from unittest.mock import MagicMock, Mock, patch
+from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pytest
@@ -231,17 +230,17 @@ class TestCacheKeys:
 # ---------------------------------------------------------------------------
 
 class TestChunkPath:
-    """Tests for chunk path generation via _get_chunk_path."""
+    """Tests for chunk path generation."""
 
     def test_get_chunk_path(self, processor):
-        """_get_chunk_path returns a Path with .wav extension."""
-        chunk_path = processor._get_chunk_path(chunk_index=0)
+        """The chunk path is a Path with .wav extension."""
+        chunk_path = processor._path_cache.get_chunk_path(0)
         assert isinstance(chunk_path, Path)
         assert chunk_path.suffix == ".wav"
 
     def test_chunk_path_in_temp_dir(self, processor):
         """Chunk paths are placed inside processor.chunk_dir."""
-        chunk_path = processor._get_chunk_path(0)
+        chunk_path = processor._path_cache.get_chunk_path(0)
         assert processor.chunk_dir in chunk_path.parents
 
 

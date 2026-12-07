@@ -186,7 +186,3 @@ class PipelineJournal:
             if s.stage_name == stage_name:
                 return s
         return None
-
-    @property
-    def snapshots(self) -> list[StageSnapshot]:
-        return list(self._snapshots)

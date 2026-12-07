@@ -20,7 +20,7 @@ import sys
 import threading
 import time
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 
@@ -38,11 +38,9 @@ def _fake_processor_factory(record_threads, block_seconds=0.0):
         if block_seconds:
             time.sleep(block_seconds)  # blocking, like the real sync ctor
         inst = Mock()
-        # Make every chunk look already-cached so the loop skips processing
-        # and the test stays focused on construction offloading.
-        cached_path = Mock()
-        cached_path.exists.return_value = True
-        inst._get_chunk_path.return_value = cached_path
+        # Rendering returns at once so the test stays focused on construction
+        # offloading.
+        inst.process_chunk_safe = AsyncMock(return_value=("/cache/chunk.wav", object()))
         inst.close = Mock()
         return inst
 

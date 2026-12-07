@@ -63,7 +63,7 @@ def test_a_fallback_render_is_served_but_not_cached(processor, bad):
     assert audio.shape[0] > 0
     assert np.all(np.isfinite(audio))
     assert processor._lookup_cached_chunk(0) is None
-    assert not processor._get_chunk_path(0).exists()
+    assert not processor._path_cache.get_chunk_path(0).exists()
 
 
 def test_the_next_request_rerenders_on_a_fresh_processor_and_that_is_cached(processor):
@@ -95,7 +95,7 @@ def test_a_chunk_that_trims_to_nothing_is_not_persisted(processor):
     assert path == ""
     assert audio.shape[0] > 0
     assert processor._lookup_cached_chunk(0) is None
-    assert not processor._get_chunk_path(0).exists()
+    assert not processor._path_cache.get_chunk_path(0).exists()
 
 
 class TestApplyEnhancementReportsFallbacks:

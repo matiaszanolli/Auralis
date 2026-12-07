@@ -360,7 +360,7 @@ def test_processing_preserves_sample_count_per_chunk(processor):
 
     # Load processed chunk
     from auralis.io.unified_loader import load_audio
-    chunk_path = processor._get_chunk_path(chunk_idx)
+    chunk_path = processor._path_cache.get_chunk_path(chunk_idx)
     processed_chunk, _ = load_audio(str(chunk_path))
     processed_samples = len(processed_chunk)
 
@@ -396,7 +396,7 @@ def test_processed_chunks_concatenate_to_correct_duration(processor):
 
     total_samples = 0
     for chunk_idx in range(processor.total_chunks):
-        chunk_path = processor._get_chunk_path(chunk_idx)
+        chunk_path = processor._path_cache.get_chunk_path(chunk_idx)
         chunk_audio, _ = load_audio(str(chunk_path))
         assert chunk_audio is not None, f"Chunk {chunk_idx} should load successfully"
         assert len(chunk_audio) > 0, f"Chunk {chunk_idx} should have audio data"
@@ -533,11 +533,11 @@ def test_level_smoothing_limits_rms_changes(processor):
     processor.process_chunk(1)
 
     # Check RMS history
-    assert len(processor.chunk_rms_history) >= 2, "Should have RMS history for 2 chunks"
+    assert len(processor._level_manager.history) >= 2, "Should have RMS history for 2 chunks"
 
     # Calculate RMS difference between chunks
-    if len(processor.chunk_rms_history) >= 2:
-        rms_diff = abs(processor.chunk_rms_history[1] - processor.chunk_rms_history[0])
+    if len(processor._level_manager.history) >= 2:
+        rms_diff = abs(processor._level_manager.history[1] - processor._level_manager.history[0])
 
         assert rms_diff <= MAX_LEVEL_CHANGE_DB, (
             f"RMS change {rms_diff:.2f} dB exceeds maximum {MAX_LEVEL_CHANGE_DB} dB"
@@ -555,12 +555,12 @@ def test_level_smoothing_tracks_chunk_history(processor):
 
     chunks_processed = min(3, processor.total_chunks)
 
-    assert len(processor.chunk_rms_history) == chunks_processed, (
-        f"RMS history length {len(processor.chunk_rms_history)} doesn't match "
+    assert len(processor._level_manager.history) == chunks_processed, (
+        f"RMS history length {len(processor._level_manager.history)} doesn't match "
         f"chunks processed {chunks_processed}"
     )
-    assert len(processor.chunk_gain_history) == chunks_processed, (
-        f"Gain history length {len(processor.chunk_gain_history)} doesn't match "
+    assert len(processor._level_manager.gain_adjustments) == chunks_processed, (
+        f"Gain history length {len(processor._level_manager.gain_adjustments)} doesn't match "
         f"chunks processed {chunks_processed}"
     )
 
@@ -711,7 +711,7 @@ def test_single_chunk_preserves_exact_duration(short_processor):
     processor.process_chunk(0)
 
     from auralis.io.unified_loader import load_audio
-    chunk_path = processor._get_chunk_path(0)
+    chunk_path = processor._path_cache.get_chunk_path(0)
     processed_chunk, _ = load_audio(str(chunk_path))
 
     processed_duration = len(processed_chunk) / processor.sample_rate

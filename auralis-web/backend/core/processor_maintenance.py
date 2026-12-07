@@ -71,14 +71,3 @@ class ProcessorMaintenanceMixin:
         for processor in dropped:
             processor.close()
         return len(dropped)
-
-    @property
-    def active_processors(self) -> dict[int, Any]:
-        """
-        Get currently active processors for monitoring.
-
-        Returns:
-            Dictionary mapping track_id to processor
-        """
-        with self._lock:
-            return self._active_processors.copy()

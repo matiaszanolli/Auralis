@@ -5,9 +5,8 @@ Chunk Path Resolution + Cache Lookup
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Resolves a chunk's on-disk WAV path and checks the in-memory / on-disk cache
-tiers for it. Extracted from ``ChunkedAudioProcessor`` (#4245): the
-``_get_chunk_path`` / ``_lookup_cached_chunk``
-trio, plus the cache-key-then-store pattern of ``process_chunk``'s cache-write site.
+tiers for it. Extracted from ``ChunkedAudioProcessor`` (#4245): the path and
+lookup pair, plus the cache-key-then-store pattern of ``process_chunk``'s cache-write site.
 
 :copyright: (C) 2024 Auralis Team
 :license: AGPL-3.0-or-later (dual-licensed, see LICENSE / COMMERCIAL_LICENSE.md)

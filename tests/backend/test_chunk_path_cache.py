@@ -2,9 +2,8 @@
 Direct unit tests for core.chunk_path_cache.ChunkPathCache (#4245 extraction)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-``ChunkPathCache`` was extracted from ``ChunkedAudioProcessor``'s
-``_get_chunk_path`` / ``_lookup_cached_chunk`` pair
-plus the cache-key-then-store pattern duplicated at each of its callers'
+``ChunkPathCache`` was extracted from ``ChunkedAudioProcessor``'s path and
+lookup pair, plus the cache-key-then-store pattern duplicated at each of its callers'
 cache-write sites. These tests exercise it directly, with fake/mocked
 collaborators, no ``ChunkedAudioProcessor`` involved.
 """

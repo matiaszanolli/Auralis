@@ -299,10 +299,6 @@ class TestBufferPresetsForTrackHonoursTheEvent:
 
         def _ctor(**kwargs):
             inst = MagicMock()
-            missing = MagicMock()
-            missing.exists.return_value = False
-            inst._get_chunk_path.return_value = missing
-
             async def _process(chunk_idx):
                 processed.append(chunk_idx)
                 cancel_event.set()  # the user stops/seeks while chunk 0 renders
@@ -330,9 +326,7 @@ class TestBufferPresetsForTrackHonoursTheEvent:
         def _ctor(**kwargs):
             built.append(kwargs)
             inst = MagicMock()
-            cached = MagicMock()
-            cached.exists.return_value = True
-            inst._get_chunk_path.return_value = cached
+            inst.process_chunk_safe = AsyncMock(return_value=("/cache/chunk.wav", object()))
             inst.close = MagicMock()
             return inst
 
@@ -356,10 +350,6 @@ class TestBufferPresetsForTrackHonoursTheEvent:
 
         def _ctor(**kwargs):
             inst = MagicMock()
-            missing = MagicMock()
-            missing.exists.return_value = False
-            inst._get_chunk_path.return_value = missing
-
             async def _process(chunk_idx):
                 processed.append(chunk_idx)
                 return (Path(f"/tmp/chunk_{chunk_idx}.wav"), MagicMock())

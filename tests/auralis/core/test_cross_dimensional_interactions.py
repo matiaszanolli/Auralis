@@ -81,7 +81,7 @@ class TestPipelineJournal:
         for stage in stages:
             journal.snapshot(stereo_noise, stage)
 
-        assert len(journal.snapshots) == 5
+        assert len(journal._snapshots) == 5
         for stage in stages:
             snap = journal.get(stage)
             assert snap is not None

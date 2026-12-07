@@ -206,7 +206,7 @@ async def reset_settings(
         await _revoke_folder(deps, folder)
     clear_extra_allowed_directories()
     await _notify_scanner(deps)
-    # #4587: reset_to_defaults() always rewrites every column (unlike the
+    # #4587: a reset always rewrites every column (unlike the
     # partial-update PUT above), so the enhancement fields are always
     # touched here — re-seed/broadcast unconditionally rather than
     # checking payload keys, since there is no payload to check.

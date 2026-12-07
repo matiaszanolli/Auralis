@@ -98,6 +98,10 @@ def adjust_stereo_width(stereo_audio: np.ndarray, width_factor: float) -> np.nda
 
     Uses mid-side processing to adjust the stereo image width.
 
+    The engine does not call this full-band form: it is kept as the reference
+    primitive that defines the width-factor scale
+    :func:`adjust_stereo_width_multiband` is written against (#4503, #6735).
+
     Args:
         stereo_audio: Stereo audio signal [samples, 2]
         width_factor: Width adjustment factor

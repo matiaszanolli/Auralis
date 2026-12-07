@@ -78,7 +78,7 @@ class TestProcessChunkRejectsNonFiniteAudio:
             with pytest.raises(ValueError, match="non-finite"):
                 processor.process_chunk(0)
 
-        assert not processor._get_chunk_path(0).exists(), (
+        assert not processor._path_cache.get_chunk_path(0).exists(), (
             "a non-finite WAV was written to the on-disk cache instead of raising before the write"
         )
 

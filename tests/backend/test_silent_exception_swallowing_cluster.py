@@ -113,11 +113,9 @@ async def test_proactive_buffer_processor_close_failure_logs_debug(caplog):
 
     processor = Mock()
     processor.close = Mock(side_effect=RuntimeError("close failed"))
-    # Every chunk reports as already-cached so the loop skips straight to
-    # the finally block without needing a real DSP pipeline.
-    cached_path = Mock()
-    cached_path.exists.return_value = True
-    processor._get_chunk_path = Mock(return_value=cached_path)
+    # Rendering returns at once, so no real DSP pipeline is needed to reach
+    # the finally block.
+    processor.process_chunk_safe = AsyncMock(return_value=("/cache/chunk.wav", object()))
 
     with (
         caplog.at_level(logging.DEBUG, logger="core.proactive_buffer"),
