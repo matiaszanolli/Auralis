@@ -8,12 +8,6 @@ Library router response models (split from library.py, #5832).
 from pydantic import BaseModel, Field
 
 
-class RefreshReferencesResponse(BaseModel):
-    """Result of rebuilding the mastering reference cloud (#3479)."""
-    cleared: int = Field(description="Existing is_reference flags cleared")
-    selected: int = Field(description="Fingerprints newly flagged as references")
-
-
 class LibraryStatsResponse(BaseModel):
     """Library-wide statistics (`StatsRepository.get_library_stats`).
 

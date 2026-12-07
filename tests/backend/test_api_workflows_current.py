@@ -174,11 +174,3 @@ def test_enhancement_settings_round_trip_and_reject_unknown_presets(client):
     assert client.get("/api/player/enhancement/status").json()["preset"] == "adaptive"
 
     _write(client, "post", "/api/player/enhancement/intensity", json={"intensity": status["intensity"]})
-
-
-def test_supported_audio_formats_are_advertised(client):
-    formats = client.get("/api/audio/formats").json()
-
-    assert ".wav" in formats["input_formats"]
-    assert ".flac" in formats["output_formats"]
-    assert 44100 in formats["sample_rates"]

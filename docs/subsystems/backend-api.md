@@ -122,14 +122,14 @@ blocks, not at module top. A module-level import would raise before the guard an
 Do not hoist them. The similarity family is three separate `try` blocks so one broken import does
 not drop the others.
 
-Twenty routers, 95 HTTP routes and one WebSocket route. Inline-path routers spell the full path
+Twenty routers, 92 HTTP routes and one WebSocket route. Inline-path routers spell the full path
 in each route; the four marked *prefix* use `APIRouter(prefix=...)`.
 
 | Router (`routers/`) | Routes |
 |---|---|
 | `player.py` (+ `player_playback.py`, `player_queue.py`) | `/api/player/`: `status`, `load`, `seek`, `volume`, `next`, `previous`, `queue` (GET, POST), `queue/{index}` (DELETE), `queue/reorder`, `queue/clear`, `queue/add-track`, `queue/add-tracks`, `queue/move`, `queue/shuffle`, `queue/repeat` |
 | `enhancement.py` | `/api/player/enhancement/{toggle,preset,intensity,status}` |
-| `library.py` | `/api/library/{stats,reset,refresh-references}` |
+| `library.py` | `/api/library/{stats,reset}` |
 | `tracks.py` | `/api/library/tracks`, `.../favorites`, `.../{track_id}`, `.../{track_id}/favorite` (POST, DELETE), `.../{track_id}/lyrics` |
 | `albums.py` | `/api/albums`, `/api/albums/fingerprints`, `/api/albums/{id}`, `.../tracks`, `.../fingerprint` |
 | `artists.py` | `/api/artists`, `/api/artists/{id}`, `.../tracks` |
@@ -138,7 +138,7 @@ in each route; the four marked *prefix* use `APIRouter(prefix=...)`.
 | `fingerprint_status.py` | `GET /api/library/fingerprints/status`, `GET /api/tracks/{id}/fingerprint` |
 | `metadata.py` | `/api/metadata/tracks/{id}` (GET, PUT), `.../fields`, `POST /api/metadata/batch` |
 | `artwork.py` | `/api/albums/{id}/artwork` (GET, DELETE), `.../extract`, `.../download` |
-| `files.py` | `POST /api/files/upload`, `GET /api/audio/formats` |
+| `files.py` | `POST /api/files/upload` |
 | `settings.py` | `GET/PUT /api/settings`, `POST /api/settings/scan-folders`, `.../scan-folders/delete`, `.../reset` |
 | `processing_api.py` *prefix* `/api/processing` | `process`, `upload-and-process`, `job/{id}`, `job/{id}/download`, `job/{id}/cancel`, `jobs`, `jobs/cleanup`, `queue/status`, `presets`, `parameters` |
 | `cache_streamlined.py` *prefix* `/api/cache` | `stats`, `track/{id}/status`, `track/{id}` (DELETE), `clear`, `health` |
@@ -160,6 +160,21 @@ database up) and `fingerprint_engine_available` (the Rust extractor imports). `/
 503 with the same body; it echoes `AURALIS_LAUNCH_ID` as `X-Auralis-Launch-Id` so a supervisor can
 tell its own child from a stray server that won the port race. `/api/version` returns
 `auralis/version.py` plus the database schema version.
+
+### Routes for external clients
+
+The shipped app calls none of these. They are kept on purpose for scripts and other local
+clients (#6742), so each stays covered by its own contract tests.
+
+| Route | Contract tests |
+|---|---|
+| `POST /api/processing/process`, `upload-and-process` | `tests/backend/test_processing_api.py`, `tests/backend/test_queue_backpressure_real_engine_5964.py` |
+| `/api/processing/job/{id}`, `job/{id}/download`, `job/{id}/cancel` | `tests/backend/test_processing_api.py` |
+| `/api/processing/jobs`, `jobs/cleanup`, `queue/status`, `presets` | `tests/backend/test_processing_api.py` |
+| `GET /api/processing/parameters` | `tests/backend/test_processing_parameters.py` |
+| `POST /api/files/upload` | `tests/backend/test_files_router_handler_seam_4670.py`, `tests/backend/test_upload_file_count_cap.py` |
+
+---
 
 ## 4. WebSocket and streaming
 

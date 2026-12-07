@@ -80,7 +80,7 @@ class TestRealRoutesStillResolve:
     """The catch-all must not shadow anything — it is registered last."""
 
     def test_existing_get_route_is_untouched(self, client):
-        response = client.get("/api/audio/formats")
+        response = client.get("/api/health")
         assert response.status_code == 200, (
             "the /api catch-all shadowed a real GET route — it must be "
             "registered after every router"
@@ -88,6 +88,6 @@ class TestRealRoutesStillResolve:
 
     def test_catch_all_does_not_claim_every_method(self, client):
         """A GET-only route must not report POST as allowed."""
-        response = client.get("/api/audio/formats")
+        response = client.get("/api/health")
         assert response.status_code == 200
         assert "allow" not in {k.lower() for k in response.headers}

@@ -5,15 +5,13 @@ Verifies that:
 - files.py no longer registers POST /api/library/scan
 - library.py is the sole owner of POST /api/library/scan
 - The endpoint accepts both single and multiple directory lists (via schemas.LibraryScanRequest)
-- files.py still exposes POST /api/files/upload and GET /api/audio/formats
+- files.py still exposes POST /api/files/upload
 """
 
 import ast
 import sys
 from pathlib import Path
-from unittest.mock import MagicMock
 
-import pytest
 
 BACKEND = Path(__file__).parent.parent.parent / "auralis-web" / "backend"
 FILES_PY = BACKEND / "routers" / "files.py"
@@ -93,15 +91,6 @@ def test_files_router_retains_upload_endpoint():
     routes = _registered_route_paths(tree)
     assert "/api/files/upload" in routes, (
         "POST /api/files/upload must remain in files.py"
-    )
-
-
-def test_files_router_retains_formats_endpoint():
-    """GET /api/audio/formats must still be present in files.py."""
-    tree = _parse_files_py()
-    routes = _registered_route_paths(tree)
-    assert "/api/audio/formats" in routes, (
-        "GET /api/audio/formats must remain in files.py"
     )
 
 

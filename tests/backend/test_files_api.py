@@ -7,7 +7,6 @@ Tests for file operations: directory scanning, uploads, and format queries.
 Coverage:
 - POST /api/library/scan - Scan directory for audio files
 - POST /api/files/upload - Upload audio files
-- GET /api/audio/formats - Get supported audio formats
 
 Security:
 - Path traversal prevention
@@ -297,80 +296,6 @@ class TestUploadFiles:
         assert response.status_code == 405
 
 
-class TestGetSupportedFormats:
-    """Test GET /api/audio/formats"""
-
-    def test_get_supported_formats(self, client):
-        """Test getting supported audio formats"""
-        response = client.get("/api/audio/formats")
-
-        assert response.status_code == 200
-        data = response.json()
-
-        # Check structure
-        assert "input_formats" in data
-        assert "output_formats" in data
-        assert "sample_rates" in data
-        assert "bit_depths" in data
-
-    def test_supported_formats_input(self, client):
-        """Test that input formats include common formats"""
-        response = client.get("/api/audio/formats")
-        data = response.json()
-
-        input_formats = data["input_formats"]
-
-        # Should support common formats
-        assert ".mp3" in input_formats
-        assert ".wav" in input_formats
-        assert ".flac" in input_formats
-
-    def test_supported_formats_output(self, client):
-        """Test that output formats are valid"""
-        response = client.get("/api/audio/formats")
-        data = response.json()
-
-        output_formats = data["output_formats"]
-
-        # Common output formats
-        assert ".wav" in output_formats
-        assert ".flac" in output_formats
-
-    def test_supported_sample_rates(self, client):
-        """Test that sample rates include standard rates"""
-        response = client.get("/api/audio/formats")
-        data = response.json()
-
-        sample_rates = data["sample_rates"]
-
-        # Standard sample rates
-        assert 44100 in sample_rates
-        assert 48000 in sample_rates
-
-    def test_supported_bit_depths(self, client):
-        """Test that bit depths include standard depths"""
-        response = client.get("/api/audio/formats")
-        data = response.json()
-
-        bit_depths = data["bit_depths"]
-
-        # Standard bit depths
-        assert 16 in bit_depths
-        assert 24 in bit_depths
-
-    def test_formats_accepts_get_only(self, client):
-        """Test that formats endpoint only accepts GET"""
-        response = client.post("/api/audio/formats")
-        assert response.status_code == 405
-
-    def test_formats_consistency(self, client):
-        """Test that multiple calls return consistent results"""
-        response1 = client.get("/api/audio/formats")
-        response2 = client.get("/api/audio/formats")
-
-        assert response1.json() == response2.json()
-
-
 class TestFilesSecurityValidation:
     """Security-focused tests for files endpoints"""
 
@@ -472,7 +397,6 @@ class TestUploadPermanentStorage:
         If the handler still passes temp_path to add_track, this test fails
         because temp paths start with the OS temp prefix (e.g. /tmp).
         """
-        import numpy as np
 
         mock_load.return_value = {'sample_rate': 44100, 'channels': 2, 'duration_seconds': 1.0}
         # The handler's actual DB call is repos.tracks.add via get_repository_factory
@@ -513,7 +437,6 @@ class TestUploadPermanentStorage:
         shutil.move removes the source (temp) file atomically; the finally
         block's unlink(missing_ok=True) must not raise even though it's gone.
         """
-        import numpy as np
 
         mock_load.return_value = {'sample_rate': 44100, 'channels': 2, 'duration_seconds': 1.0}
         mock_lib_obj = Mock()
@@ -553,7 +476,6 @@ class TestUploadPermanentStorage:
         This is the atomicity guarantee: a broken file-system state should not
         result in a DB record pointing to a non-existent file.
         """
-        import numpy as np
 
         mock_load.return_value = {'sample_rate': 44100, 'channels': 2, 'duration_seconds': 1.0}
         mock_lib_obj = Mock()
@@ -590,7 +512,6 @@ class TestUploadPermanentStorage:
         file that actually exists so playback can start immediately.
         """
         import shutil as _shutil
-        import numpy as np
 
         mock_load.return_value = {'sample_rate': 44100, 'channels': 2, 'duration_seconds': 1.0}
         # The handler's actual DB call is repos.tracks.add via get_repository_factory
@@ -623,68 +544,3 @@ class TestUploadPermanentStorage:
         assert permanent_file.exists(), (
             "Permanent file does not exist — uploaded track would be unplayable (issue #2392)"
         )
-
-
-class TestFilesIntegration:
-    """Integration tests for files endpoints"""
-
-    def test_get_formats_before_upload(self, client):
-        """Test getting formats before attempting upload"""
-        # Get supported formats
-        formats_response = client.get("/api/audio/formats")
-        assert formats_response.status_code == 200
-
-        formats = formats_response.json()
-
-        # Verify upload validates against these formats
-        # (Actual upload would require mocked library)
-        assert len(formats["input_formats"]) > 0
-
-    def test_scan_and_formats_consistency(self, client):
-        """Test that scan and formats endpoints are consistent"""
-        formats_response = client.get("/api/audio/formats")
-        assert formats_response.status_code == 200
-
-        # Both endpoints should be available if service is running
-        # This tests that the service is consistently configured
-        assert formats_response.json() is not None
-
-
-class TestSupportedFormatsSourceOfTruth:
-    """GET /api/audio/formats is derived, not hand-typed (#4768)."""
-
-    def test_input_formats_match_the_decoder_source_of_truth(self, client):
-        from auralis.io.formats import SUPPORTED_FORMATS
-
-        data = client.get("/api/audio/formats").json()
-        assert data["input_formats"] == sorted(SUPPORTED_FORMATS)
-        # The five the literal used to omit.
-        for ext in (".aiff", ".aif", ".au", ".wma", ".opus"):
-            assert ext in data["input_formats"]
-
-    def test_output_options_match_what_processing_settings_accepts(self, client):
-        from typing import get_args
-
-        from routers.processing_api import ProcessingSettings
-
-        data = client.get("/api/audio/formats").json()
-        fields = ProcessingSettings.model_fields
-        assert data["output_formats"] == sorted(
-            f".{f}" for f in get_args(fields["output_format"].annotation)
-        )
-        assert data["bit_depths"] == sorted(get_args(fields["bit_depth"].annotation))
-
-    def test_no_output_options_when_the_processing_router_cannot_import(self, client, monkeypatch):
-        """routes.py tolerates processing_api failing to import; the formats
-        endpoint must then report no output options rather than 500."""
-        import sys
-
-        monkeypatch.setitem(sys.modules, "routers.processing_api", None)
-        resp = client.get("/api/audio/formats")
-
-        assert resp.status_code == 200
-        data = resp.json()
-        assert data["output_formats"] == []
-        assert data["bit_depths"] == []
-        assert ".wav" in data["input_formats"]
-

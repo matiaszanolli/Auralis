@@ -51,7 +51,6 @@ _CASES: list[tuple[str, Callable[[], Any], set[tuple[str, tuple[str, ...]]]]] = 
         ("/api/artists/{artist_id}/tracks", ("GET",)),
     }),
     ("library", lambda: create_library_router(_none), {
-        ("/api/library/refresh-references", ("POST",)),
         ("/api/library/reset", ("POST",)),
         ("/api/library/stats", ("GET",)),
     }),

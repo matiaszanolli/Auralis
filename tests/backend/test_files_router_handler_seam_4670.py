@@ -22,7 +22,6 @@ from fastapi import HTTPException, UploadFile
 sys.path.insert(0, str(Path(__file__).parent.parent.parent / "auralis-web" / "backend"))
 
 from routers.files import (  # noqa: E402
-    get_supported_formats,
     upload_files,
 )
 from routers.files_upload import _MAX_UPLOAD_FILES  # noqa: E402
@@ -32,15 +31,6 @@ pytestmark = pytest.mark.asyncio
 
 def _upload(name: str, data: bytes) -> UploadFile:
     return UploadFile(filename=name, file=io.BytesIO(data))
-
-
-async def test_get_supported_formats_callable_with_no_dependencies_at_all():
-    """No router, no _FilesDeps, no app -- just the handler."""
-    result = await get_supported_formats()
-
-    assert ".flac" in result["input_formats"]
-    assert 44100 in result["sample_rates"]
-    assert result["bit_depths"] == [16, 24, 32]
 
 
 async def test_upload_files_callable_with_a_bare_stub_repo_provider():

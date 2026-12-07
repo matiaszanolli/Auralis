@@ -36,11 +36,3 @@ class UploadResultResponse(BaseModel):
         default_factory=list,
         description="One entry per uploaded file, in request order",
     )
-
-
-class SupportedFormatsResponse(BaseModel):
-    """Audio formats, sample rates, and bit depths the backend accepts."""
-    input_formats: list[str] = Field(description="Accepted input file extensions")
-    output_formats: list[str] = Field(description="Available output file extensions")
-    sample_rates: list[int] = Field(description="Supported sample rates in Hz")
-    bit_depths: list[int] = Field(description="Supported bit depths")

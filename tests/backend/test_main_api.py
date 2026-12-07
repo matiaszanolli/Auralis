@@ -246,55 +246,6 @@ class TestLibraryEndpoints:
             assert response.status_code == 503
 
 
-class TestAudioFormats:
-    """Test audio format endpoints"""
-
-    def test_get_supported_formats(self, client):
-        """Test getting supported audio formats"""
-        response = client.get("/api/audio/formats")
-
-        assert response.status_code == 200
-        data = response.json()
-
-        assert "input_formats" in data
-        assert "output_formats" in data
-        assert "sample_rates" in data
-        assert "bit_depths" in data
-
-        # Check specific formats
-        assert ".wav" in data["input_formats"]
-        assert ".mp3" in data["input_formats"]
-        assert ".flac" in data["input_formats"]
-
-    def test_supported_output_formats(self, client):
-        """Test output formats include common types"""
-        response = client.get("/api/audio/formats")
-        data = response.json()
-
-        output_formats = data["output_formats"]
-        assert ".wav" in output_formats
-        assert ".flac" in output_formats
-        assert ".mp3" not in output_formats  # not writable by the save pipeline (#5969)
-
-    def test_supported_sample_rates(self, client):
-        """Test sample rates include standard values"""
-        response = client.get("/api/audio/formats")
-        data = response.json()
-
-        sample_rates = data["sample_rates"]
-        assert 44100 in sample_rates
-        assert 48000 in sample_rates
-
-    def test_supported_bit_depths(self, client):
-        """Test bit depths include standard values"""
-        response = client.get("/api/audio/formats")
-        data = response.json()
-
-        bit_depths = data["bit_depths"]
-        assert 16 in bit_depths
-        assert 24 in bit_depths
-
-
 class TestFileUpload:
     """Test file upload endpoints"""
 
@@ -770,16 +721,6 @@ class TestStaticFileServing:
 
 class TestIntegrationFlows:
     """Test integration workflows"""
-
-    def test_health_to_formats_flow(self, client):
-        """Test typical API flow: health check then get formats"""
-        # Check health
-        health_response = client.get("/api/health")
-        assert health_response.status_code == 200
-
-        # Get formats
-        formats_response = client.get("/api/audio/formats")
-        assert formats_response.status_code == 200
 
     def test_processing_workflow_endpoints_exist(self, client):
         """Test that processing workflow endpoints exist"""
@@ -1640,4 +1581,3 @@ if __name__ == "__main__":
 # Phase 5C.2: Dual-Mode Backend Testing Patterns
 # ============================================================
 # Following the same pattern as Phase 5C.1 API tests.
-

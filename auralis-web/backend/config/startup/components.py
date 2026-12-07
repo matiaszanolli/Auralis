@@ -109,8 +109,7 @@ def _register_scan_folders(globals_dict: dict[str, Any]) -> None:
 def _init_reference_cloud_refresh(globals_dict: dict[str, Any]) -> Callable[..., None]:
     """Create and wire the shared reference-cloud refresh closure (#3479).
 
-    Invoked by scanner end-of-run and fingerprint-queue drain hooks (and
-    the REST refresh endpoint). The seeder is idempotent and reads
+    Invoked by scanner end-of-run and fingerprint-queue drain hooks. The seeder is idempotent and reads
     existing fingerprint rows — no audio I/O — so calling it from
     multiple producers is safe. Returns the closure so the caller can
     also hand it to the auto-scanner as its on_scan_complete callback.

@@ -33,7 +33,7 @@ class ProcessingSettings(BaseModel):
     # libsndfile and fail deep inside the save step as a generic job
     # failure, not a 422 at submit time.
     # No "mp3": MP3 has no PCM subtype, so the save pipeline can never write it. It used to be
-    # listed here and then rejected by the validator below, so /api/audio/formats and the OpenAPI
+    # listed here and then rejected by the validator below, so the OpenAPI
     # schema advertised a value no request could use (#5969).
     output_format: Literal["wav", "flac"] = "wav"
     bit_depth: BitDepth = 16

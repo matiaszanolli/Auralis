@@ -6,7 +6,6 @@ Handles file operations: file uploads and supported format queries.
 
 Endpoints:
 - POST /api/files/upload - Upload audio files
-- GET /api/audio/formats - Get supported audio formats
 
 Note: POST /api/library/scan is handled exclusively by routers/library.py
 which supports multiple directories, recursive scanning, and progress callbacks
@@ -29,7 +28,7 @@ from fastapi import APIRouter, Depends
 # bounds how many files one multipart request may carry so a single request can't
 # monopolise the backend / bloat the DB (#4349); MAX_UPLOAD_BYTES is the per-file
 # byte cap enforced at the read site below.
-from .files_models import SupportedFormatsResponse, UploadResultResponse
+from .files_models import UploadResultResponse
 from .files_deps import _repo_deps
 from .files_upload import (
     upload_files,
@@ -60,49 +59,6 @@ logger = logging.getLogger(__name__)
 # ============================================================================
 
 
-async def get_supported_formats() -> dict[str, Any]:
-    """
-    Get supported audio formats.
-
-    Returns information about supported input/output formats,
-    sample rates, and bit depths.
-
-    Returns:
-        dict: Supported formats, sample rates, and bit depths
-    """
-    # #4768: these used to be hand-typed literals that had drifted — input
-    # omitted .aiff/.aif/.au/.wma/.opus, all of which the upload validator in
-    # this same file accepts. Derive each list from what actually enforces it.
-    from typing import get_args
-
-    from auralis.io.formats import SUPPORTED_FORMATS
-
-    # What ProcessingSettings will accept for a processing job. Not every
-    # (format, bit_depth) pair is valid — its model validator rejects the ones
-    # libsndfile cannot write — so these are the options, not a matrix.
-    #
-    # routes.py treats the processing router as optional and tolerates it
-    # failing to import. When it cannot, no processing job can be submitted,
-    # so the truthful answer is "no output formats", not a crash here.
-    try:
-        from routers.processing_api import ProcessingSettings
-    except Exception:
-        output_formats: list[str] = []
-        bit_depths: list[int] = []
-    else:
-        fields = ProcessingSettings.model_fields
-        output_formats = sorted(f".{fmt}" for fmt in get_args(fields["output_format"].annotation))
-        bit_depths = sorted(get_args(fields["bit_depth"].annotation))
-
-    return {
-        # The decoder's single source of truth (#4109), same set upload uses.
-        "input_formats": sorted(SUPPORTED_FORMATS),
-        "output_formats": output_formats,
-        "sample_rates": [44100, 48000, 88200, 96000, 192000],
-        "bit_depths": bit_depths,
-    }
-
-
 def create_files_router(
     get_repository_factory: Callable[[], Any] | None = None
 ) -> APIRouter:
@@ -124,6 +80,5 @@ def create_files_router(
     )
 
     router.add_api_route("/api/files/upload", upload_files, methods=["POST"], response_model=UploadResultResponse)
-    router.add_api_route("/api/audio/formats", get_supported_formats, methods=["GET"], response_model=SupportedFormatsResponse)
 
     return router

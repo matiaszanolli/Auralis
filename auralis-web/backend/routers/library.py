@@ -9,7 +9,6 @@ and admin (reset). Track, scan, and fingerprint domains are in dedicated routers
 - routers/fingerprint_status.py (fingerprint status and per-track lookup)
 
 Endpoints:
-- POST /api/library/refresh-references   - Rebuild mastering reference cloud
 - GET  /api/library/stats                - Library statistics
 - POST /api/library/reset                - Destructive full library reset
 
@@ -36,27 +35,9 @@ from .library_deps import _LibraryDeps, _deps, _get_deps  # noqa: F401
 from .library_models import (  # noqa: F401
     LibraryResetResponse,
     LibraryStatsResponse,
-    RefreshReferencesResponse,
 )
 
 logger = logging.getLogger(__name__)
-
-
-@with_error_handling("refresh reference cloud")
-async def refresh_reference_cloud(
-    deps: _LibraryDeps = Depends(_get_deps),
-) -> dict[str, Any]:
-    """#3479: rebuild the mastering reference cloud from current library state.
-
-    Clears all existing ``is_reference`` flags, scores every fingerprint
-    against the seeder thresholds, and flags the top-N candidates.
-    Safe to call repeatedly — the seeder is idempotent and does no audio I/O.
-    """
-    from auralis.learning.reference_seeder import refresh_cloud
-    factory = require_repository_factory(deps.get_repository_factory)
-    cleared, selected = await asyncio.to_thread(refresh_cloud, factory.fingerprints)
-    logger.info(f"🎯 Reference cloud refresh (manual): cleared {cleared}, selected {selected}")
-    return {"cleared": cleared, "selected": selected}
 
 
 @with_error_handling("get library stats")
@@ -202,12 +183,6 @@ def create_library_router(
         get_library_database,
     )
     router = APIRouter(tags=["library"], dependencies=[Depends(_deps.bind(deps))])
-    router.add_api_route(
-        "/api/library/refresh-references",
-        refresh_reference_cloud,
-        methods=["POST"],
-        response_model=RefreshReferencesResponse,
-    )
     router.add_api_route(
         "/api/library/stats",
         get_library_stats,
