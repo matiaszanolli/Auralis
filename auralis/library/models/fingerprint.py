@@ -13,6 +13,7 @@ from typing import Any
 from sqlalchemy import Boolean, Float, ForeignKey, Index, Integer, LargeBinary, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from ...analysis.fingerprint.schema import DIMENSION_NAMES
 from .base import Base, TimestampMixin
 from .track import Track
 
@@ -195,42 +196,9 @@ class TrackFingerprint(Base, TimestampMixin):
         """Convert fingerprint to 25D vector for distance calculations.
 
         Returns:
-            List of 25 float values in fixed order
+            List of 25 float values in schema (DIMENSION_NAMES) order
         """
-        return [
-            # Frequency (7D)
-            self.sub_bass_pct,
-            self.bass_pct,
-            self.low_mid_pct,
-            self.mid_pct,
-            self.upper_mid_pct,
-            self.presence_pct,
-            self.air_pct,
-            # Dynamics (3D)
-            self.lufs,
-            self.crest_db,
-            self.bass_mid_ratio,
-            # Temporal (4D)
-            self.tempo_bpm,
-            self.rhythm_stability,
-            self.transient_density,
-            self.silence_ratio,
-            # Spectral (3D)
-            self.spectral_centroid,
-            self.spectral_rolloff,
-            self.spectral_flatness,
-            # Harmonic (3D)
-            self.harmonic_ratio,
-            self.pitch_stability,
-            self.chroma_energy,
-            # Variation (3D)
-            self.dynamic_range_variation,
-            self.loudness_variation_std,
-            self.peak_consistency,
-            # Stereo (2D)
-            self.stereo_width,
-            self.phase_correlation,
-        ]
+        return [getattr(self, name) for name in DIMENSION_NAMES]
 
 
 class SimilarityGraph(Base, TimestampMixin):

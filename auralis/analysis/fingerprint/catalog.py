@@ -8,7 +8,7 @@ from types import TracebackType
 from typing import Any, Self
 
 from auralis.__version__ import FINGERPRINT_ALGORITHM_VERSION
-from auralis.analysis.fingerprint.schema import DIMENSION_SCHEMA
+from auralis.analysis.fingerprint.schema import DIMENSION_NAMES
 from auralis.analysis.fingerprint.windows import (
     FINGERPRINT_BODY_POSITION,
     FINGERPRINT_BODY_WINDOW_S,
@@ -31,7 +31,6 @@ SAMPLING_STRATEGY = (
     f"longer=body-{_pct(FINGERPRINT_BODY_POSITION)}-{FINGERPRINT_BODY_WINDOW_S:g}s"
     f"+probes-{'-'.join(_pct(p) for p in FINGERPRINT_PROBE_POSITIONS)}-{FINGERPRINT_PROBE_WINDOW_S:g}s"
 )
-DIMENSION_NAMES = tuple(DIMENSION_SCHEMA)
 
 
 def discover_audio_files(source: Path, *, recursive: bool = True) -> list[Path]:

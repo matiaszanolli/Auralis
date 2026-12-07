@@ -7,9 +7,19 @@ TrackFingerprint.to_vector()), so adding or reordering a dimension meant hand ed
 with no failing test.
 """
 
+import sys
+from pathlib import Path
+from unittest.mock import MagicMock
+
+import numpy as np
 import pytest
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "auralis-web" / "backend"))
+
+from core.fingerprint_loading import load_from_database  # noqa: E402
+
 from auralis.analysis.fingerprint import fingerprint_service, windowed_compute
+from auralis.analysis.fingerprint.dimension_weights import DimensionWeights
 from auralis.analysis.fingerprint.metrics.constants import FINGERPRINT_DIMENSION_NAMES
 from auralis.analysis.fingerprint.normalizer import FingerprintNormalizer
 from auralis.analysis.fingerprint.schema import (
@@ -19,7 +29,9 @@ from auralis.analysis.fingerprint.schema import (
     band_pct_valid,
 )
 from auralis.core.processing.target_derivation import TARGET_FEATURES
+from auralis.core.utils.fingerprint_unpacker import FINGERPRINT_DEFAULTS, FingerprintUnpacker
 from auralis.learning.reference_seeder import BAND_FIELDS
+from auralis.library.models import TrackFingerprint
 
 
 def test_schema_names_are_the_schema_keys_in_order() -> None:
@@ -73,3 +85,41 @@ def test_there_is_one_band_check_and_no_dead_copy() -> None:
     assert not hasattr(windowed_compute, '_band_pct_valid')
     assert not hasattr(windowed_compute, '_BAND_PCT_KEYS')
     assert fingerprint_service.band_pct_valid is band_pct_valid
+
+
+class TestValueBearingSitesFollowTheSchema:
+    """The sites that carry values, not just names (#6744). Distinct values per
+    dimension, so a swapped or missing one cannot cancel out."""
+
+    VALUES = {name: float(position + 1) for position, name in enumerate(DIMENSION_NAMES)}
+
+    def test_to_vector_is_in_schema_order(self) -> None:
+        row = TrackFingerprint(**self.VALUES)
+
+        assert row.to_vector() == [self.VALUES[name] for name in DIMENSION_NAMES]
+
+    def test_weight_array_is_in_schema_order(self) -> None:
+        array = DimensionWeights(**self.VALUES).to_array()
+
+        expected = np.array([self.VALUES[name] for name in DIMENSION_NAMES])
+        np.testing.assert_allclose(array, expected / expected.sum(), rtol=1e-6)
+
+    def test_unpacker_returns_every_dimension_in_schema_order(self) -> None:
+        unpacker = FingerprintUnpacker.from_dict(dict(self.VALUES))
+
+        assert list(unpacker.as_dict().items()) == [(n, self.VALUES[n]) for n in DIMENSION_NAMES]
+
+    def test_unpacker_exposes_only_schema_dimensions(self) -> None:
+        unpacker = FingerprintUnpacker.from_dict({})
+
+        assert unpacker.air_pct == FINGERPRINT_DEFAULTS["air_pct"]
+        with pytest.raises(AttributeError):
+            unpacker.spectral_centroid_hz  # a defaults entry, not a dimension
+
+    def test_database_load_returns_every_dimension(self) -> None:
+        repository = MagicMock()
+        repository.get_by_track_id.return_value = TrackFingerprint(track_id=1, **self.VALUES)
+
+        fingerprint = load_from_database(lambda: repository, 1)
+
+        assert fingerprint == self.VALUES

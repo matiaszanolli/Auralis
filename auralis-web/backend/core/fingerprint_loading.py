@@ -17,6 +17,7 @@ from typing import Any
 from auralis.__version__ import FINGERPRINT_ALGORITHM_VERSION
 from auralis.analysis.fingerprint import AudioFingerprintAnalyzer, FingerprintStorage
 from auralis.analysis.fingerprint.audio_fingerprint_analyzer import FingerprintUnavailable
+from auralis.analysis.fingerprint.schema import DIMENSION_NAMES
 from auralis.analysis.fingerprint.windows import FINGERPRINT_SAMPLE_RATE
 from auralis.library.repositories.track_audio_change import _audio_changed
 from mutagen import File as MutagenFile
@@ -101,33 +102,7 @@ def load_from_database(
 
         if fp_record:
             # Convert the TrackFingerprint row's 25 columns to the dict shape
-            fp_dict = {
-                'sub_bass_pct': fp_record.sub_bass_pct,
-                'bass_pct': fp_record.bass_pct,
-                'low_mid_pct': fp_record.low_mid_pct,
-                'mid_pct': fp_record.mid_pct,
-                'upper_mid_pct': fp_record.upper_mid_pct,
-                'presence_pct': fp_record.presence_pct,
-                'air_pct': fp_record.air_pct,
-                'lufs': fp_record.lufs,
-                'crest_db': fp_record.crest_db,
-                'bass_mid_ratio': fp_record.bass_mid_ratio,
-                'tempo_bpm': fp_record.tempo_bpm,
-                'rhythm_stability': fp_record.rhythm_stability,
-                'transient_density': fp_record.transient_density,
-                'silence_ratio': fp_record.silence_ratio,
-                'spectral_centroid': fp_record.spectral_centroid,
-                'spectral_rolloff': fp_record.spectral_rolloff,
-                'spectral_flatness': fp_record.spectral_flatness,
-                'harmonic_ratio': fp_record.harmonic_ratio,
-                'pitch_stability': fp_record.pitch_stability,
-                'chroma_energy': fp_record.chroma_energy,
-                'dynamic_range_variation': fp_record.dynamic_range_variation,
-                'loudness_variation_std': fp_record.loudness_variation_std,
-                'peak_consistency': fp_record.peak_consistency,
-                'stereo_width': fp_record.stereo_width,
-                'phase_correlation': fp_record.phase_correlation,
-            }
+            fp_dict = {name: getattr(fp_record, name) for name in DIMENSION_NAMES}
 
             # Return the 25D dict itself — the same shape Tier 2 (.25d file)
             # and Tier 3 (extract) return and that

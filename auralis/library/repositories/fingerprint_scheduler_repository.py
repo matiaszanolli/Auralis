@@ -18,6 +18,7 @@ from sqlalchemy.engine import CursorResult
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from ...analysis.fingerprint.schema import DIMENSION_NAMES
 from ...utils.logging import debug
 from .fingerprint_shared import PLACEHOLDER_LUFS_SENTINEL
 from ...__version__ import FINGERPRINT_ALGORITHM_VERSION
@@ -149,18 +150,12 @@ class FingerprintSchedulerRepository(BaseRepository):
                 # Minimal initialization — only required fields set, rest will be
                 # overwritten during upsert.
                 try:
+                    # Every dimension zeroed (overwritten by the upsert), LUFS marked.
+                    zeroed = dict.fromkeys(DIMENSION_NAMES, 0.0)
+                    zeroed['lufs'] = PLACEHOLDER_LUFS_SENTINEL
                     placeholder = TrackFingerprint(
                         track_id=track_id,
-                        # Initialize all 25 dimensions with zeros (will be overwritten)
-                        sub_bass_pct=0.0, bass_pct=0.0, low_mid_pct=0.0, mid_pct=0.0,
-                        upper_mid_pct=0.0, presence_pct=0.0, air_pct=0.0,
-                        lufs=PLACEHOLDER_LUFS_SENTINEL, crest_db=0.0,
-                        bass_mid_ratio=0.0,
-                        tempo_bpm=0.0, rhythm_stability=0.0, transient_density=0.0, silence_ratio=0.0,
-                        spectral_centroid=0.0, spectral_rolloff=0.0, spectral_flatness=0.0,
-                        harmonic_ratio=0.0, pitch_stability=0.0, chroma_energy=0.0,
-                        dynamic_range_variation=0.0, loudness_variation_std=0.0, peak_consistency=0.0,
-                        stereo_width=0.0, phase_correlation=0.0,
+                        **zeroed,
                         fingerprint_version=FINGERPRINT_ALGORITHM_VERSION,
                     )
                     session.add(placeholder)

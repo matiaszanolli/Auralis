@@ -13,6 +13,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from .schema import DIMENSION_NAMES
+
 
 @dataclass
 class DimensionWeights:
@@ -73,40 +75,7 @@ class DimensionWeights:
         Returns:
             25-element array of weights (normalized to sum=1.0)
         """
-        weights = np.array([
-            # Frequency (7D)
-            self.sub_bass_pct,
-            self.bass_pct,
-            self.low_mid_pct,
-            self.mid_pct,
-            self.upper_mid_pct,
-            self.presence_pct,
-            self.air_pct,
-            # Dynamics (3D)
-            self.lufs,
-            self.crest_db,
-            self.bass_mid_ratio,
-            # Temporal (4D)
-            self.tempo_bpm,
-            self.rhythm_stability,
-            self.transient_density,
-            self.silence_ratio,
-            # Spectral (3D)
-            self.spectral_centroid,
-            self.spectral_rolloff,
-            self.spectral_flatness,
-            # Harmonic (3D)
-            self.harmonic_ratio,
-            self.pitch_stability,
-            self.chroma_energy,
-            # Variation (3D)
-            self.dynamic_range_variation,
-            self.loudness_variation_std,
-            self.peak_consistency,
-            # Stereo (2D)
-            self.stereo_width,
-            self.phase_correlation,
-        ], dtype=np.float32)
+        weights = np.array([getattr(self, name) for name in DIMENSION_NAMES], dtype=np.float32)
 
         # Normalize to sum=1.0
         return np.asarray(weights / weights.sum(), dtype=np.float32)

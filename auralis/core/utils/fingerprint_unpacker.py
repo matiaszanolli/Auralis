@@ -14,6 +14,7 @@ with centralized defaults and lazy evaluation.
 from auralis.dsp.constants import SPECTRAL_CENTROID_HZ_DEFAULT
 from dataclasses import dataclass
 
+from ...analysis.fingerprint.schema import DIMENSION_NAMES
 from ...dsp.utils.loudness_targets import DEFAULT_TARGET_LUFS
 
 # The one table of values assumed for a dimension a fingerprint does not carry
@@ -59,15 +60,6 @@ FINGERPRINT_DEFAULTS: dict[str, float] = {
 }
 
 
-# The 25 dimension accessors are generated from this table by
-# FingerprintUnpacker.__getattr__ (#6272) — one definition instead of 25
-# hand-written property blocks, and a new dimension means adding one entry.
-_DIMENSION_KEYS: dict[str, str] = {}
-
-
-
-
-
 @dataclass
 class FingerprintUnpacker:
     """
@@ -108,73 +100,15 @@ class FingerprintUnpacker:
         return self._fp.get(key, FINGERPRINT_DEFAULTS[key])
 
     def __getattr__(self, name: str) -> float:
-        key = _DIMENSION_KEYS.get(name)
-        if key is None:
+        """One accessor per schema dimension, so there is no list of them here."""
+        if name not in DIMENSION_NAMES:
             raise AttributeError(name)
-        return self._get(key)
+        return self._get(name)
 
 
     def as_dict(self) -> dict[str, float]:
-        """Return the complete defaulted 25D numeric fingerprint."""
-        return {
-            'lufs': self.lufs,
-            'crest_db': self.crest_db,
-            'bass_mid_ratio': self.bass_mid_ratio,
-            'sub_bass_pct': self.sub_bass_pct,
-            'bass_pct': self.bass_pct,
-            'low_mid_pct': self.low_mid_pct,
-            'mid_pct': self.mid_pct,
-            'upper_mid_pct': self.upper_mid_pct,
-            'presence_pct': self.presence_pct,
-            'air_pct': self.air_pct,
-            'tempo_bpm': self.tempo_bpm,
-            'rhythm_stability': self.rhythm_stability,
-            'transient_density': self.transient_density,
-            'silence_ratio': self.silence_ratio,
-            'spectral_centroid': self.spectral_centroid,
-            'spectral_rolloff': self.spectral_rolloff,
-            'spectral_flatness': self.spectral_flatness,
-            'harmonic_ratio': self.harmonic_ratio,
-            'pitch_stability': self.pitch_stability,
-            'chroma_energy': self.chroma_energy,
-            'dynamic_range_variation': self.dynamic_range_variation,
-            'loudness_variation_std': self.loudness_variation_std,
-            'peak_consistency': self.peak_consistency,
-            'stereo_width': self.stereo_width,
-            'phase_correlation': self.phase_correlation,
-        }
-
-    # =========================================================================
-    # Dynamics (3D)
-    # =========================================================================
-
-    # =========================================================================
-    # Frequency (7D) - all bands
-    # =========================================================================
-
-    # =========================================================================
-    # Temporal (4D)
-    # =========================================================================
-
-    # =========================================================================
-    # Spectral (3D) - brightness indicators
-    # =========================================================================
-
-    # =========================================================================
-    # Harmonic (3D)
-    # =========================================================================
-
-    # =========================================================================
-    # Variation (3D)
-    # =========================================================================
-
-    # =========================================================================
-    # Stereo (2D)
-    # =========================================================================
-
-    # =========================================================================
-    # Factory Method
-    # =========================================================================
+        """Return the complete defaulted 25D numeric fingerprint, in schema order."""
+        return {name: self._get(name) for name in DIMENSION_NAMES}
 
     @classmethod
     def from_dict(cls, fp: dict[str, float]) -> FingerprintUnpacker:
@@ -203,32 +137,3 @@ class FingerprintUnpacker:
 def fingerprint_default(dimension: str) -> float:
     """The assumed value of ``dimension`` when a fingerprint does not carry it."""
     return FINGERPRINT_DEFAULTS[dimension]
-
-
-_DIMENSION_KEYS.update({
-    'lufs': 'lufs',
-    'crest_db': 'crest_db',
-    'bass_mid_ratio': 'bass_mid_ratio',
-    'sub_bass_pct': 'sub_bass_pct',
-    'bass_pct': 'bass_pct',
-    'low_mid_pct': 'low_mid_pct',
-    'mid_pct': 'mid_pct',
-    'upper_mid_pct': 'upper_mid_pct',
-    'presence_pct': 'presence_pct',
-    'air_pct': 'air_pct',
-    'tempo_bpm': 'tempo_bpm',
-    'rhythm_stability': 'rhythm_stability',
-    'transient_density': 'transient_density',
-    'silence_ratio': 'silence_ratio',
-    'spectral_centroid': 'spectral_centroid',
-    'spectral_rolloff': 'spectral_rolloff',
-    'spectral_flatness': 'spectral_flatness',
-    'harmonic_ratio': 'harmonic_ratio',
-    'pitch_stability': 'pitch_stability',
-    'chroma_energy': 'chroma_energy',
-    'dynamic_range_variation': 'dynamic_range_variation',
-    'loudness_variation_std': 'loudness_variation_std',
-    'peak_consistency': 'peak_consistency',
-    'stereo_width': 'stereo_width',
-    'phase_correlation': 'phase_correlation',
-})
