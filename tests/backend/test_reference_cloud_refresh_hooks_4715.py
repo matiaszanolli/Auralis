@@ -98,7 +98,7 @@ class TestBothHooksShareTheSeeder:
 
         assert calls == [fingerprints], "the hook must pass factory.fingerprints"
 
-    def test_the_closure_still_swallows_so_a_scan_is_not_aborted(self, monkeypatch):
+    def test_the_closure_still_swallows_so_a_scan_is_not_aborted(self, monkeypatch, caplog):
         """Pinned as intended behaviour, not an oversight: the hooks are
         best-effort producers."""
         from config.startup import _init_reference_cloud_refresh
@@ -113,8 +113,15 @@ class TestBothHooksShareTheSeeder:
         closure = _init_reference_cloud_refresh(self._globals_with_factory(MagicMock()))
         closure()  # must not raise
 
-    def test_the_closure_is_a_no_op_before_startup_populates_the_factory(self):
+        assert "Reference cloud refresh failed: seeder exploded" in caplog.text
+
+    def test_the_closure_is_a_no_op_before_startup_populates_the_factory(self, monkeypatch):
         from config.startup import _init_reference_cloud_refresh
+
+        seeder = MagicMock()
+        monkeypatch.setattr("auralis.learning.reference_seeder.refresh_cloud", seeder)
 
         closure = _init_reference_cloud_refresh({'repository_factory': None})
         closure()  # must not raise
+
+        seeder.assert_not_called()
