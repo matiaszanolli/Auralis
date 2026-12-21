@@ -635,7 +635,7 @@ jobs:
           echo "::warning::RELEASE_GPG_PRIVATE_KEY is not set — SHA256SUMS.txt is being published unsigned. See README.md Release Verification (#4905)."
 
       - name: Create Release
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
           tag_name: v${{ needs.prepare.outputs.version }}
           name: Auralis v${{ needs.prepare.outputs.version }}
