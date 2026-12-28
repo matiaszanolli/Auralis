@@ -78,12 +78,12 @@ async def prune_tracks_under_folder(
         )
     except Exception as exc:
         logger.error(f"remove_tracks_under_folder failed for {Path(folder).name}: {exc}")
-        logger.debug(f"remove_tracks_under_folder failed for full path {folder}")
+        logger.debug(f"remove_tracks_under_folder failed for folder {Path(folder).name}")
         return 0
 
     if removed:
         logger.info(f"🗑️  Removed {removed} tracks under removed scan folder {Path(folder).name}")
-        logger.debug(f"Removed scan folder path: {folder}")
+        logger.debug(f"Removed scan folder {Path(folder).name}")
         if connection_manager is not None:
             await broadcast_typed(
                 connection_manager,

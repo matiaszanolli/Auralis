@@ -117,7 +117,7 @@ jobs:
           version=$(grep -m1 '^channel' vendor/auralis-dsp/rust-toolchain.toml | cut -d '"' -f2)
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master @ 2026-08-14
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master @ 2026-08-14
         with:
           toolchain: ${{ steps.rust-toolchain.outputs.version }}
 
@@ -297,7 +297,7 @@ jobs:
           version=$(grep -m1 '^channel' vendor/auralis-dsp/rust-toolchain.toml | cut -d '"' -f2)
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master @ 2026-08-14
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master @ 2026-08-14
         with:
           toolchain: ${{ steps.rust-toolchain.outputs.version }}
 
@@ -452,7 +452,7 @@ jobs:
           version=$(grep -m1 '^channel' vendor/auralis-dsp/rust-toolchain.toml | cut -d '"' -f2)
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master @ 2026-08-14
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master @ 2026-08-14
         with:
           toolchain: ${{ steps.rust-toolchain.outputs.version }}
 
@@ -635,7 +635,7 @@ jobs:
           echo "::warning::RELEASE_GPG_PRIVATE_KEY is not set — SHA256SUMS.txt is being published unsigned. See README.md Release Verification (#4905)."
 
       - name: Create Release
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           tag_name: v${{ needs.prepare.outputs.version }}
           name: Auralis v${{ needs.prepare.outputs.version }}
