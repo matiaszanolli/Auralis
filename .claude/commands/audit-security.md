@@ -75,7 +75,7 @@ For each category, check the specific items listed. Do NOT limit yourself to the
 - [ ] Check `auralis-web/frontend/package.json` for known CVEs.
 - [ ] FFmpeg version — are there known vulnerabilities in the expected version?
 - [ ] Rust crate dependencies in `vendor/auralis-dsp/Cargo.toml`.
-- [ ] Electron — `desktop/electron-version.test.js` fails when `desktop/pnpm-lock.yaml` resolves an Electron below the advisory floor (#6152, #6519), and Dependabot proposes the next patch and minor bumps for `/desktop` as one group (`.github/dependabot.yml`). The floor is the 43.8.x patch taken and any newer major passes unconditionally (the lock is on 45.x since 96445f9d9), so a known advisory against 45.x is not caught by the test: check Electron's advisories directly.
+- [ ] Electron — `desktop/electron-version.test.js` fails when `desktop/pnpm-lock.yaml` resolves an Electron below the advisory floor (#6152, #6519), and Dependabot proposes the next patch and minor bumps for `/desktop` as one group (`.github/dependabot.yml`). The floor (`MIN_ELECTRON`) is the release taken, 45.4.1 since 96445f9d9, and the test also fails when the lock's major differs from the floor's, so a major bump must move the floor with it. The floor encodes only what was taken, not what is safe: a newly published advisory against 45.x is not caught by the test, so check Electron's advisories directly.
 - [ ] Are dependency versions pinned or floating?
 
 ### A07: Identification and Authentication Failures

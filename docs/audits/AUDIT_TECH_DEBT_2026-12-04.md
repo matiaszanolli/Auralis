@@ -1,6 +1,6 @@
 # Tech-Debt Audit — 2026-12-04
 
-Fresh audit of master, run with the ten dimensions of `.claude/commands/audit-tech-debt.md`, `--depth deep`, no `--limit`. Baseline counts were captured at `387e5ad15`. Other terminals kept committing during the run, so the dimension agents read trees between `387e5ad15` and `1c872ceb3`. DB schema moved 34 -> 35 with #6411 in that window. The comparison column is the 2026-11-17 report. No GitHub issues were created. Publish with `/audit-publish docs/audits/AUDIT_TECH_DEBT_2026-12-04.md`.
+Fresh audit of master, run with the ten dimensions of `.claude/commands/audit-tech-debt.md`, `--depth deep`, no `--limit`. Baseline counts were captured at `387e5ad15`. Other terminals kept committing during the run, so the dimension agents read trees between `387e5ad15` and `1c872ceb3`. DB schema moved 34 -> 35 with #6411 in that window. The comparison column is the 2026-11-17 report.
 
 ## Executive Summary
 
@@ -1938,3 +1938,105 @@ Skip reasons citing an issue: only `#6242` (closed, a mechanism, not a deferral)
 - Skill file-existence claims for deleted modules written in italic: none of the italic names exists (the two matches, `factory.py` and `routers/files.py`, resolve to differently-scoped live files and the sentences are still true).
 - Not flagged (per brief): `.claude/issues/<N>/ISSUE.md` state drift; the `fix-issue.md` mirror; the `sample_rate=44100` metric fixed in 36b7586fb.
 - Observation, not a finding: `.claude/worktrees/adaptive-stereo-width` is a live git worktree (branch `feature/adaptive-stereo-width`, 1 commit ahead of master, 74 MB, excluded via `.git/info/exclude`). It is outside every audit script's scope (they use `ls .claude/commands` and `git ls-files`), but a bare `grep -r .claude` finds stale copies of every skill there. The memory notes say this user dislikes worktrees, so it is the user's call.
+
+## Triage ledger (added 2026-12-05)
+
+| Finding | Severity | Resolved by |
+|---|---|---|
+| TD3-01 | MEDIUM | #6729 (new) |
+| TD2-01 | LOW | #6730 (new) |
+| TD2-02 | LOW | #6731 (new) |
+| TD2-03 | LOW | #6732 (new) |
+| TD2-04 | LOW | DUPLICATE of #3481 |
+| TD2-05 | LOW | #6733 (new) |
+| TD2-06 | LOW | #6734 (new) |
+| TD2-07 | LOW | #6735 (new) |
+| TD2-08 | LOW | #6736 (new) |
+| TD2-09 | LOW | #6737 (new) |
+| TD2-10 | LOW | #6738 (new) |
+| TD2-11 | LOW | #6739 (new) |
+| TD2-12 | LOW | #6740 (new) |
+| TD2-13 | LOW | #6741 (new) |
+| TD2-14 | LOW | #6742 (new) |
+| TD3-02 | LOW | #6743 (new) |
+| TD3-03 | LOW | #6744 (new) |
+| TD3-04 | LOW | #6745 (new) |
+| TD3-05 | LOW | #6746 (new) |
+| TD3-06 | LOW | #6747 (new) |
+| TD3-07 | LOW | #6748 (new) |
+| TD3-08 | LOW | #6749 (new) |
+| TD3-09 | LOW | #6750 (new) |
+| TD3-10 | LOW | #6751 (new) |
+| TD3-11 | LOW | #6752 (new) |
+| TD3-12 | LOW | #6753 (new) |
+| TD3-13 | LOW | #6754 (new) |
+| TD4-01 | LOW | #6755 (new) |
+| TD4-02 | LOW | #6756 (new) |
+| TD4-03 | LOW | #6757 (new) |
+| TD4-04 | LOW | #6758 (new) |
+| TD4-05 | LOW | #6759 (new) |
+| TD4-07 | LOW | #6760 (new) |
+| TD4-08 | LOW | #6761 (new) |
+| TD4-11 | LOW | #6762 (new) |
+| TD5-01 | LOW | #6763 (new) |
+| TD5-02 | LOW | #6764 (new) |
+| TD5-04 | LOW | #6765 (new) |
+| TD5-05 | LOW | #6766 (new) |
+| TD6-03 | LOW | #6767 (new) |
+| TD6-04 | LOW | #6768 (new) |
+| TD6-05 | LOW | #6769 (new) |
+| TD6-06 | LOW | #6770 (new) |
+| TD6-07 | LOW | #6771 (new) |
+| TD6-08 | LOW | #6772 (new) |
+| TD6-09 | LOW | #6773 (new) |
+| TD7-01 | LOW | #6774 (new) |
+| TD7-02 | LOW | #6775 (new) |
+| TD7-03 | LOW | #6776 (new) |
+| TD7-05 | LOW | #6777 (new) |
+| TD7-06 | LOW | #6778 (new) |
+| TD7-07 | LOW | #6779 (new) |
+| TD7-08 | LOW | #6780 (new) |
+| TD7-09 | LOW | #6781 (new) |
+| TD7-10 | LOW | #6782 (new) |
+| TD7-11 | LOW | #6783 (new) |
+| TD7-12 | LOW | #6784 (new) |
+| TD7-13 | LOW | #6785 (new) |
+| TD7-14 | LOW | #6786 (new) |
+| TD7-15 | LOW | #6787 (new) |
+| TD7-16 | LOW | #6788 (new) |
+| TD7-17 | LOW | #6789 (new) |
+| TD7-18 | LOW | #6790 (new) |
+| TD7-20 | LOW | #6791 (new) |
+| TD8-01 | LOW | #6792 (new) |
+| TD8-02 | LOW | DUPLICATE of #5628 |
+| TD8-03 | LOW | #6793 (new) |
+| TD8-04 | LOW | #6794 (new) |
+| TD8-05 | LOW | #6795 (new) |
+| TD8-06 | LOW | #6796 (new) |
+| TD8-07 | LOW | #6797 (new) |
+| TD8-08 | LOW | #6798 (new) |
+| TD8-09 | LOW | #6799 (new) |
+| TD8-10 | LOW | #6800 (new) |
+| TD8-11 | LOW | #6801 (new) |
+| TD9-01 | LOW | #6802 (new) |
+| TD9-02 | LOW | DUPLICATE of #5481 |
+| TD9-03 | LOW | DUPLICATE of #5481 |
+| TD9-04 | LOW | DUPLICATE of #5481 |
+| TD9-05 | LOW | DUPLICATE of #5481 |
+| TD9-06 | LOW | #6803 (new) |
+| TD9-07 | LOW | DUPLICATE of #6417 |
+| TD9-08 | LOW | DUPLICATE of #5628 |
+| TD9-09 | LOW | #6804 (new) |
+| TD9-10 | LOW | #6805 (new) |
+| TD10-01 | LOW | STALE: fixed by c21f66111 before publishing |
+| TD10-02 | LOW | STALE: fixed by c21f66111 before publishing |
+| TD10-03 | LOW | #6806 (new) |
+| TD10-04 | LOW | STALE: fixed by c21f66111 before publishing |
+| TD10-05 | LOW | STALE: fixed by c21f66111 before publishing |
+| TD10-06 | LOW | STALE: fixed by c21f66111 before publishing |
+| TD10-07 | LOW | STALE: fixed by c21f66111 before publishing |
+| TD10-08 | LOW | STALE: fixed by c21f66111 before publishing |
+| TD10-09 | LOW | #6807 (new) |
+| TD10-10 | LOW | #6808 (new) |
+| TD10-11 | LOW | #6809 (new) |
+| TD10-12 | LOW | STALE: fixed by c21f66111 before publishing |

@@ -29,11 +29,11 @@
     "dist": "node scripts/record-backend-digest.js && electron-builder --publish never"
   },
   "devDependencies": {
-    "electron": "^45.6.0",
+    "electron": "^45.8.2",
     "electron-builder": "^26.18.0"
   },
   "dependencies": {
-    "electron-log": "^5.4.4",
+    "electron-log": "^5.5.0",
     "electron-updater": "^6.8.11"
   },
   "build": {
