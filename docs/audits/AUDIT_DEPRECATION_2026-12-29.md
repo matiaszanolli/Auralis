@@ -54,7 +54,7 @@ The four 2026-12-05 findings (#6813–#6816) are fixed and remain fixed. Six ear
     ```ts
     await client.fetchQuery({ queryKey: ['probe'], queryFn }).catch(() => undefined);
     ```
-  - Installed `auralis-web/frontend/node_modules/@tanstack/query-core/build/modern/queryClient.d.ts` marks the method:
+  - The installed `@tanstack/query-core` 5.109.0 `QueryClient` declaration marks the method:
     `@deprecated Use queryClient.query(options) instead. This method will be removed in the next major version.`
   - TypeScript's language service reports this call as suggestion diagnostic 6387 (`fetchQuery` overload is deprecated) across the 928-file source tree; it is the only deprecated TanStack call in the tree.
   - The file currently passes: `vitest run src/utils/__tests__/errorHandling.shouldRetryQuery.test.ts` → 4/4 passed.
@@ -136,3 +136,10 @@ The four 2026-12-05 findings (#6813–#6816) are fixed and remain fixed. Six ear
 - **Deliberately kept browser fallback APIs**: `ScriptProcessorNode`/`AudioProcessingEvent` in `auralis-web/frontend/src/services/audio/BufferScheduler.ts` (#4623) and the `navigator.platform` fallback in `auralis-web/frontend/src/services/keyboardShortcutsService.ts` (#4556) remain the only DOM deprecated-symbol uses; both are documented in-code as intentional with modern paths ahead of them.
 - **Tests**: `np.hanning` remains in test-only call sites (`tests/auralis/dsp/test_analysis_window_constants_6228.py`) and `from __future__ import annotations` remains in tests/scripts; production gate scope is intentional.
 - **Runtime warning noise**: the only warning observed in the sampled pytest run is existing #6349 from anyio 4.14.2; no new first-party or third-party deprecation warning appeared.
+
+## Triage ledger (added 2026-12-29)
+
+| Finding | Severity | Resolved by |
+|---|---|---|
+| DEP-1 | LOW | #6869 (new) |
+| DEP-2 | LOW | #6870 (new) |
