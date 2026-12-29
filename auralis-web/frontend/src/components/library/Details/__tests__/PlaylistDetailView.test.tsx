@@ -15,7 +15,17 @@
 
 import { vi } from 'vitest';
 import { render, screen, waitFor } from '@/test/test-utils';
+import { createTestStore } from '@/test/test-utils';
 import PlaylistDetailView from '../PlaylistDetailView';
+
+const { windowState } = vi.hoisted(() => ({ windowState: { first: 0, last: 19 } }));
+
+vi.mock('@tanstack/react-virtual', () => ({
+  useVirtualizer: () => ({
+    getVirtualItems: () =>
+      Array.from({ length: windowState.last - windowState.first + 1 }, (_, i) => ({ index: windowState.first + i })),
+  }),
+}));
 
 const mockPlayTrack = vi.fn();
 vi.mock('@/hooks/player', async (importOriginal) => ({
@@ -150,5 +160,73 @@ describe('PlaylistDetailView headings and focus (#6407)', () => {
     await waitFor(() => {
       expect(screen.getByRole('heading', { level: 1, name: 'Road Trip' })).toHaveFocus();
     });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Virtualization (#6405)
+// ---------------------------------------------------------------------------
+
+describe('PlaylistDetailView virtualization (#6405)', () => {
+  let scroller: HTMLDivElement;
+
+  beforeEach(() => {
+    scroller = document.createElement('div');
+    scroller.id = 'app-main-content-scroll';
+    document.body.appendChild(scroller);
+  });
+  afterEach(() => scroller.remove());
+
+  it('mounts only a window of rows for a large playlist', async () => {
+    const tracks = Array.from({ length: 5000 }, (_, i) => ({
+      id: i + 1,
+      title: `Track ${i + 1}`,
+      artist: 'Artist',
+      duration: 200,
+    }));
+
+    mockFetch.mockImplementation(() =>
+      jsonResponse({ ...mockPlaylist, id: 7, tracks, track_count: 5000 })
+    );
+
+    render(<PlaylistDetailView playlistId={7} />);
+
+    // Wait for tracks to load
+    await waitFor(() => {
+      expect(screen.getByText('Track 1')).toBeInTheDocument();
+    });
+
+    // Far fewer than 5000 rows should be mounted (windowed to 20 rows)
+    const rowCount = screen.getAllByRole('row').filter(
+      (row) => row.getAttribute('aria-label')?.startsWith('Play ')
+    ).length;
+    expect(rowCount).toBeLessThan(5000);
+    expect(rowCount).toBeGreaterThan(0);
+  });
+
+  it('still highlights the current track in the windowed rows', async () => {
+    const tracks = Array.from({ length: 5000 }, (_, i) => ({
+      id: i + 1,
+      title: `Track ${i + 1}`,
+      artist: 'Artist',
+      duration: 200,
+    }));
+
+    mockFetch.mockImplementation(() =>
+      jsonResponse({ ...mockPlaylist, id: 7, tracks, track_count: 5000 })
+    );
+
+    const store = createTestStore({
+      player: { currentTrack: { id: 3, title: 'Track 3', artist: 'Artist', album: 'Album', duration: 200, albumId: 1, artworkUrl: '' } },
+    });
+    render(<PlaylistDetailView playlistId={7} />, { store });
+
+    // Wait for tracks to load
+    await waitFor(() => {
+      expect(screen.getByText('Track 1')).toBeInTheDocument();
+    });
+
+    // Track 3 (id=3, index=2) is within the windowed rows (0-19)
+    expect(screen.getByRole('row', { name: 'Play Track 3 (now playing)' })).toBeInTheDocument();
   });
 });

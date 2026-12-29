@@ -22,6 +22,7 @@ interface TrackTableRowItemProps {
   onTrackClick: (track: Track) => void;
   onFindSimilar?: (trackId: number) => void; // Phase 5: Find similar tracks
   formatDuration: (seconds: number) => string;
+  rowRef?: (element: HTMLTableRowElement | null) => void;
 }
 
 const TrackTableRowItemImpl = ({
@@ -32,6 +33,7 @@ const TrackTableRowItemImpl = ({
   onTrackClick,
   onFindSimilar,
   formatDuration,
+  rowRef,
 }: TrackTableRowItemProps) => {
   // Context menu support (Phase 5)
   const {
@@ -54,6 +56,7 @@ const TrackTableRowItemImpl = ({
   return (
     <>
       <StyledTableRow
+        ref={rowRef}
         onClick={() => onTrackClick(track)}
         onContextMenu={handleTrackContextMenu}
         className={isCurrentTrack ? 'current-track' : ''}

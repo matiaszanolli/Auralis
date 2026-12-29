@@ -190,6 +190,7 @@ export const PlaylistDetailView = ({
           onTrackClick={handleTrackClick}
           onFindSimilar={handleFindSimilar}
           formatDuration={formatDuration}
+          virtualized
         />
       )}
 
