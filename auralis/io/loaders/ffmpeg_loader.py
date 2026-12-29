@@ -65,11 +65,12 @@ def _validate_input(file_path: Path) -> tuple[Path, str]:
     return file_path, ffmpeg_input_path(str(file_path))
 
 
-def _probe_or_fail(file_path: Path) -> tuple[float | None, int, int]:
+def _probe_or_fail(file_path: Path) -> tuple[float | None, int, int, int | None]:
     """Probe the source and reject unprobeable or oversized files before decoding.
 
-    Returns ``(expected_duration, sample_rate, channels)``; the duration is
-    None when ffprobe could not report one.
+    Returns ``(expected_duration, sample_rate, channels, stream_index)``; the duration is
+    None when ffprobe could not report one. stream_index is the index of the selected
+    audio stream within the container, used to ensure probe and decode select the same stream.
     """
     # Probe source format: duration, sample rate, and channel count
     probe = _probe_audio(file_path)
@@ -84,6 +85,7 @@ def _probe_or_fail(file_path: Path) -> tuple[float | None, int, int]:
         )
     source_sample_rate = probe['sample_rate']
     source_channels = probe['channels']
+    stream_index = probe.get('stream_index')
 
     # #3671: reject over-long sources before decoding (a 90-minute MP3 peaked at ~2.7 GB RSS).
     # Imported here to avoid a cycle with auralis.io.loader.
@@ -106,7 +108,7 @@ def _probe_or_fail(file_path: Path) -> tuple[float | None, int, int]:
                 f"{_MAX_PLAUSIBLE_BITRATE_BPS // 1000} kbps > {MAX_DURATION_SECONDS}s)",
                 path=str(file_path),
             )
-    return expected_duration, source_sample_rate, source_channels
+    return expected_duration, source_sample_rate, source_channels, probe.get('stream_index')
 
 
 def _temp_wav_path(temp_folder: str | None) -> Path:
@@ -129,13 +131,13 @@ def _decode_wav(
     cancel_event: "threading.Event | None",
     offset: float | None,
     duration: float | None,
-) -> tuple[Path, float | None]:
-    """Validate, probe and run FFmpeg into a fresh temp WAV; returns ``(wav, expected_duration)``.
+) -> tuple[Path, float | None, int, int | None]:
+    """Validate, probe and run FFmpeg into a fresh temp WAV; returns ``(wav, expected_duration, source_sample_rate, stream_index)``.
 
     The caller owns the file. On any failure it is removed before the error leaves.
     """
     file_path, file_path_str = _validate_input(file_path)
-    expected_duration, source_sample_rate, source_channels = _probe_or_fail(file_path)
+    expected_duration, source_sample_rate, source_channels, stream_index = _probe_or_fail(file_path)
     # Bounded by policy, not the header (#6511): -t at the cap, -fs at the decoded-size cap.
     window = None if not duration else min(duration, expected_duration or duration)
     cap = decode_cap_seconds(expected_duration, window)
@@ -143,7 +145,7 @@ def _decode_wav(
     temp_wav = _temp_wav_path(temp_folder)
     try:
         ffmpeg_cmd = build_ffmpeg_cmd(
-            file_path_str, temp_wav, source_sample_rate, source_channels, offset, cap, size_limit_args()
+            file_path_str, temp_wav, source_sample_rate, source_channels, offset, cap, size_limit_args(), stream_index
         )
         result = _run_ffmpeg_cancellable(
             ffmpeg_cmd, timeout=FFMPEG_DECODE_TIMEOUT_S, cancel_event=cancel_event
@@ -156,7 +158,7 @@ def _decode_wav(
                 path=str(file_path),
             )
         check_decode_bounds(temp_wav, cap, windowed=bool(duration), path=str(file_path))
-        return temp_wav, expected_duration
+        return temp_wav, expected_duration, source_sample_rate, stream_index
     except BaseException as e:
         _remove_temp_wav(temp_wav)
         if isinstance(e, subprocess.TimeoutExpired):
@@ -194,7 +196,7 @@ def load_with_ffmpeg(
     whole file. ``-ss`` precedes ``-i`` (input seeking), so fingerprint windowing
     needs ~150 s out of a file that may be hours long without decoding the rest.
     """
-    temp_wav, expected_duration = _decode_wav(file_path, temp_folder, cancel_event, offset, duration)
+    temp_wav, expected_duration, source_sample_rate, stream_index = _decode_wav(file_path, temp_folder, cancel_event, offset, duration)
     try:
         audio_data, sample_rate = load_with_soundfile(temp_wav)
         check_truncation_frames(len(audio_data), sample_rate, expected_duration, offset, duration)

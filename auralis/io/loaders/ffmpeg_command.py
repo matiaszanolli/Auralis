@@ -21,8 +21,14 @@ def build_ffmpeg_cmd(
     offset: float | None,
     duration: float | None,
     output_limits: tuple[str, ...] | list[str] = (),
+    stream_index: int | None = None,
 ) -> list[str]:
-    """The ffmpeg argv converting the input to a float32 temp WAV; ``output_limits`` (e.g. ``-fs``, #6511)."""
+    """The ffmpeg argv converting the input to a float32 temp WAV; ``output_limits`` (e.g. ``-fs``, #6511).
+
+    If ``stream_index`` is provided, the decoder selects that specific audio stream
+    (e.g. ``-map 0:a:0`` for the first audio stream) to ensure the probe and decode
+    target the same stream in multi-audio files (#6888).
+    """
     # #3672: `-ac 2` lets FFmpeg apply its proper surround downmix matrix (center
     # at -3 dB into L+R, surrounds distributed); `-ac {source_channels}` plus a
     # `[:, :2]` truncation in soundfile_loader silently dropped the center channel.
@@ -41,6 +47,11 @@ def build_ffmpeg_cmd(
         ffmpeg_cmd += ['-ss', f'{offset:.6f}']
     ffmpeg_cmd += [
         '-i', file_path_str,
+    ]
+    # Select specific audio stream if index provided (ensures probe/decode consistency for multi-audio files)
+    if stream_index is not None:
+        ffmpeg_cmd += ['-map', f'0:a:{stream_index}']
+    ffmpeg_cmd += [
         # 32-bit float PCM, not 16-bit (#5317): 24-bit ALAC/WMA Lossless was cut to ~96 dB of
         # dynamic range before any DSP ran. The temp WAV is read back as float32 anyway.
         '-acodec', 'pcm_f32le',
@@ -67,6 +78,8 @@ def build_ffmpeg_cmd(
     else:
         debug(f"FFmpeg: converting at {source_sample_rate} Hz, "
               f"preserving {source_channels} ch")
+    if stream_index is not None:
+        debug(f"FFmpeg: selecting audio stream index {stream_index}")
     return ffmpeg_cmd
 
 

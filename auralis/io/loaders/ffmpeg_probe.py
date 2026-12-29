@@ -145,15 +145,16 @@ def _probe_audio(file_path: Path) -> dict[str, Any]:
     Probe audio file with ffprobe.
 
     Returns a dict with keys:
-        duration    float | None  – total duration in seconds
-        sample_rate int  | None  – native sample rate (Hz)
-        channels    int  | None  – number of channels
+        duration        float | None  – total duration in seconds
+        sample_rate     int  | None  – native sample rate (Hz)
+        channels        int  | None  – number of channels
+        stream_index    int  | None  – index of the selected audio stream within the container
 
     Raises ``ModuleError`` for a protocol-shaped path. Callers such as the
     scanner and windowed fingerprinting call this directly, without the guard
     ``load_with_ffmpeg`` applies first (#5326).
     """
-    result_dict: dict[str, Any] = {'duration': None, 'sample_rate': None, 'channels': None}
+    result_dict: dict[str, Any] = {'duration': None, 'sample_rate': None, 'channels': None, 'stream_index': None}
     ffprobe_cmd = ffprobe_command(str(file_path))
     try:
         result = subprocess.run(
@@ -178,7 +179,10 @@ def _probe_audio(file_path: Path) -> dict[str, Any]:
 
         fields = parse_ffprobe_output(result.stdout)
         result_dict.update(
-            duration=fields.duration, sample_rate=fields.sample_rate, channels=fields.channels
+            duration=fields.duration,
+            sample_rate=fields.sample_rate,
+            channels=fields.channels,
+            stream_index=fields.stream_index,
         )
 
     # #4119: catch FileNotFoundError (ffprobe binary absent) so it does not

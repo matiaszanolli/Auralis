@@ -39,7 +39,7 @@ def _decoded_wavs(folder: Path) -> list[Path]:
 
 def test_a_header_declaring_far_less_than_the_stream_is_refused_and_cleaned_up(ogg_60s, tmp_path, monkeypatch):
     real_probe = ffmpeg_loader._probe_or_fail
-    monkeypatch.setattr(ffmpeg_loader, "_probe_or_fail", lambda p: (0.5, *real_probe(p)[1:]))  # "0.5 s": cap 30.6 s
+    monkeypatch.setattr(ffmpeg_loader, "_probe_or_fail", lambda p: (0.5, *real_probe(p)[1:3], real_probe(p)[3] if len(real_probe(p)) > 3 else None))  # "0.5 s": cap 30.6 s
     work = tmp_path / "work"
     work.mkdir()
 

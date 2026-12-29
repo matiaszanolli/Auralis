@@ -29,7 +29,7 @@ def decode_to_wav(
     costs disk, not memory. Non-finite samples are NOT repaired here (see
     ``auralis.io.wav_sanitize``).
     """
-    temp_wav, expected_duration = _decode_wav(file_path, temp_folder, cancel_event, None, None)
+    temp_wav, expected_duration, _, _ = _decode_wav(file_path, temp_folder, cancel_event, None, None)
     try:
         info = sf.info(str(temp_wav))
         check_truncation_frames(info.frames, info.samplerate, expected_duration, None, None)

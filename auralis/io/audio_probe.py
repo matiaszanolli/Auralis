@@ -161,6 +161,7 @@ def _get_info_with_ffprobe(file_path: Path) -> dict[str, Any]:
             'duration_seconds': fields.duration or 0.0,
             'codec': fields.codec or 'Unknown',
             'bit_rate': fields.bit_rate or 0,
+            'stream_index': fields.stream_index,
         }
 
     except subprocess.TimeoutExpired:

@@ -118,7 +118,7 @@ def test_a_decode_that_cannot_fit_in_the_temp_root_is_refused_before_ffmpeg_runs
     src = tmp_path / "song.mp3"
     src.write_bytes(b"x" * 64)
     monkeypatch.setattr(ffmpeg_loader, "_validate_input", lambda p: (p, str(p)))
-    monkeypatch.setattr(ffmpeg_loader, "_probe_or_fail", lambda p: (3600.0, 96000, 2))  # ~2.6 GiB as float32
+    monkeypatch.setattr(ffmpeg_loader, "_probe_or_fail", lambda p: (3600.0, 96000, 2, None))  # ~2.6 GiB as float32
     monkeypatch.setattr(ffmpeg_space.shutil, "disk_usage", lambda p: type("U", (), {"free": 1024 ** 3})())
 
     with patch.object(ffmpeg_loader, "_run_ffmpeg_cancellable") as run:
