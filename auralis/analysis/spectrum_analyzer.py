@@ -43,7 +43,16 @@ class SpectrumSettings:
 
 
 class SpectrumAnalyzer:
-    """Spectrum analyzer with real-time and file analysis capabilities"""
+    """Spectrum analyzer with real-time and file analysis capabilities
+
+    .. warning::
+
+        This class is **not thread-safe**. It maintains internal state
+        that is mutated during analysis. Instantiate a separate
+        ``SpectrumAnalyzer`` per analysis task or thread. Sharing an
+        instance across threads will result in race conditions and
+        corrupted measurements.
+    """
 
     def __init__(self, settings: SpectrumSettings | None = None) -> None:
         """

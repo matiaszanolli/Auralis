@@ -20,6 +20,7 @@ import pytest
 
 from auralis.__version__ import FINGERPRINT_ALGORITHM_VERSION
 from auralis.analysis.fingerprint.fingerprint_storage import FingerprintStorage
+from auralis.library.sidecar_signature import sign_sidecar
 
 # save() stamps the algorithm version into the stored fingerprint (#5697)
 STAMPED = {**{}, 'fingerprint_version': FINGERPRINT_ALGORITHM_VERSION}
@@ -92,12 +93,12 @@ def test_load_rejects_missing_fingerprint(cache_dir, audio_file):
     """A .25d with no fingerprint dimension is still rejected."""
     cache_key = FingerprintStorage._get_cache_key(audio_file)
     cache_path = cache_dir / f"{cache_key}.25d"
-    cache_path.write_text(json.dumps({
+    cache_path.write_text(json.dumps(sign_sidecar({
         "version": FingerprintStorage.VERSION,
         "cache_key": cache_key,
         "fingerprint": {},
         "mastering_targets": {"target_lufs": -14.0},
-    }))
+    })))
 
     assert FingerprintStorage.load(audio_file) is None
 
@@ -105,12 +106,12 @@ def test_load_rejects_missing_fingerprint(cache_dir, audio_file):
 def test_load_rejects_incomplete_fingerprint(cache_dir, audio_file):
     cache_key = FingerprintStorage._get_cache_key(audio_file)
     cache_path = cache_dir / f"{cache_key}.25d"
-    cache_path.write_text(json.dumps({
+    cache_path.write_text(json.dumps(sign_sidecar({
         "version": FingerprintStorage.VERSION,
         "cache_key": cache_key,
         "fingerprint": {"lufs": -14.0},
         "mastering_targets": {},
-    }))
+    })))
 
     assert FingerprintStorage.load(audio_file) is None
 
@@ -120,12 +121,12 @@ def test_load_rejects_legacy_cache_version(
 ):
     cache_key = FingerprintStorage._get_cache_key(audio_file)
     cache_path = cache_dir / f"{cache_key}.25d"
-    cache_path.write_text(json.dumps({
+    cache_path.write_text(json.dumps(sign_sidecar({
         "version": "1.0",
         "cache_key": cache_key,
         "fingerprint": sample_fingerprint,
         "mastering_targets": {},
-    }))
+    })))
 
     assert FingerprintStorage.load(audio_file) is None
 
@@ -136,12 +137,12 @@ def test_load_normalizes_missing_targets_to_empty_dict(
     """If ``mastering_targets`` key is absent entirely, return {} for type safety."""
     cache_key = FingerprintStorage._get_cache_key(audio_file)
     cache_path = cache_dir / f"{cache_key}.25d"
-    cache_path.write_text(json.dumps({
+    cache_path.write_text(json.dumps(sign_sidecar({
         "version": FingerprintStorage.VERSION,
         "cache_key": cache_key,
         "fingerprint": {**sample_fingerprint, **STAMPED},
         # mastering_targets intentionally omitted
-    }))
+    })))
 
     result = FingerprintStorage.load(audio_file)
     assert result is not None

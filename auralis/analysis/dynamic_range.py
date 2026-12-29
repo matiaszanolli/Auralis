@@ -14,7 +14,16 @@ from .dynamic_range_dynamics import DynamicsMetricsMixin
 from auralis.dsp.constants import DEFAULT_SAMPLE_RATE
 
 class DynamicRangeAnalyzer(DynamicsMetricsMixin, DRValueMixin):
-    """Comprehensive dynamic range analysis"""
+    """Comprehensive dynamic range analysis
+
+    .. warning::
+
+        This class is **not thread-safe**. It maintains internal state
+        (``crest_history``) that is mutated during analysis. Instantiate
+        a separate ``DynamicRangeAnalyzer`` per analysis task or thread.
+        Sharing an instance across threads will result in race conditions
+        and corrupted measurements.
+    """
 
     def __init__(self, sample_rate: int = DEFAULT_SAMPLE_RATE):
         self.sample_rate = sample_rate

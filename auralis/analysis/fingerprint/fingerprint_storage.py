@@ -22,6 +22,7 @@ from typing import Any
 from ...__version__ import FINGERPRINT_ALGORITHM_VERSION
 from ...library.data_dir import fingerprints_dir
 from ...library.sidecar_fingerprint_check import fingerprint_block_is_valid
+from ...library.sidecar_signature import sidecar_signed_here, sign_sidecar
 from ...utils.atomic_write import write_json_atomic
 
 logger = logging.getLogger(__name__)
@@ -154,7 +155,9 @@ class FingerprintStorage:
         # then treats as a cache miss, discarding a fingerprint that had already
         # been computed. Shared with SidecarManager.write (#4638), the other .25d
         # writer, so the two cannot drift apart again.
-        write_json_atomic(cache_path, content, indent=2, sort_keys=True)
+        # #6894: add HMAC signature so load() can verify this .25d was written by this installation.
+        signed_content = sign_sidecar(content)
+        write_json_atomic(cache_path, signed_content, indent=2, sort_keys=True)
 
         return cache_path
 
@@ -199,6 +202,15 @@ class FingerprintStorage:
             # Targets may legitimately be empty until derived (fingerprint_service.py writes `{}`);
             # the fingerprint gets the sidecar validator: complete, finite, measurable (#6522, #6524).
             if not fingerprint_block_is_valid(fingerprint):
+                return None
+
+            # Verify HMAC signature to ensure this .25d was written by this installation (#6894).
+            # This matches the trust boundary of SidecarManager.read().
+            if not sidecar_signed_here(content):
+                logger.info(
+                    f".25d cache for {audio_path.name} has invalid or missing HMAC signature; "
+                    f"ignoring (#6894)"
+                )
                 return None
 
             # #5697: refuse fingerprints from an older algorithm (or from before the stamp existed).

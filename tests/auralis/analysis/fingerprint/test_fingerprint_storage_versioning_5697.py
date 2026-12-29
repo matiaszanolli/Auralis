@@ -29,6 +29,7 @@ import pytest
 from auralis.__version__ import FINGERPRINT_ALGORITHM_VERSION
 from auralis.analysis.fingerprint.fingerprint_service import FingerprintService
 from auralis.analysis.fingerprint.fingerprint_storage import FingerprintStorage
+from auralis.library.sidecar_signature import sign_sidecar
 
 
 @pytest.fixture
@@ -65,12 +66,12 @@ def _valid_fingerprint() -> dict[str, float]:
 def _write_25d(cache_dir, audio_file, fingerprint) -> None:
     """Write a central .25d exactly as an old writer would have."""
     cache_key = FingerprintStorage._get_cache_key(audio_file)
-    (cache_dir / f"{cache_key}.25d").write_text(json.dumps({
+    (cache_dir / f"{cache_key}.25d").write_text(json.dumps(sign_sidecar({
         "version": FingerprintStorage.VERSION,
         "cache_key": cache_key,
         "fingerprint": fingerprint,
         "mastering_targets": {},
-    }))
+    })))
 
 
 def test_save_stamps_algorithm_version(cache_dir, audio_file):

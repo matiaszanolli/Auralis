@@ -31,7 +31,16 @@ class LUFSMeasurement:
 
 
 class LoudnessMeter(KWeightingMixin):
-    """ITU-R BS.1770-4 compliant loudness meter"""
+    """ITU-R BS.1770-4 compliant loudness meter
+
+    .. warning::
+
+        This class is **not thread-safe**. It maintains internal state
+        (``block_buffer``, ``integrated_buffer``, filter states) that is
+        mutated during measurement. Instantiate a separate ``LoudnessMeter``
+        per analysis task or thread. Sharing an instance across threads
+        will result in race conditions and corrupted measurements.
+    """
 
     def __init__(self, sample_rate: int = DEFAULT_SAMPLE_RATE):
         self.sample_rate = sample_rate

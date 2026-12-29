@@ -19,7 +19,16 @@ _HILBERT_MAX_SECONDS = 30
 
 
 class PhaseCorrelationAnalyzer:
-    """Stereo phase correlation and spatial analysis"""
+    """Stereo phase correlation and spatial analysis
+
+    .. warning::
+
+        This class is **not thread-safe**. It maintains internal state
+        (``correlation_history``) that is mutated during analysis. Instantiate
+        a separate ``PhaseCorrelationAnalyzer`` per analysis task or thread.
+        Sharing an instance across threads will result in race conditions
+        and corrupted measurements.
+    """
 
     def __init__(self, sample_rate: int = DEFAULT_SAMPLE_RATE, analysis_window: float = 0.1):
         self.sample_rate = sample_rate
