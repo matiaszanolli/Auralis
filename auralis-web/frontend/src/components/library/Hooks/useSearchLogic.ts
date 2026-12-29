@@ -3,6 +3,7 @@ import { get } from '@/utils/apiRequest';
 import { optionalListGuard } from '@/api/responseGuards';
 import { ENDPOINTS } from '@/config/api';
 import { SEARCH_DEBOUNCE_MS } from '@/config/timing';
+import { failureMessage } from '@/utils/errorGuards';
 
 interface SearchResult {
   type: 'track' | 'album' | 'artist';
@@ -17,6 +18,7 @@ interface UseSearchLogicReturn {
   setQuery: (query: string) => void;
   results: SearchResult[];
   loading: boolean;
+  error: string | null;
   showResults: boolean;
   handleResultClick: (result: SearchResult) => void;
   handleClear: () => void;
@@ -49,14 +51,21 @@ export const useSearchLogic = (
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [showResults, setShowResults] = useState(false);
   const abortControllerRef = useRef<AbortController | null>(null);
 
-  // Debounced search
+  // Debounced search. Aborts any in-flight request when the query shortens
+  // below the threshold, and on cleanup so a late response can't resurrect
+  // the dropdown over a cleared box (#6412).
   useEffect(() => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+
     if (query.length < 2) {
       setResults([]);
       setShowResults(false);
+      setError(null);
       return;
     }
 
@@ -64,7 +73,11 @@ export const useSearchLogic = (
       performSearch(query);
     }, SEARCH_DEBOUNCE_MS);
 
-    return () => clearTimeout(timeoutId);
+    return () => {
+      clearTimeout(timeoutId);
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
+    };
   }, [query]);
 
   const performSearch = async (searchQuery: string) => {
@@ -74,6 +87,7 @@ export const useSearchLogic = (
     abortControllerRef.current = controller;
 
     setLoading(true);
+    setError(null);
 
     try {
       // #3633: typed responses so backend field renames produce TS errors
@@ -150,24 +164,36 @@ export const useSearchLogic = (
       setShowResults(true);
     } catch (error) {
       if (controller.signal.aborted) return;
-      console.error('Search error:', error);
+      setError(failureMessage('Search failed', error));
     } finally {
-      setLoading(false);
+      // A superseded request must not clear loading while the newer one runs.
+      if (!controller.signal.aborted) {
+        setLoading(false);
+      }
     }
   };
 
   const handleResultClick = useCallback((result: SearchResult) => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
     if (onResultClick) {
       onResultClick(result);
     }
     setQuery('');
+    setResults([]);
     setShowResults(false);
+    setError(null);
+    setLoading(false);
   }, [onResultClick]);
 
   const handleClear = useCallback(() => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
     setQuery('');
     setResults([]);
     setShowResults(false);
+    setError(null);
+    setLoading(false);
   }, []);
 
   // Group results by type
@@ -182,6 +208,7 @@ export const useSearchLogic = (
     setQuery,
     results,
     loading,
+    error,
     showResults,
     handleResultClick,
     handleClear,
