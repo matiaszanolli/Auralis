@@ -7,7 +7,7 @@ argument-hint: "[--base <rev>]"
 
 Audit skills describe the code: file and router counts, test names, schema versions, known-open issues. Fix commits change the code without touching those files, so the skills go stale (#5492 and #5044 are the typical shape: a deleted module or repository survived in several skills for weeks). Most of the rot is closed issues still described as open. This skill brings every `.claude/commands/*.md` (the `audit-*`, `verify-*`, `sync-contracts`, `trace-flow`, `gen-test` and `fix-issue` commands), the shared `_audit-*` files and the `.claude/agents/*.md` specialists back in line with HEAD. It does not audit the code and does not fix it: real bugs that surface are reported to the user, not fixed.
 
-The command files are also mirrored for ZCode into `.agents/commands/` (plus the four `.agents/skills/source-command-audit-*` wrappers) by `scripts/sync_agent_commands.sh`. `.claude/commands` is the single source of truth: edit here, then re-mirror — never hand-edit both sides.
+The command files are also mirrored for ZCode into `.agents/commands/` and as one `.agents/skills/source-command-*/SKILL.md` wrapper per command and shared `_audit-*` file by `scripts/sync_agent_commands.sh`. `.claude/commands` is the single source of truth: edit here, then re-mirror — never hand-edit both sides.
 
 `_audit-validate.sh` catches a stale *path*; it cannot catch a stale *claim*. This skill is the claim-level counterpart.
 
@@ -49,7 +49,7 @@ Launch one background `general-purpose` agent per `groups.txt` line, all in a si
 - any hot spots: issues from `cited_closed_recent_map.txt`, or a recent refactor in the area (`git log --oneline <base>..HEAD --grep '^refactor\|^fix'`).
 
 The `meta` group also owns the following:
-- `_audit-common.md`, `_audit-severity.md`, `_audit-validate.sh` and `_audit-validate-baseline.txt`, plus the `.agents/commands/` mirror and the `.agents/skills/source-command-audit-*` wrappers they feed (`scripts/sync_agent_commands.sh` maintains both — re-run it without `--check` after editing the `.claude` originals);
+- `_audit-common.md`, `_audit-severity.md`, `_audit-validate.sh` and `_audit-validate-baseline.txt`, plus the `.agents/commands/` mirror and the `.agents/skills/source-command-*` wrappers they feed (`scripts/sync_agent_commands.sh` maintains both — re-run it without `--check` after editing the `.claude` originals);
 - the `.claude/agents/*.md` specialists (`backend-specialist`, `dsp-specialist`, `frontend-specialist`, `library-specialist`). Their layout facts must point at `CLAUDE.md` and `docs/architecture` instead of hand-typed trees wherever possible, and `scripts/check_doc_counts.py` already warns on their repository counts;
 - the domain→audit routing table in `audit-search.md`, which is the only ownership map this repo has. A new top-level package or a split module needs a row there.
 
