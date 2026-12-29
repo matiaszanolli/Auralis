@@ -54,7 +54,7 @@ describe('usePlaylistContextActions.onPlay (#4040)', () => {
       await Promise.resolve(action!.onClick());
     });
 
-    expect(playlistService.getPlaylist).toHaveBeenCalledWith(7);
+    expect(playlistService.getPlaylist).toHaveBeenCalledWith(7, expect.any(AbortSignal));
     // Redux queue dispatch with the fetched tracks.
     expect(mockSetQueue).toHaveBeenCalledWith(tracks, 0);
     // Playback starts through the one shared browser session.

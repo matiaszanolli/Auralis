@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as playlistService from '@/services/playlistService';
 import { usePlaylistWebSocket } from './usePlaylistWebSocket';
+import { isAbortError } from '@/utils/errorGuards';
 
 const LOAD_ERROR = 'Failed to load playlists';
 
@@ -29,8 +30,13 @@ export const usePlaylistData = () => {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
+      currentControllerRef.current?.abort(); // abort in-flight fetch on unmount (#6404)
     };
   }, []);
+
+  // Only one playlist fetch in flight at a time: a newer refresh aborts the
+  // previous one so stale responses can't overwrite fresher data (#6404).
+  const currentControllerRef = useRef<AbortController | null>(null);
 
   // Two events in quick succession (adding two tracks) start two overlapping fetches; only the
   // newest one may write, or an older response resolving last would overwrite the fresher list
@@ -38,16 +44,25 @@ export const usePlaylistData = () => {
   const latestRequestRef = useRef(0);
 
   const refresh = useCallback(async () => {
+    // Abort any in-flight request from a previous refresh call (#6404).
+    currentControllerRef.current?.abort();
+    const controller = new AbortController();
+    currentControllerRef.current = controller;
     const requestId = ++latestRequestRef.current;
     try {
-      const response = await playlistService.getPlaylists();
+      const response = await playlistService.getPlaylists(undefined, controller.signal);
       if (!isMountedRef.current || requestId !== latestRequestRef.current) return;
       setPlaylists(response.playlists);
       setError(null);
     } catch (fetchError) {
+      if (isAbortError(fetchError)) return; // aborted — don't toast
       console.error('Failed to load playlists:', fetchError);
       if (!isMountedRef.current || requestId !== latestRequestRef.current) return;
       setError(LOAD_ERROR);
+    } finally {
+      if (currentControllerRef.current === controller) {
+        currentControllerRef.current = null;
+      }
     }
   }, []);
 

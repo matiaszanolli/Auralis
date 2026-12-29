@@ -38,12 +38,14 @@ async function fetchAlbums({
   search,
   orderBy = 'title',
   order = 'asc',
+  signal,
 }: {
   pageParam?: number;
   limit?: number;
   search?: string;
   orderBy?: AlbumOrderBy;
   order?: SortDirection;
+  signal?: AbortSignal;
 }): Promise<AlbumsApiResponse> {
   // The sort is the server's (#5868): every page continues one global order,
   // so loading page N never inserts albums above rows already rendered.
@@ -64,7 +66,7 @@ async function fetchAlbums({
   // loading states pending forever when the backend stalled.
   // A response of the wrong shape is a located failure here, not a TypeError inside
   // transformAlbumsResponse (#6063).
-  return get<AlbumsApiResponse>(`/api/albums?${params}`, { validate: isAlbumsListShape });
+  return get<AlbumsApiResponse>(`/api/albums?${params}`, { validate: isAlbumsListShape, signal });
 }
 
 /**
@@ -100,7 +102,7 @@ export function useInfiniteAlbums(options: UseInfiniteAlbumsOptions = {}) {
 
   return useInfiniteQuery({
     queryKey: ['albums', { search, limit, orderBy, order }],
-    queryFn: async ({ pageParam }) => {
+    queryFn: async ({ pageParam, signal }) => {
       // Fetch raw API response (snake_case)
       const apiResponse = await fetchAlbums({
         pageParam,
@@ -108,6 +110,7 @@ export function useInfiniteAlbums(options: UseInfiniteAlbumsOptions = {}) {
         search,
         orderBy,
         order,
+        signal,
       });
 
       // Transform to domain model (camelCase)

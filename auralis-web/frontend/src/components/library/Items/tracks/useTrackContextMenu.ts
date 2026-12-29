@@ -1,10 +1,11 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { failureMessage } from '@/utils/errorGuards';
 import { getTrackContextActions } from '@/components/shared/ContextMenu';
 import { useToast } from '@/components/shared/Toast';
 import * as playlistService from '@/services/playlistService';
 import { addTrackToQueue } from '@/services/queueService';
 import type { LibraryTrack as Track } from '@/types/domain';
+import { isAbortError } from '@/utils/errorGuards';
 
 export interface UseTrackContextMenuProps {
   track: Track;
@@ -48,16 +49,32 @@ export const useTrackContextMenu = ({
   const [playlistsFailed, setPlaylistsFailed] = useState(false);
   const { success, info, warning, error } = useToast();
 
+  // Abort in-flight playlist fetch on unmount so superseded requests don't
+  // complete and write stale data (#6404).
+  const playlistsControllerRef = useRef<AbortController | null>(null);
+  useEffect(() => {
+    return () => {
+      playlistsControllerRef.current?.abort();
+    };
+  }, []);
+
   const fetchPlaylists = useCallback(async () => {
+    playlistsControllerRef.current?.abort();
+    const controller = new AbortController();
+    playlistsControllerRef.current = controller;
     setIsLoadingPlaylists(true);
     try {
-      const response = await playlistService.getPlaylists();
+      const response = await playlistService.getPlaylists(undefined, controller.signal);
       setPlaylists(response.playlists);
       setPlaylistsFailed(false);
     } catch (err) {
+      if (isAbortError(err)) return; // aborted — don't toast
       console.error('Failed to load playlists:', err);
       setPlaylistsFailed(true);
     } finally {
+      if (playlistsControllerRef.current === controller) {
+        playlistsControllerRef.current = null;
+      }
       setIsLoadingPlaylists(false);
     }
   }, []);
