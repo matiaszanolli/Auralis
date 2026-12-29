@@ -9,11 +9,21 @@ against the free space, and a margin absorbs concurrent decodes still being writ
 """
 
 import errno
+import os
 import shutil
 import tempfile
 
 
-FREE_SPACE_MARGIN_BYTES = 512 * 1024 * 1024
+# Default margin: 512 MiB to absorb concurrent decodes on the same temp volume.
+# Overridable via AURALIS_FREE_SPACE_MARGIN_BYTES (mirroring AURALIS_MAX_DECODED_BYTES).
+_DEFAULT_FREE_SPACE_MARGIN_BYTES = 512 * 1024 * 1024
+try:
+    FREE_SPACE_MARGIN_BYTES = int(os.environ.get(
+        "AURALIS_FREE_SPACE_MARGIN_BYTES", str(_DEFAULT_FREE_SPACE_MARGIN_BYTES)
+    ))
+except ValueError:
+    FREE_SPACE_MARGIN_BYTES = _DEFAULT_FREE_SPACE_MARGIN_BYTES
+del os
 
 
 def require_decode_space(
