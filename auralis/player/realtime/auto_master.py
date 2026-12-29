@@ -115,6 +115,11 @@ class AutoMasterProcessor:
             self.adaptive_params = params
         info(f"Auto-master fingerprint set: LUFS {fingerprint.get('lufs', fingerprint_default('lufs')):.1f}, "
              f"crest {fingerprint.get('crest_db', fingerprint_default('crest_db')):.1f} dB")
+        # Reset compressor/envelope state so the new track's audio is not
+        # contaminated by any NaN/inf that leaked into the previous track's
+        # envelope state (#6354).
+        self.compressor.reset()
+        self.peak_ceiling.reset()
 
     def clear_fingerprint(self) -> None:
         """Clear track-specific adaptive state and use profile mastering."""
@@ -122,6 +127,10 @@ class AutoMasterProcessor:
             self.fingerprint = None
             self.adaptive_params = None
         info("Auto-master fingerprint cleared; using profile-based mastering")
+        # Reset compressor/envelope state so a stale/inf-infected envelope
+        # cannot poison the next track's processing (#6354).
+        self.compressor.reset()
+        self.peak_ceiling.reset()
 
     def _generate_adaptive_parameters(
         self,

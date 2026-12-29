@@ -99,6 +99,13 @@ class AdaptiveCompressor:
         else:
             sample_levels = np.max(np.abs(audio), axis=1)
 
+        # Mask non-finite samples (inf from clipping, NaN from bad data) before
+        # the dB conversion so they cannot poison the envelope follower
+        # (#6354). StreamingPeakCeiling does the same (#5721).
+        sample_levels = np.where(
+            np.isfinite(sample_levels), sample_levels, 0.0
+        ).astype(sample_levels.dtype)
+
         # Convert to dB
         sample_levels_db = amplitude_to_db_array(sample_levels)
 

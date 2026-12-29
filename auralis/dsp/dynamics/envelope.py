@@ -87,6 +87,16 @@ class EnvelopeFollower:
         if len(input_levels) == 0:
             return np.zeros_like(input_levels)
 
+        # Mask non-finite input (inf from peak ceilings, NaN from bad data) so the
+        # recursion cannot poison self.envelope with NaN — once NaN is stored,
+        # every subsequent call returns NaN (#6354).
+        input_levels = np.where(np.isfinite(input_levels), input_levels, 0.0).astype(
+            input_levels.dtype
+        )
+        # Guard against a previously poisoned envelope state.
+        if not np.isfinite(self.envelope):
+            self.envelope = 0.0
+
         output: Any = _follow_kernel(
             input_levels, self.envelope, self.attack_coeff, self.release_coeff
         )
