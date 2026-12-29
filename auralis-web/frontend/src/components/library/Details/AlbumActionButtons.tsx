@@ -56,7 +56,7 @@ export const AlbumActionButtons = ({
           aria-pressed={isFavorite}
           aria-label="Favorite" // constant name: aria-pressed carries the state (#6469)
           sx={{
-            color: isFavorite ? tokens.colors.semantic.error : themeVars.textSecondary,
+            color: isFavorite ? themeVars.error : themeVars.textSecondary,
             border: `1px solid ${tokens.colors.border.light}`,
             borderRadius: tokens.borderRadius.md,
             padding: tokens.spacing.sm,

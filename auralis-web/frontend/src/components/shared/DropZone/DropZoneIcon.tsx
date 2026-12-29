@@ -30,7 +30,7 @@ export const DropZoneIcon = ({ isDragging, scanning }: DropZoneIconProps) => {
         <CheckCircle
           sx={{
             fontSize: 64,
-            color: tokens.colors.semantic.success,
+            color: themeVars.success,
             animation: `dropZoneFadeIn ${tokens.transitions.base} ${tokens.transitions.easeOut}`,
           }}
         />

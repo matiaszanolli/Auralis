@@ -28,7 +28,7 @@ export const StyledMenuItem = styled(MenuItem)<{ destructive?: boolean }>(
     padding: `${tokens.spacing.md} ${tokens.spacing.md}`,
     margin: `${tokens.spacing.sm} 0`,
     fontSize: tokens.typography.fontSize.base,
-    color: destructive ? tokens.colors.semantic.error : themeVars.textPrimary,
+    color: destructive ? themeVars.error : themeVars.textPrimary,
     transition: tokens.transitions.base_inOut,
 
     '&:hover': {
@@ -51,7 +51,7 @@ export const StyledMenuItem = styled(MenuItem)<{ destructive?: boolean }>(
     },
 
     '& .MuiListItemIcon-root': {
-      color: destructive ? tokens.colors.semantic.error : themeVars.textSecondary,
+      color: destructive ? themeVars.error : themeVars.textSecondary,
       minWidth: 36,
     },
   })

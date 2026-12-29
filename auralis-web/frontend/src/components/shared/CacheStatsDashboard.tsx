@@ -57,7 +57,7 @@ export function CacheStatsDashboard({
           padding: tokens.spacing.lg,
           background: tokens.colors.utility.errorBg,
           borderRadius: tokens.borderRadius.sm,
-          color: tokens.colors.semantic.error,
+          color: themeVars.error,
           fontSize: tokens.typography.fontSize.sm,
         }}
       >

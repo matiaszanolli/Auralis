@@ -136,8 +136,8 @@ export function TrackCacheList({ tracks }: TrackCacheListProps) {
                         height: '100%',
                         width: `${trackInfo.completion_percent}%`,
                         background: trackInfo.fully_cached
-                          ? tokens.colors.semantic.success
-                          : tokens.colors.semantic.warning,
+                          ? themeVars.success
+                          : themeVars.warning,
                       }}
                     />
                   </div>

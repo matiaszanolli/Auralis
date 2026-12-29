@@ -1,5 +1,6 @@
 import { CSSProperties, ReactNode, forwardRef } from 'react';
 import { tokens, withOpacity } from '@/design-system/tokens';
+import { themeVars } from '@/theme/semanticTheme';
 
 interface AlertProps {
   children: ReactNode;
@@ -13,22 +14,22 @@ const variantStyles = {
   info: {
     bg: withOpacity(tokens.colors.semantic.info, 0.15),
     border: tokens.colors.semantic.info,
-    text: tokens.colors.semantic.info,
+    text: themeVars.info,
   },
   success: {
     bg: withOpacity(tokens.colors.semantic.success, 0.15),
     border: tokens.colors.semantic.success,
-    text: tokens.colors.semantic.success,
+    text: themeVars.success,
   },
   warning: {
     bg: withOpacity(tokens.colors.semantic.warning, 0.15),
     border: tokens.colors.semantic.warning,
-    text: tokens.colors.semantic.warning,
+    text: themeVars.warning,
   },
   error: {
     bg: withOpacity(tokens.colors.semantic.error, 0.15),
     border: tokens.colors.semantic.error,
-    text: tokens.colors.semantic.error,
+    text: themeVars.error,
   },
 };
 

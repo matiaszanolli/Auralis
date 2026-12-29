@@ -3,6 +3,7 @@ import LightMode from '@mui/icons-material/LightMode';
 import DarkMode from '@mui/icons-material/DarkMode';
 import { ThemeToggleIconContainer } from './ThemeToggle.styles';
 import { tokens, withOpacity } from '@/design-system';
+import { themeVars } from '@/theme/semanticTheme';
 
 interface ThemeToggleIconProps {
   isDark: boolean;
@@ -24,7 +25,7 @@ export const ThemeToggleIcon = ({ isDark, iconSize }: ThemeToggleIconProps) => {
         <DarkMode
           sx={{
             fontSize: iconSize,
-            color: tokens.colors.semantic.warning,
+            color: themeVars.warning,
             filter: `drop-shadow(0 0 8px ${withOpacity(tokens.colors.semantic.warning, 0.6)})`,
             transition: tokens.transitions.state_inOut,
           }}

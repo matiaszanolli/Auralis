@@ -158,8 +158,8 @@ export const SimilarTracksModal = ({
             <Typography sx={{
               fontSize: tokens.typography.fontSize.base,        // 16px
               color: errorState.transient
-                ? tokens.colors.semantic.info
-                : tokens.colors.semantic.error,
+                ? themeVars.info
+                : themeVars.error,
               marginBottom: tokens.spacing.md,                  // 12px
             }}>
               {errorState.transient ? '⏳' : '⚠️'} {errorState.title}

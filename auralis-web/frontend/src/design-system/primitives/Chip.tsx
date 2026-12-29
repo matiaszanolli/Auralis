@@ -31,7 +31,7 @@ const StyledChip = styled(MuiChip)({
   '& .MuiChip-deleteIcon': {
     color: themeVars.textSecondary,
     '&:hover': {
-      color: tokens.colors.semantic.error,
+      color: themeVars.error,
     },
   },
 

@@ -41,7 +41,7 @@ export const ProcessingToast = ({ stats, show }: ProcessingToastProps) => {
   };
 
   const getStatusColor = () => {
-    if (stats.cacheHit) return tokens.colors.semantic.success;
+    if (stats.cacheHit) return themeVars.success;
     if (stats.status === 'analyzing') return tokens.colors.accent.primary;
     return tokens.colors.accent.primary;
   };

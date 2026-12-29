@@ -72,6 +72,31 @@ function isProductionSource(path: string): boolean {
 const DARK_ONLY = /tokens\.colors\.(?:text|bg)\.[A-Za-z0-9]+/g;
 
 /**
+ * Semantic accent colors used as text or icon colour on themed surfaces.
+ * `themeVars.error/success/warning/info` must be used instead — they resolve
+ * to light-mode accent colors with adequate contrast (#6400).
+ */
+const SEMANTIC_TEXT_LEAK =
+  /tokens\.colors\.semantic\.(success|warning|error|info)/g;
+
+/**
+ * Files whose `tokens.colors.semantic.*` use is a non-text fill or border
+ * (dark-surface only), deliberately exempt from the text-colour rule. May only
+ * shrink.
+ */
+const SEMANTIC_TEXT_OK = new Set([
+  'ConfirmationDialog.tsx', // line 52: error border on themed dialog
+  'StatCards.tsx', // badge background tint (fill), text uses themeVars
+  'ConnectionDetailsPanel.tsx', // tracked under #5628: status dot colors
+  'ProcessingStatsChips.tsx', // tracked under #5628: chip fill/icon colors
+  'ConnectionStatusIndicator.tsx', // tracked under #5628: status indicator colors
+  'AlbumArt.tsx', // gradient background fill (withOpacity tint)
+  'toastColors.ts', // toast background fill and border colors
+  'ThemeToggleIcon.tsx', // drop-shadow fill (icon color uses themeVars)
+  'Alert.tsx', // background fill and border colors (text uses themeVars)
+]);
+
+/**
  * White-alpha primitives, and the `glass.subtle` members that are not
  * theme-agnostic (`.background` and the bare object, as in a spread).
  */
@@ -113,6 +138,31 @@ describe('dark-only token leak (#4877)', () => {
     // Named explicitly rather than counted: the failure message should tell you
     // which file and which token, not just that a number moved.
     expect(offenders).toEqual([]);
+  });
+
+  it('no production source reads semantic accent colors as text/icon color (#6400)', () => {
+    const offenders: string[] = [];
+
+    for (const [path, source] of Object.entries(sources)) {
+      if (!isProductionSource(path) || SEMANTIC_TEXT_OK.has(basename(path))) continue;
+      const hits = stripComments(source).match(SEMANTIC_TEXT_LEAK);
+      if (hits) offenders.push(`${path}: ${[...new Set(hits)].join(', ')}`);
+    }
+
+    expect(offenders).toEqual([]);
+  });
+
+  it('every SEMANTIC_TEXT_OK exemption still has a hit (the list only shrinks)', () => {
+    for (const exempt of SEMANTIC_TEXT_OK) {
+      const entry = Object.entries(sources).find(([path]) => basename(path) === exempt);
+      expect(entry?.[1], `${exempt} no longer exists - drop it from SEMANTIC_TEXT_OK`).toBeTypeOf(
+        'string',
+      );
+      expect(
+        stripComments(entry![1]),
+        `${exempt} no longer uses semantic.* text color - drop it from SEMANTIC_TEXT_OK`,
+      ).toMatch(SEMANTIC_TEXT_LEAK);
+    }
   });
 
   it('no themed component builds a fill from opacityScale.white or tokens.glass.subtle (#6056)', () => {

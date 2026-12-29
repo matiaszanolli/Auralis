@@ -15,7 +15,18 @@ import type { CacheStats } from '@/types/api';
  */
 export function PercentageDisplay({ value, threshold = 70 }: { value: number; threshold?: number }) {
   const percentage = Math.round(value * 100);
-  const color =
+  // Theme-aware text color — resolves to light-mode accent colors in light mode
+  // (#6400). The separate tintColor below is the dark-only fill for the badge
+  // background, allowlisted in darkOnlyTokenLeak.test.ts.
+  const textColor =
+    percentage >= threshold
+      ? themeVars.success
+      : percentage >= threshold * 0.7
+        ? themeVars.warning
+        : themeVars.error;
+
+  // Dark-only fill for the badge background tint (non-text use, allowlisted).
+  const tintColor =
     percentage >= threshold
       ? tokens.colors.semantic.success
       : percentage >= threshold * 0.7
@@ -38,12 +49,12 @@ export function PercentageDisplay({ value, threshold = 70 }: { value: number; th
           width: '24px',
           height: '24px',
           borderRadius: '50%',
-          background: withOpacity(color, 0.2),
+          background: withOpacity(tintColor, 0.2),
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           fontSize: tokens.typography.fontSize.xs,
-          color,
+          color: textColor,
           fontWeight: tokens.typography.fontWeight.bold,
         }}
         aria-hidden="true"

@@ -62,7 +62,7 @@ export function ConfirmationDialog({
             margin: `0 0 ${tokens.spacing.md} 0`,
             fontSize: tokens.typography.fontSize.lg,
             fontWeight: tokens.typography.fontWeight.semibold,
-            color: isDangerous ? tokens.colors.semantic.error : themeVars.textPrimary,
+            color: isDangerous ? themeVars.error : themeVars.textPrimary,
           }}
         >
           {title}
