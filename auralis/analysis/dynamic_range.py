@@ -36,60 +36,65 @@ class DynamicRangeAnalyzer(DynamicsMetricsMixin, DRValueMixin):
             Dictionary with dynamic range metrics
         """
         if audio_data.ndim == 2:
-            # Channels are laid end to end (channel-major), not interleaved: the
-            # RMS is still the true stereo RMS rather than a pre-averaged mix,
-            # which underestimates by up to 3 dB for uncorrelated content
-            # (#2579), but a window of N samples now spans N samples of time,
-            # not N/2, and a dual-mono signal measures like its mono twin
-            # (#5744).
             channels = [audio_data[:, c] for c in range(audio_data.shape[1])]
-            audio_mono = np.concatenate(channels) if channels else audio_data.ravel()
         else:
             channels = [audio_data]
-            audio_mono = audio_data
 
-        if audio_mono.size < 2:  # nothing to difference or window
-            return self._empty_result()
+        # Per-channel peak and RMS levels
+        peak_levels = [self._calculate_peak_level(ch) for ch in channels]
+        rms_levels = [self._calculate_rms_level(ch) for ch in channels]
 
-        # Basic level measurements
-        peak_level = self._calculate_peak_level(audio_mono)
-        rms_level = self._calculate_rms_level(audio_mono)
-        # Digital silence has no finite level: -inf - -inf is NaN, which the
-        # assessors scored as the best crest-factor band (#5744).
-        crest_factor = (
-            peak_level - rms_level if np.isfinite(peak_level) and np.isfinite(rms_level) else 0.0
-        )
+        # Crest factor per channel, then averaged (matches DR approach)
+        crest_factors = [
+            peak - rms if np.isfinite(peak) and np.isfinite(rms) else 0.0
+            for peak, rms in zip(peak_levels, rms_levels)
+        ]
+        crest_factor = float(np.mean(crest_factors))
 
-        # Dynamic range measurements. DR is defined per channel and averaged,
-        # as the DR meter does.
+        # Dynamic range measurements: DR is per channel and averaged
         dr_value = float(np.mean([self._calculate_dr_value(ch) for ch in channels]))
-        plr = self._calculate_plr(audio_mono)
 
-        # Temporal analysis
-        rms_variation = self._analyze_rms_variation(audio_mono)
-        peak_distribution = self._analyze_peak_distribution(audio_mono)
+        # PLR per channel, then averaged
+        plr_values = [self._calculate_plr(ch) for ch in channels]
+        plr = float(np.mean(plr_values))
+
+        # Temporal analysis - per channel, then averaged
+        rms_variations = [self._analyze_rms_variation(ch) for ch in channels]
+        rms_variation = self._average_rms_variation(rms_variations)
+
+        peak_distributions = [self._analyze_peak_distribution(ch) for ch in channels]
+        peak_distribution = self._average_peak_distribution(peak_distributions)
 
         # Compression detection
-        compression_ratio = self._estimate_compression_ratio(audio_mono)
-        attack_time = self._estimate_attack_time(audio_mono)
+        compression_ratios = [self._estimate_compression_ratio(ch) for ch in channels]
+        compression_ratio = float(np.mean(compression_ratios))
+
+        attack_times = [self._estimate_attack_time(ch) for ch in channels]
+        attack_time = float(np.mean(attack_times))
 
         # Envelope analysis
-        envelope_stats = self._analyze_envelope(audio_mono)
+        envelope_stats_list = [self._analyze_envelope(ch) for ch in channels]
+        envelope_stats = self._average_envelope_stats(envelope_stats_list)
 
-        # Update crest factor history
-        self.crest_history.append(crest_factor)
+        # Overall peak and RMS for reporting (use mean of channels)
+        peak_level = float(np.mean(peak_levels))
+        rms_level = float(np.mean(rms_levels))
+        crest_factor = float(np.mean(crest_factors))
+
+        # Update crest factor history (use first channel's crest factor for history)
+        self.crest_history.append(crest_factors[0] if crest_factors else 0.0)
         if len(self.crest_history) > self.max_crest_history:
             self.crest_history.pop(0)
 
         return {
-            'peak_level_dbfs': float(peak_level),
-            'rms_level_dbfs': float(rms_level),
-            'crest_factor_db': float(crest_factor),
+            'peak_level_dbfs': peak_level,
+            'rms_level_dbfs': rms_level,
+            'crest_factor_db': crest_factor,
             'dr_value': float(dr_value),
-            'peak_to_loudness_ratio': float(plr),
+            'peak_to_loudness_ratio': plr,
             'rms_variation': rms_variation,
             'peak_distribution': peak_distribution,
-            'compression_ratio': float(compression_ratio),
+            'compression_ratio': compression_ratio,
             'estimated_attack_time_ms': float(attack_time * 1000),
             'envelope_stats': envelope_stats,
             'dynamic_range_category': self._categorize_dynamic_range(dr_value),
@@ -115,10 +120,14 @@ class DynamicRangeAnalyzer(DynamicsMetricsMixin, DRValueMixin):
 
     def _calculate_peak_level(self, audio: np.ndarray) -> float:
         """Calculate peak level in dBFS"""
+        if audio.size == 0:
+            return float(-np.inf)
         return peak_db(audio)
 
     def _calculate_rms_level(self, audio: np.ndarray) -> float:
         """Calculate RMS level in dBFS"""
+        if audio.size == 0:
+            return float(-np.inf)
         return rms_db(audio)
 
     def _calculate_plr(self, audio: np.ndarray) -> float:
@@ -250,3 +259,76 @@ class DynamicRangeAnalyzer(DynamicsMetricsMixin, DRValueMixin):
     def reset_history(self) -> None:
         """Reset analysis history"""
         self.crest_history.clear()
+
+    def _average_rms_variation(self, variations: list[dict[str, Any]]) -> dict[str, Any]:
+        """Average RMS variation metrics across channels"""
+        if not variations:
+            return {
+                'rms_range_db': 0.0,
+                'rms_variance': 0.0,
+                'rms_stability': 1.0,
+                'rms_percentiles': {'p5': 0.0, 'p50': 0.0, 'p95': 0.0}
+            }
+
+        keys = ['rms_range_db', 'rms_variance', 'rms_stability']
+        avg = {}
+        for key in keys:
+            avg[key] = float(np.mean([v[key] for v in variations]))
+
+        # Average percentiles (handle missing percentiles for short inputs)
+        percentiles = ['p5', 'p50', 'p95']
+        avg['rms_percentiles'] = {}
+        for p in percentiles:
+            values = [v.get('rms_percentiles', {}).get(p, 0.0) for v in variations]
+            avg['rms_percentiles'][p] = float(np.mean(values))
+
+        return avg
+
+    def _average_peak_distribution(self, distributions: list[dict[str, Any]]) -> dict[str, Any]:
+        """Average peak distribution metrics across channels"""
+        if not distributions:
+            return {
+                'peak_count': 0,
+                'peak_density': 0.0,
+                'average_peak_level_db': -np.inf,
+                'peak_level_variance': 0.0,
+                'max_peak_level_db': -np.inf,
+                'peak_distribution': {'p25': -np.inf, 'p50': -np.inf, 'p75': -np.inf, 'p95': -np.inf}
+            }
+
+        keys = ['peak_count', 'peak_density', 'average_peak_level_db', 'peak_level_variance', 'max_peak_level_db']
+        avg = {}
+        for key in keys:
+            values = [d.get(key, 0.0 if key != 'max_peak_level_db' and key != 'average_peak_level_db' else -np.inf) for d in distributions]
+            avg[key] = float(np.mean(values))
+
+        # Average percentile distribution
+        percentiles = ['p25', 'p50', 'p75', 'p95']
+        avg['peak_distribution'] = {}
+        for p in percentiles:
+            values = [d.get('peak_distribution', {}).get(p, -np.inf) for d in distributions]
+            avg['peak_distribution'][p] = float(np.mean(values))
+
+        return avg
+
+    def _average_envelope_stats(self, envelope_stats_list: list[dict[str, Any]]) -> dict[str, Any]:
+        """Average envelope stats across channels"""
+        if not envelope_stats_list:
+            return {}
+
+        # Keys that are single values
+        single_keys = [
+            'envelope_range_db', 'envelope_variance', 'average_attack_rate',
+            'average_release_rate', 'envelope_smoothness'
+        ]
+        avg = {}
+        for key in single_keys:
+            avg[key] = float(np.mean([e[key] for e in envelope_stats_list]))
+
+        # Average percentiles
+        percentiles = ['p10', 'p50', 'p90']
+        avg['envelope_percentiles'] = {}
+        for p in percentiles:
+            avg['envelope_percentiles'][p] = float(np.mean([e['envelope_percentiles'][p] for e in envelope_stats_list]))
+
+        return avg

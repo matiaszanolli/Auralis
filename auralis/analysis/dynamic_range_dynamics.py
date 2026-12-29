@@ -32,6 +32,10 @@ class DynamicsMetricsMixin:
         # This is a simplified estimation method
         # Real compression detection would require more sophisticated analysis
 
+        # Handle empty audio
+        if audio.size == 0:
+            return 1.0
+
         # Calculate envelope (cap to avoid multi-GB allocation on long tracks)
         _cap = int(self.sample_rate * _HILBERT_MAX_SECONDS)
         audio = audio[:_cap]
@@ -63,10 +67,16 @@ class DynamicsMetricsMixin:
 
     def _estimate_attack_time(self, audio: np.ndarray) -> float:
         """Estimate compressor attack time from transient analysis"""
+        # Handle empty audio
+        if audio.size == 0:
+            return 0.01  # Default 10ms
+
         # Find sudden level increases (transients)
         # Flatten audio in case it's 2D; cap to avoid multi-GB allocation on long tracks
         audio_flat = audio.flatten()
         _cap = int(self.sample_rate * _HILBERT_MAX_SECONDS)
+        if len(audio_flat) == 0:
+            return 0.01  # Default 10ms for empty audio
         envelope = np.abs(signal.hilbert(audio_flat[:_cap]))
 
         # Calculate derivative to find rapid changes
@@ -111,10 +121,30 @@ class DynamicsMetricsMixin:
 
     def _analyze_envelope(self, audio: np.ndarray) -> dict[str, Any]:
         """Analyze audio envelope characteristics"""
+        # Handle empty audio
+        if audio.size == 0:
+            return {
+                'envelope_range_db': 0.0,
+                'envelope_variance': 0.0,
+                'average_attack_rate': 0.0,
+                'average_release_rate': 0.0,
+                'envelope_smoothness': 1.0,
+                'envelope_percentiles': {'p10': 0.0, 'p50': 0.0, 'p90': 0.0}
+            }
+
         # Calculate envelope using Hilbert transform
         # Flatten audio and cap to avoid multi-GB allocation on long tracks
         audio_flat = audio.flatten()
         _cap = int(self.sample_rate * _HILBERT_MAX_SECONDS)
+        if len(audio_flat) == 0:
+            return {
+                'envelope_range_db': 0.0,
+                'envelope_variance': 0.0,
+                'average_attack_rate': 0.0,
+                'average_release_rate': 0.0,
+                'envelope_smoothness': 1.0,
+                'envelope_percentiles': {'p10': 0.0, 'p50': 0.0, 'p90': 0.0}
+            }
         envelope = np.abs(signal.hilbert(audio_flat[:_cap]))
 
         # Smooth the envelope
