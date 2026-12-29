@@ -19,13 +19,9 @@
  * - Component composition
  */
 
-import { memo, useMemo, useState, useEffect, lazy, Suspense } from 'react';
+import { memo, useState, useEffect } from 'react';
 import { Box } from '@mui/material';
 import BatchActionsToolbar from './Controls/BatchActionsToolbar';
-// Lazy-load the on-demand dialogs so their (~760 LOC + transitive deps) bundle
-// stays out of the initial CozyLibraryView chunk (#3956).
-const EditMetadataDialog = lazy(() => import('./EditMetadataDialog/EditMetadataDialog'));
-const SimilarTracksModal = lazy(() => import('@/components/shared/SimilarTracksModal').then((m) => ({ default: m.SimilarTracksModal })));
 import { useTrackSelection } from '@/hooks/library/useTrackSelection';
 import { useLibraryWithStats } from '@/hooks/library/useLibraryWithStats';
 import type { ViewMode } from '@/components/navigation/ViewToggle';
@@ -41,6 +37,8 @@ import { useMetadataEditing } from './useMetadataEditing';
 import { usePlaybackState } from './usePlaybackState';
 import { useSimilarTracksModal } from './useSimilarTracksModal';
 import { SearchResultsAnnouncement } from './SearchResultsAnnouncement';
+import { useLibrarySearch } from './Hooks/useLibrarySearch';
+import { LibraryDialogs } from './LibraryDialogs';
 import { tokens } from '@/design-system';
 
 interface CozyLibraryViewProps {
@@ -73,19 +71,15 @@ const CozyLibraryView = memo<CozyLibraryViewProps>(({
   onNavigate,
   navigationResetToken,
 }) => {
-  // Sidebar playlist clicks set `playlist-<id>` view ids (#6007).
   const playlistId = parsePlaylistViewId(view);
 
-  // #5866: debounce the top-bar query before it hits the backend, so typing
-  // does not fire a request per keystroke. The client-side filter below still
-  // runs on the un-debounced value for instant feedback over loaded pages.
+  // #5866: debounce the top-bar query before it hits the backend.
   const [debouncedSearch, setDebouncedSearch] = useState(searchQuery);
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(searchQuery), 250);
     return () => clearTimeout(t);
   }, [searchQuery]);
 
-  // ── DATA LAYER ──
   const {
     tracks,
     loading,
@@ -104,19 +98,8 @@ const CozyLibraryView = memo<CozyLibraryViewProps>(({
     autoLoad: playlistId === null,
   });
 
-  // Instant feedback only while the query debounces: once it settles, the server's page is the
-  // answer (it matches every artist and casefolds; this overlay sees artists[0] only, #6567).
-  const filteredTracks = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    if (!query || searchQuery === debouncedSearch) return tracks;
-    return tracks.filter(track =>
-      track.title.toLowerCase().includes(query) ||
-      track.artist.toLowerCase().includes(query) ||
-      (track.album ?? '').toLowerCase().includes(query)
-    );
-  }, [searchQuery, debouncedSearch, tracks]);
+  const filteredTracks = useLibrarySearch(searchQuery, debouncedSearch, tracks);
 
-  // Track selection for batch operations
   const {
     selectedTracks,
     selectAll,
@@ -146,7 +129,6 @@ const CozyLibraryView = memo<CozyLibraryViewProps>(({
     handlePlayPause,
   } = usePlaybackState();
 
-  // Metadata editing
   const {
     editMetadataDialogOpen,
     editingTrackId,
@@ -154,8 +136,6 @@ const CozyLibraryView = memo<CozyLibraryViewProps>(({
     handleCloseEditDialog,
     handleSaveMetadata,
     handleEditMetadata,
-  // #5626: post-mutation refreshes happen in place — the list keeps
-  // scroll, focus, selection and loaded pages.
   } = useMetadataEditing(refreshTracks);
 
   // Phase 5: Similar tracks modal state
@@ -297,34 +277,18 @@ const CozyLibraryView = memo<CozyLibraryViewProps>(({
           />
         )}
 
-        {/* Edit Metadata Dialog — lazy-loaded (#3956). Mounted from the first
-            open on and hidden via `open`, so the exit transition plays (#5397). */}
-        {editingTrackId !== null && (
-          <Suspense fallback={null}>
-            <EditMetadataDialog
-              key={editSession}
-              open={editMetadataDialogOpen}
-              trackId={editingTrackId}
-              onClose={handleCloseEditDialog}
-              onSave={handleSaveMetadata}
-            />
-          </Suspense>
-        )}
-
-        {/* Similar Tracks Modal — lazy-loaded, not mounted before its first open
-            (#3956); stays mounted after close so the exit transition plays (#5397). */}
-        {similarTrackId !== null && (
-          <Suspense fallback={null}>
-            <SimilarTracksModal
-              open={similarTracksModalOpen}
-              trackId={similarTrackId}
-              trackTitle={similarTrackTitle}
-              onClose={handleCloseSimilarTracksModal}
-              onTrackPlay={handlePlaySimilarTrack}
-              limit={20}
-            />
-          </Suspense>
-        )}
+        <LibraryDialogs
+          editingTrackId={editingTrackId}
+          editMetadataDialogOpen={editMetadataDialogOpen}
+          editSession={editSession}
+          handleCloseEditDialog={handleCloseEditDialog}
+          handleSaveMetadata={handleSaveMetadata}
+          similarTracksModalOpen={similarTracksModalOpen}
+          similarTrackId={similarTrackId}
+          similarTrackTitle={similarTrackTitle}
+          handleCloseSimilarTracksModal={handleCloseSimilarTracksModal}
+          handlePlaySimilarTrack={handlePlaySimilarTrack}
+        />
       </Box>
     </ViewContainer>
   );

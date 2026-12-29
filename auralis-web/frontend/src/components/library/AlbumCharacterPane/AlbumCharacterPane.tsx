@@ -113,16 +113,10 @@ export const AlbumCharacterPane = ({
   // unique float every rAF tick — lets useMemo below actually cache (#3954).
   const glowIntensity = Math.round(Math.sqrt(intensity) * 100) / 100;
 
-  // Enhancement toggle section (always shown at top). Inline JSX — NOT a
-  // useCallback-wrapped component. Pre-fix (#2760) this was defined as
-  // `const EnhancementSection = useCallback(() => <Box>...</Box>, [...])`
-  // and rendered as `<EnhancementSection />`, which made React see a new
-  // "component type" every time the deps changed (the toggle itself!),
-  // unmounting and remounting the whole subtree on every toggle.
+  // Enhancement toggle section — inline JSX, not useCallback-wrapped
+  // (#2760: a useCallback-wrapped section remounted on every toggle flip).
 
-  // Container styles matching sidebar (muscle memory UI - lower contrast).
-  // Memoized on the rounded glowIntensity so Emotion only re-hashes when the
-  // glow actually changes by ≥0.01, not on every rAF tick (#3954).
+  // Container styles; memoized on rounded glowIntensity (#3954).
   const containerStyles = useMemo(() => ({
     position: 'relative' as const,
     width: tokens.components.rightPanel.width,
