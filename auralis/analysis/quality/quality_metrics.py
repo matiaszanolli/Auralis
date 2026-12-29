@@ -25,6 +25,13 @@ from ..quality_assessors.utilities.assessment_constants import AssessmentConstan
 from .stereo_assessment import StereoImagingAssessor
 from auralis.dsp.constants import DEFAULT_SAMPLE_RATE
 
+# Quality spectrum FFT size: 8192 points gives ~5.4 Hz/bin at 44.1 kHz,
+# resolving the 128 critical bands with ~1.5 bins per band at the low end.
+# The standard pipeline default (4096) would only give ~2.7 Hz/bin,
+# undersampling the narrow low bands and causing spectral leakage between
+# adjacent critical bands in the bass region.
+QUALITY_SPECTRUM_FFT_SIZE: int = 8192
+
 
 @dataclass
 class QualityScores:
@@ -67,7 +74,7 @@ class QualityMetrics:
         # Initialize analyzers
         self.spectrum_analyzer = SpectrumAnalyzer(
             SpectrumSettings(
-                fft_size=8192,
+                fft_size=QUALITY_SPECTRUM_FFT_SIZE,
                 frequency_bands=128,
                 sample_rate=sample_rate
             )

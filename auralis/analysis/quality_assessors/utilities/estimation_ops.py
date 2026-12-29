@@ -17,6 +17,7 @@ from scipy.signal.windows import hann
 
 from ....dsp.utils.audio_info import to_mono
 from auralis.dsp.basic import rms
+from auralis.dsp.constants import DEFAULT_FFT_SIZE
 from auralis.dsp.utils.conversion import amplitude_to_db
 
 
@@ -29,7 +30,8 @@ class EstimationOperations:
     _THD_MIN_PEAK_TO_MEDIAN_DB = 30.0  # white noise peaks only ~12 dB up
 
     # estimate_noise_floor / estimate_snr_db
-    _NOISE_FFT = 4096
+    # Use the canonical processing FFT size so this stays in sync with the pipeline default.
+    _NOISE_FFT = DEFAULT_FFT_SIZE
     _SILENT_SNR_DB = 120.0
 
     @staticmethod

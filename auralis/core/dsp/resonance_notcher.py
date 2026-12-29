@@ -33,6 +33,12 @@ from ...dsp.utils.filters import sosfiltfilt_safe
 # (0.37 * 44100 = 16317 -> next power of two = 16384) so that path is unchanged.
 RESONANCE_FFT_WINDOW_SECONDS = 0.37
 
+# Minimum FFT size for the resonance notcher. 4096 bins at the analysis rate
+# gives ~10.8 Hz/bin at 44.1 kHz, sufficient to resolve room modes down to
+# 150 Hz with ~14 bins across the lowest octave. Below this the frequency
+# resolution becomes too coarse to reliably separate adjacent room modes.
+MIN_NOTCH_FFT: int = 4096
+
 
 @dataclass(frozen=True)
 class Notch:
@@ -86,9 +92,9 @@ class ResonanceNotcher:
 
         # Welch-style averaged PSD. Window size scales with the sample rate so
         # the frequency resolution stays ~constant (#4030); next power of two for
-        # FFT efficiency, with a floor of 4096 bins.
+        # FFT efficiency, with a floor of MIN_NOTCH_FFT bins.
         target_window = int(RESONANCE_FFT_WINDOW_SECONDS * sample_rate)
-        N = max(4096, 1 << (target_window - 1).bit_length())
+        N = max(MIN_NOTCH_FFT, 1 << (target_window - 1).bit_length())
         if len(mono) < N:
             return []
         hop = N // 2
