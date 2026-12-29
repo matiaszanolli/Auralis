@@ -14,6 +14,36 @@ from scipy.fft import fft, ifft
 from .padding import pad_for_fft
 
 
+# Maximum gain allowed in dB before clamping (design envelope: ±12 dB)
+MAX_EQ_GAIN_DB = 12.0
+
+
+def _clamp_and_log_gains(gains: np.ndarray) -> np.ndarray:
+    """
+    Clamp gains to design envelope and log if clamping occurs.
+
+    Args:
+        gains: Gain values in dB for each critical band
+
+    Returns:
+        Clamped gains
+    """
+    gains = np.asarray(gains, dtype=float)
+    if np.any(gains > MAX_EQ_GAIN_DB) or np.any(gains < -MAX_EQ_GAIN_DB):
+        # Log the clamping event for debugging
+        original_min = float(np.min(gains))
+        original_max = float(np.max(gains))
+        clamped_gains = np.clip(gains, -MAX_EQ_GAIN_DB, MAX_EQ_GAIN_DB)
+        from ...utils.logging import debug
+        debug(
+            f"EQ gains clamped to ±{MAX_EQ_GAIN_DB} dB: "
+            f"original range [{original_min:.2f}, {original_max:.2f}] "
+            f"-> clamped [{float(np.min(clamped_gains)):.2f}, {float(np.max(clamped_gains)):.2f}]"
+        )
+        return clamped_gains
+    return gains
+
+
 def apply_eq_gains(audio_chunk: np.ndarray,
                   gains: np.ndarray,
                   freq_to_band_map: np.ndarray,
@@ -30,6 +60,9 @@ def apply_eq_gains(audio_chunk: np.ndarray,
     Returns:
         EQ-processed audio
     """
+    # Validate and clamp gains at DSP boundary to prevent overflow in 10**(gains/20)
+    gains = _clamp_and_log_gains(gains)
+
     original_len = len(audio_chunk)
 
     if original_len < fft_size:

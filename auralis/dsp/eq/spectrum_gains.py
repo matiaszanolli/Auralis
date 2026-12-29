@@ -88,7 +88,10 @@ class SpectrumGainsMixin:
         Reads and writes `self.current_gains` — atomic under the
         state lock so concurrent callers see consistent inter-chunk
         smoothing (the prior unprotected read-modify-write would
-        produce jittery band-EQ wobble under shared-instance use)."""
+        produce jittery band-EQ wobble under shared-instance use).
+
+        State mutation is deferred until after validation to prevent
+        corruption on downstream exceptions (#6871)."""
         with self._state_lock:
             adaptive_gains = np.zeros_like(target_gains)
             for i in range(len(target_gains)):
@@ -97,6 +100,10 @@ class SpectrumGainsMixin:
                     target_gains[i],
                     self.settings.adaptation_speed
                 )
+
+            # Validate before committing state (prevents corruption on exception)
+            if not np.all(np.isfinite(adaptive_gains)):
+                raise ValueError("Non-finite adaptive gains after smoothing")
 
             # Update current gains
             self.current_gains = adaptive_gains.copy()
