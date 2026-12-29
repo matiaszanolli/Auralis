@@ -17,8 +17,8 @@ const mockInfo = vi.fn();
 const mockError = vi.fn();
 
 vi.mock('@/services/playlistService', () => ({ getPlaylist: vi.fn() }));
-vi.mock('@/hooks/player/usePlaybackQueue', () => ({
-  usePlaybackQueue: () => ({ setQueue: mockSetQueue }),
+vi.mock('@/hooks/player/useQueueMutations', () => ({
+  useQueueMutations: () => ({ setQueue: mockSetQueue }),
 }));
 vi.mock('@/contexts/PlaybackSessionContext', () => ({
   usePlaybackControls: () => ({ startTrack: mockStartTrack }),

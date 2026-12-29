@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { getPlaylistContextActions } from '@/components/shared/ContextMenu';
 import { useToast } from '@/components/shared/Toast';
 import { usePlaybackControls } from '@/contexts/PlaybackSessionContext';
-import { usePlaybackQueue } from '@/hooks/player/usePlaybackQueue';
+import { useQueueMutations } from '@/hooks/player/useQueueMutations';
 import * as playlistService from '@/services/playlistService';
 import { failureMessage } from '@/utils/errorGuards';
 
@@ -26,7 +26,7 @@ export const usePlaylistContextActions = ({
   onEdit,
 }: UsePlaylistContextActionsProps) => {
   const { info, error: errorToast } = useToast();
-  const { setQueue } = usePlaybackQueue();
+  const { setQueue } = useQueueMutations();
   const { startTrack } = usePlaybackControls();
 
   return useMemo(() => {

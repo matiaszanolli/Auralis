@@ -11,6 +11,7 @@ import { renderHook, act, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { usePlaybackQueue } from '../usePlaybackQueue';
 import { createTestStore } from '@/test/test-utils';
+import { setCurrentIndex, setQueue, setIsShuffled } from '@/store/slices/queueSlice';
 import * as useRestAPIModule from '@/hooks/api/useRestAPI';
 import * as useWebSocketModule from '@/hooks/websocket/useWebSocketMessages';
 
@@ -19,6 +20,8 @@ import * as useWebSocketModule from '@/hooks/websocket/useWebSocketMessages';
 // store (every slice) is needed, not a queue-only one (#6032).
 const createWrapper = () => {
   const store = createTestStore();
+  store.dispatch(setQueue(storedTracks));
+  store.dispatch(setCurrentIndex(0));
   return ({ children }: { children: ReactNode }) =>
     createElement(Provider, { store, children });
 };
@@ -90,7 +93,10 @@ describe('usePlaybackQueue', () => {
   // =========================================================================
 
   it('should initialize with empty queue', () => {
-    const { result } = renderHook(() => usePlaybackQueue(), { wrapper: createWrapper() });
+    const store = createTestStore();
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(Provider, { store, children });
+    const { result } = renderHook(() => usePlaybackQueue(), { wrapper });
 
     expect(result.current.queue).toEqual([]);
     expect(result.current.currentIndex).toBe(0);
@@ -99,113 +105,30 @@ describe('usePlaybackQueue', () => {
     expect(result.current.repeatMode).toBe('off');
   });
 
-  it('should fetch initial queue on mount', async () => {
-    const mockGet = vi.fn().mockResolvedValue({
-      tracks: mockTracks,
-      current_index: 1,
-      shuffle_enabled: false,
-      repeat_mode: 'all',
-      lastUpdated: Date.now(),
-    });
-
-    vi.spyOn(useRestAPIModule, 'useRestAPI').mockReturnValue({
-      get: mockGet,
-      post: vi.fn().mockResolvedValue({}),
-      put: vi.fn().mockResolvedValue({}),
-      delete: vi.fn().mockResolvedValue({}),
-      patch: vi.fn().mockResolvedValue({}),
-      clearError: vi.fn(),
-      isLoading: false,
-      error: null,
-    } as any);
-
-    const { result } = renderHook(() => usePlaybackQueue(), { wrapper: createWrapper() });
-
-    await waitFor(() => {
-      expect(result.current.queue).toEqual(storedTracks);
-      expect(result.current.currentIndex).toBe(1);
-      expect(result.current.repeatMode).toBe('all');
-    });
-
-    // useQueueFetch now passes a runtime shape guard (#4896) — assert the
-    // endpoint and that a validator was supplied, not the exact guard
-    // function reference (that's responseGuards.ts's own concern).
-    expect(mockGet).toHaveBeenCalledWith(
-      '/api/player/queue',
-      expect.objectContaining({ validate: expect.any(Function) })
-    );
-  });
-
-  it('does not dispatch a stale initial-fetch response after unmount (fixes #3925)', async () => {
-    let resolveGet: (value: unknown) => void = () => {};
-    const pending = new Promise((resolve) => {
-      resolveGet = resolve;
-    });
-    const mockGet = vi.fn().mockReturnValue(pending);
-
-    vi.spyOn(useRestAPIModule, 'useRestAPI').mockReturnValue({
-      get: mockGet,
-      post: vi.fn().mockResolvedValue({}),
-      put: vi.fn().mockResolvedValue({}),
-      delete: vi.fn().mockResolvedValue({}),
-      patch: vi.fn().mockResolvedValue({}),
-      clearError: vi.fn(),
-      isLoading: false,
-      error: null,
-    } as any);
-
+  it('should read queue state from Redux', () => {
     const store = createTestStore();
+    store.dispatch(setQueue(storedTracks));
+    store.dispatch(setCurrentIndex(1));
     const wrapper = ({ children }: { children: ReactNode }) =>
       createElement(Provider, { store, children });
 
-    const { unmount } = renderHook(() => usePlaybackQueue(), { wrapper });
+    const { result } = renderHook(() => usePlaybackQueue(), { wrapper });
 
-    // Unmount before the in-flight GET resolves — simulates React 18 Strict
-    // Mode's mount->cleanup->remount, or a fast navigation away from the page.
-    unmount();
-
-    await act(async () => {
-      resolveGet({
-        tracks: mockTracks,
-        current_index: 1,
-        shuffle_enabled: true,
-        repeat_mode: 'all',
-        lastUpdated: Date.now(),
-      });
-      await pending;
-    });
-
-    // The stale response must never reach the store once the effect that
-    // requested it has been cleaned up.
-    expect(store.getState().queue.tracks).toEqual([]);
-    expect(store.getState().queue.currentIndex).toBe(0);
+    expect(result.current.queue).toEqual(storedTracks);
+    expect(result.current.currentIndex).toBe(1);
+    expect(result.current.currentTrack).toEqual(storedTracks[1]);
   });
 
-  it('should get current track from queue', async () => {
-    const mockGet = vi.fn().mockResolvedValue({
-      tracks: mockTracks,
-      current_index: 1,
-      shuffle_enabled: false,
-      repeat_mode: 'off',
-      lastUpdated: Date.now(),
-    });
+  it('should get current track from queue', () => {
+    const store = createTestStore();
+    store.dispatch(setQueue(storedTracks));
+    store.dispatch(setCurrentIndex(1));
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(Provider, { store, children });
 
-    vi.spyOn(useRestAPIModule, 'useRestAPI').mockReturnValue({
-      get: mockGet,
-      post: vi.fn().mockResolvedValue({}),
-      put: vi.fn().mockResolvedValue({}),
-      delete: vi.fn().mockResolvedValue({}),
-      patch: vi.fn().mockResolvedValue({}),
-      clearError: vi.fn(),
-      isLoading: false,
-      error: null,
-    } as any);
+    const { result } = renderHook(() => usePlaybackQueue(), { wrapper });
 
-    const { result } = renderHook(() => usePlaybackQueue(), { wrapper: createWrapper() });
-
-    await waitFor(() => {
-      expect(result.current.currentTrack).toEqual(storedTracks[1]);
-    });
+    expect(result.current.currentTrack).toEqual(storedTracks[1]);
   });
 
   // =========================================================================
@@ -300,11 +223,11 @@ describe('usePlaybackQueue', () => {
     const { result } = renderHook(() => usePlaybackQueue(), { wrapper: createWrapper() });
 
     await act(async () => {
-      await expect(result.current.setQueue(mockTracks)).rejects.toBeDefined();
+      await expect(result.current.setQueue(storedTracks)).rejects.toBeDefined();
     });
 
     expect(result.current.error).not.toBeNull();
-    expect(result.current.queue).toEqual([]); // Reverted
+    expect(result.current.queue).toEqual(storedTracks); // Reverted to pre-call state
   });
 
   // =========================================================================
@@ -331,11 +254,15 @@ describe('usePlaybackQueue', () => {
       error: null,
     } as any);
 
-    const { result } = renderHook(() => usePlaybackQueue(), { wrapper: createWrapper() });
+    const store = createTestStore();
+    store.dispatch(setQueue(storedTracks.slice(0, 2)));
+    store.dispatch(setCurrentIndex(0));
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(Provider, { store, children });
 
-    await waitFor(() => {
-      expect(result.current.queue.length).toBe(2);
-    });
+    const { result } = renderHook(() => usePlaybackQueue(), { wrapper });
+
+    expect(result.current.queue.length).toBe(2);
 
     await act(async () => {
       await result.current.addTrack(mockTracks[2]);
@@ -571,11 +498,16 @@ describe('usePlaybackQueue', () => {
       error: null,
     } as any);
 
-    const { result } = renderHook(() => usePlaybackQueue(), { wrapper: createWrapper() });
+    const store = createTestStore();
+    store.dispatch(setQueue(storedTracks));
+    store.dispatch(setCurrentIndex(0));
+    store.dispatch(setIsShuffled(true));
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(Provider, { store, children });
 
-    await waitFor(() => {
-      expect(result.current.isShuffled).toBe(true);
-    });
+    const { result } = renderHook(() => usePlaybackQueue(), { wrapper });
+
+    expect(result.current.isShuffled).toBe(true);
 
     await act(async () => {
       await result.current.toggleShuffle();
@@ -786,12 +718,13 @@ describe('usePlaybackQueue', () => {
         error: null,
       } as any);
 
-      const { result, rerender } = renderHook(() => usePlaybackQueue(), { wrapper: createWrapper() });
+      const store = createTestStore();
+      const wrapper = ({ children }: { children: ReactNode }) =>
+        createElement(Provider, { store, children });
 
-      // Wait for initial mount
-      await waitFor(() => {
-        expect(result.current.queue).toEqual([]);
-      });
+      const { result, rerender } = renderHook(() => usePlaybackQueue(), { wrapper });
+
+      expect(result.current.queue).toEqual([]);
 
       // Capture initial callback reference
       const initialSetQueue = result.current.setQueue;

@@ -38,8 +38,6 @@
 
 import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
-import { useQueueFetch } from './useQueueFetch';
-import { useQueueSubscription } from './useQueueSubscription';
 import { useQueueMutations } from './useQueueMutations';
 import {
   selectQueueTracks,
@@ -148,7 +146,9 @@ export interface PlaybackQueueActions {
  * ```
  */
 export function usePlaybackQueue(): PlaybackQueueActions {
-  // All queue state lives in Redux (single source of truth)
+  // All queue state lives in Redux (single source of truth). The initial
+  // fetch and WS subscription are app singletons mounted in App.tsx's
+  // PlayerStateSync (#6396); this hook only reads Redux and exposes mutations.
   const tracks = useSelector(selectQueueTracks);
   const currentIndex = useSelector(selectCurrentIndex);
   const currentTrack = useSelector(selectCurrentQueueTrack);
@@ -164,12 +164,6 @@ export function usePlaybackQueue(): PlaybackQueueActions {
     repeatMode,
     lastUpdated,
   }), [tracks, currentIndex, isShuffled, repeatMode, lastUpdated]);
-
-  // Subscribe to real-time queue updates via WebSocket (dispatches to Redux)
-  useQueueSubscription();
-
-  // Fetch initial queue state on mount (dispatches to Redux)
-  useQueueFetch();
 
   const mutations = useQueueMutations();
 

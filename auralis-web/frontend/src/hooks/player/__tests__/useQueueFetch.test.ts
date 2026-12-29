@@ -13,13 +13,12 @@ import { ReactNode, createElement } from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
-import { configureStore } from '@reduxjs/toolkit';
 import { useQueueFetch } from '../useQueueFetch';
-import queueReducer, { selectIsShuffled, selectQueueTracks } from '@/store/slices/queueSlice';
+import { selectIsShuffled, selectQueueTracks } from '@/store/slices/queueSlice';
+import { createTestStore } from '@/test/test-utils';
 import * as useRestAPIModule from '@/hooks/api/useRestAPI';
 
-const createStore = () => configureStore({ reducer: { queue: queueReducer } });
-const wrapperFor = (store: ReturnType<typeof createStore>) =>
+const wrapperFor = (store: ReturnType<typeof createTestStore>) =>
   ({ children }: { children: ReactNode }) => createElement(Provider, { store, children });
 
 const mockRestAPI = (get: ReturnType<typeof vi.fn>) => {
@@ -48,7 +47,7 @@ describe('useQueueFetch', () => {
       repeat_mode: 'off',
     }));
 
-    const store = createStore();
+    const store = createTestStore();
     renderHook(() => useQueueFetch(), { wrapper: wrapperFor(store) });
 
     await waitFor(() => {
@@ -64,7 +63,7 @@ describe('useQueueFetch', () => {
       repeat_mode: 'off',
     }));
 
-    const store = createStore();
+    const store = createTestStore();
     renderHook(() => useQueueFetch(), { wrapper: wrapperFor(store) });
 
     await waitFor(() => {
@@ -87,7 +86,7 @@ describe('useQueueFetch', () => {
       repeat_mode: 'off',
     }));
 
-    const store = createStore();
+    const store = createTestStore();
     renderHook(() => useQueueFetch(), { wrapper: wrapperFor(store) });
 
     await waitFor(() => {
@@ -105,7 +104,7 @@ describe('useQueueFetch', () => {
       repeat_mode: 'off',
     }));
 
-    const store = createStore();
+    const store = createTestStore();
     renderHook(() => useQueueFetch(), { wrapper: wrapperFor(store) });
 
     await waitFor(() => {
@@ -124,7 +123,7 @@ describe('useQueueFetch', () => {
         repeat_mode: 'off',
       }));
 
-      const store = createStore();
+      const store = createTestStore();
       renderHook(() => useQueueFetch(), { wrapper: wrapperFor(store) });
 
       await waitFor(() => {
@@ -152,7 +151,7 @@ describe('useQueueFetch', () => {
         repeat_mode: 'off',
       }));
 
-      const store = createStore();
+      const store = createTestStore();
       renderHook(() => useQueueFetch(), { wrapper: wrapperFor(store) });
 
       await waitFor(() => {

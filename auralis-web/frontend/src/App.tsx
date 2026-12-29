@@ -8,6 +8,8 @@ import { PlaybackSessionProvider } from './contexts/PlaybackSessionContext';
 import { StarfieldBackground } from './components/background';
 import ComfortableApp from './ComfortableApp';
 import { usePlayerStateSync } from '@/hooks/player/usePlayerStateSync';
+import { useQueueFetch } from '@/hooks/player/useQueueFetch';
+import { useQueueSubscription } from '@/hooks/player/useQueueSubscription';
 import { useServerRestartNotice } from '@/hooks/player/useServerRestartNotice';
 import { useWebSocketErrors } from '@/hooks/websocket/useWebSocketErrors';
 import { useShowVisualizations } from '@/hooks/shared/useShowVisualizations';
@@ -35,6 +37,11 @@ const queryClient = new QueryClient({
 function PlayerStateSync() {
   // Synchronize WebSocket player_state messages to Redux
   usePlayerStateSync();
+  // Fetch initial queue once and subscribe to WS queue updates — app
+  // singletons so every usePlaybackQueue() consumer reads Redux instead of
+  // re-fetching on remount (#6396). Must be inside WebSocketProvider.
+  useQueueFetch();
+  useQueueSubscription();
   // Surface WS security errors (rate-limit, schema validation) via toast (#2874)
   useWebSocketErrors();
   // Say so when a backend restart dropped the playback session (#5487)
