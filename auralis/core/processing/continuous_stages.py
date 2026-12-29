@@ -52,6 +52,45 @@ from .cross_dimensional_guard import (
     smooth_gate,
 )
 from .stage_snapshot import PipelineJournal
+from ...dsp.dynamics.soft_clipper import soft_clip
+from ...dsp.utils.conversion import db_to_amplitude
+
+# Inter-stage peak clipping prevention threshold (matches offline Stage 1: -0.5 dBFS)
+# Applied after high-gain stages (EQ, dynamics) to prevent compounding distortion
+# before the final brick-wall limiter (#6874).
+INTER_STAGE_PEAK_THRESHOLD_DB: float = -0.5
+
+
+def _check_and_reduce_peak(
+    audio: np.ndarray,
+    threshold_db: float = INTER_STAGE_PEAK_THRESHOLD_DB,
+) -> np.ndarray:
+    """
+    Check peak level and apply soft-clipping if above threshold.
+
+    Mirrors offline Stage 1 peak reduction (`mastering_process_chunk.py:53-63`).
+    Only activates when peak exceeds threshold, preserving dynamics below it.
+
+    Args:
+        audio: Input audio array
+        threshold_db: Peak threshold in dBFS (default -0.5 dBFS)
+
+    Returns:
+        Audio with peaks reduced if they exceeded threshold
+    """
+    # Quick peak check - if already below threshold, return copy (matching no_op contract)
+    peak_abs = float(np.max(np.abs(audio)))
+    if peak_abs <= 0.0:
+        return audio.copy()
+
+    peak_db = float(20 * np.log10(peak_abs))
+    if peak_db <= threshold_db:
+        return audio.copy()
+
+    # Apply soft-clipping to reduce peak
+    threshold_linear = db_to_amplitude(threshold_db)
+    processed = soft_clip(audio, threshold=threshold_linear, ceiling=min(0.99, threshold_linear * 1.05))
+    return processed
 
 
 class ContinuousStagesMixin(ContinuousQualityMixin, ContinuousDSPOpsMixin):
@@ -149,6 +188,9 @@ class ContinuousStagesMixin(ContinuousQualityMixin, ContinuousDSPOpsMixin):
             if abs(correction) > GUARD_EPSILON_DB:
                 processed_audio = amplify(processed_audio, correction)
                 debug(f"[Guard] EQ LUFS compensation: {correction:+.2f} dB (drift was {lufs_drift:+.2f}, gate {gate:.2f})")
+        # Inter-stage peak check: prevent EQ boost from causing clipping
+        # that would compound in downstream stages (#6874).
+        processed_audio = _check_and_reduce_peak(processed_audio)
         return processed_audio
 
     def _stage_dynamics(
@@ -179,6 +221,9 @@ class ContinuousStagesMixin(ContinuousQualityMixin, ContinuousDSPOpsMixin):
                     processed_audio, tilt_correction, self.config.internal_sample_rate
                 )
                 debug(f"[Guard] Dynamics spectral tilt compensation: {tilt_correction:+.2f} dB (gate {gate:.2f})")
+        # Inter-stage peak check: prevent dynamics makeup gain from causing clipping
+        # that would compound in downstream stages (#6874).
+        processed_audio = _check_and_reduce_peak(processed_audio)
         return processed_audio
 
     def _stage_stereo_width(
