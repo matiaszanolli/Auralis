@@ -28,7 +28,7 @@
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
+import { parse } from '@babel/parser';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(ROOT, 'src');
@@ -50,62 +50,136 @@ function* testFiles(dir) {
   }
 }
 
+// Get source text from node positions.
+function sourceText(source, node) {
+  return source.slice(node.start, node.end);
+}
+
+function isCallExpression(node) {
+  return node.type === 'CallExpression';
+}
+
+function isTaggedTemplateExpression(node) {
+  return node.type === 'TaggedTemplateExpression';
+}
+
+function isPropertyAccessExpression(node) {
+  return node.type === 'MemberExpression' && !node.computed;
+}
+
+function isIdentifier(node) {
+  return node.type === 'Identifier';
+}
+
+function isStringLiteralLike(node) {
+  return node.type === 'StringLiteral';
+}
+
+function isTemplateExpression(node) {
+  return node.type === 'TemplateLiteral';
+}
+
+function isArrowFunction(node) {
+  return node.type === 'ArrowFunctionExpression';
+}
+
+function isFunctionExpression(node) {
+  return node.type === 'FunctionExpression';
+}
+
+function isIfStatement(node) {
+  return node.type === 'IfStatement';
+}
+
+function isFunctionLike(node) {
+  return (
+    node.type === 'FunctionDeclaration' ||
+    node.type === 'FunctionExpression' ||
+    node.type === 'ArrowFunctionExpression'
+  );
+}
+
+/** Visit every direct child AST node of `node`. */
+function forEachChild(node, visit) {
+  for (const key of Object.keys(node)) {
+    if (
+      key === 'start' ||
+      key === 'end' ||
+      key === 'loc' ||
+      key === 'leadingComments' ||
+      key === 'trailingComments' ||
+      key === 'innerComments'
+    ) {
+      continue;
+    }
+    const value = node[key];
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        if (item && typeof item.type === 'string') visit(item);
+      }
+    } else if (value && typeof value.type === 'string') {
+      visit(value);
+    }
+  }
+}
+
 /** Vitest test calls, including table-driven and tagged-template .each forms. */
-function asTestCall(node) {
-  if (!ts.isCallExpression(node)) return null;
-  let callee = node.expression;
-  if (ts.isCallExpression(callee) || ts.isTaggedTemplateExpression(callee)) {
-    const each = ts.isCallExpression(callee) ? callee.expression : callee.tag;
-    if (!ts.isPropertyAccessExpression(each) || each.name.text !== 'each') return null;
-    callee = each.expression;
+function asTestCall(node, source) {
+  if (!isCallExpression(node)) return null;
+  let callee = node.callee;
+  if (isCallExpression(callee) || isTaggedTemplateExpression(callee)) {
+    const each = isCallExpression(callee) ? callee.callee : callee.tag;
+    if (!isPropertyAccessExpression(each) || each.property.name !== 'each') return null;
+    callee = each.object;
   }
-  while (ts.isPropertyAccessExpression(callee)) {
-    if (!['skip', 'only', 'concurrent'].includes(callee.name.text)) return null;
-    callee = callee.expression;
+  while (isPropertyAccessExpression(callee)) {
+    if (!['skip', 'only', 'concurrent'].includes(callee.property.name)) return null;
+    callee = callee.object;
   }
-  if (!ts.isIdentifier(callee) || !TEST_CALLEES.has(callee.text)) return null;
+  if (!isIdentifier(callee) || !TEST_CALLEES.has(callee.name)) return null;
   const [title, body] = node.arguments;
-  if (!title || !(ts.isStringLiteralLike(title) || ts.isTemplateExpression(title))) return null;
-  if (!body || !(ts.isArrowFunction(body) || ts.isFunctionExpression(body))) return null;
-  return { title: title.getText().slice(1, -1), body };
+  if (!title || !(isStringLiteralLike(title) || isTemplateExpression(title))) return null;
+  if (!body || !(isArrowFunction(body) || isFunctionExpression(body))) return null;
+  return { title: sourceText(source, title).slice(1, -1), body };
 }
 
 /** The matcher chain of an `expect(...)` call: [`not`, `toBeNull`] for expect(x).not.toBeNull(). */
-function matcherChain(call) {
+function matcherChain(call, source) {
   const chain = [];
-  let node = call.expression;
-  while (ts.isPropertyAccessExpression(node)) {
-    chain.unshift(node.name.text);
-    node = node.expression;
+  let node = call.callee;
+  while (isPropertyAccessExpression(node)) {
+    chain.unshift(node.property.name);
+    node = node.object;
   }
-  return ts.isCallExpression(node) && node.expression.getText() === 'expect' ? chain : null;
+  return isCallExpression(node) && sourceText(source, node.callee) === 'expect'
+    ? chain
+    : null;
 }
 
-function classify(body) {
+function classify(body, source) {
   let assertions = 0;
   let strong = 0;
   let conditional = false;
   // Depth of `if` statements without an `else` enclosing the current node.
   let unguardedIfDepth = 0;
   const visit = (node) => {
-    if (ts.isIfStatement(node) && !node.elseStatement) {
-      visit(node.expression);
+    if (isIfStatement(node) && !node.alternate) {
+      visit(node.test);
       unguardedIfDepth += 1;
-      visit(node.thenStatement);
+      visit(node.consequent);
       unguardedIfDepth -= 1;
       return;
     }
-    if (ts.isFunctionLike(node) && node !== body) {
+    if (isFunctionLike(node) && node !== body) {
       // A nested callback (waitFor, act, a helper) starts its own control flow.
       const saved = unguardedIfDepth;
       unguardedIfDepth = 0;
-      ts.forEachChild(node, visit);
+      forEachChild(node, (child) => visit(child));
       unguardedIfDepth = saved;
       return;
     }
-    if (ts.isCallExpression(node)) {
-      const text = node.expression.getText();
-      const chain = matcherChain(node);
+    if (isCallExpression(node)) {
+      const chain = matcherChain(node, source);
       if (chain) {
         assertions += 1;
         if (unguardedIfDepth > 0) conditional = true;
@@ -113,17 +187,21 @@ function classify(body) {
         const matcher = chain[chain.length - 1];
         const weak = negated ? WEAK_NEGATED_MATCHERS.has(matcher) : WEAK_MATCHERS.has(matcher);
         if (!weak) strong += 1;
-      } else if (text === 'expect') {
+      } else if (sourceText(source, node.callee) === 'expect') {
         // the inner expect(x) of a matcher chain; the chain itself is counted above
-      } else if (/^expect\./.test(text) || ASSERTING_HELPER.test(text.split('.').pop() ?? '')) {
-        assertions += 1;
-        strong += 1;
+      } else {
+        const calleeText = sourceText(source, node.callee);
+        const lastSegment = calleeText.split('.').pop() ?? '';
+        if (/^expect\./.test(calleeText) || ASSERTING_HELPER.test(lastSegment)) {
+          assertions += 1;
+          strong += 1;
+        }
       }
     }
-    ts.forEachChild(node, visit);
+    forEachChild(node, (child) => visit(child));
   };
   visit(body.body);
-  if (assertions === 0 && body.getText().includes('@ts-expect-error')) return null;
+  if (assertions === 0 && sourceText(source, body).includes('@ts-expect-error')) return null;
   if (assertions === 0) return 'zero';
   if (strong === 0) return 'weak';
   return conditional ? 'conditional' : null;
@@ -132,17 +210,21 @@ function classify(body) {
 export function scan(srcDir = SRC, base = ROOT) {
   const offenders = { zero: [], weak: [], conditional: [] };
   for (const file of testFiles(srcDir)) {
-    const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+    const source = readFileSync(file, 'utf8');
+    const ast = parse(source, {
+      sourceType: 'module',
+      plugins: ['typescript', 'jsx'],
+    });
     const rel = relative(base, file);
     const visit = (node) => {
-      const test = asTestCall(node);
+      const test = asTestCall(node, source);
       if (test) {
-        const kind = classify(test.body);
+        const kind = classify(test.body, source);
         if (kind) offenders[kind].push(`${rel}::${test.title}`);
       }
-      ts.forEachChild(node, visit);
+      forEachChild(node, (child) => visit(child));
     };
-    visit(source);
+    visit(ast);
   }
   for (const key of Object.keys(offenders)) offenders[key].sort();
   return offenders;
