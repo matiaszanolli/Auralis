@@ -18,6 +18,7 @@ import soundfile as sf
 from ...utils.logging import Code, ModuleError, warning
 from ..processing import downmix_to_stereo, requires_layout_aware_downmix
 from .container_size import get_aiff_au_declared_size
+from ..sndfile_guard import UnsupportedAudioContainer
 
 
 # Streaming writers that cannot seek back to patch the header leave a size near INT32_MAX
@@ -164,5 +165,8 @@ def load_with_soundfile(
     except ModuleError:
         # Re-raise our own errors
         raise
+    except UnsupportedAudioContainer as e:
+        # IMA-ADPCM WAV and other unsupported formats: retry via FFmpeg
+        raise ModuleError(f"{Code.ERROR_FFMPEG_CONVERSION}: {str(e)}") from e
     except Exception as e:
         raise ModuleError(f"{Code.ERROR_LOADING}: {str(e)}")
