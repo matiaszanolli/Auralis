@@ -242,7 +242,7 @@ export class WebSocketManager {
   send(data: string | ArrayBufferLike): boolean {
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
       try {
-        this.ws.send(data);
+        this.ws.send(data as string | Blob | BufferSource);
         return true;
       } catch (err) {
         console.error('[WebSocketManager] Failed to send message:', err);

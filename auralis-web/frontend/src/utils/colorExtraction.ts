@@ -172,7 +172,7 @@ export async function extractArtworkColors(
 
   return new Promise((resolve, reject) => {
     const img = new Image();
-    img.crossOrigin = 'Anonymous'; // Enable CORS for cross-origin images
+    img.crossOrigin = 'anonymous'; // Enable CORS for cross-origin images
     img.onload = () => {
       try {
         resolve(paletteFromImage(img, colorCount, sampleRate, vibrantThreshold));

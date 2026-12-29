@@ -27,7 +27,7 @@ export interface UseSearchInputProps {
 export const useSearchInput = ({ onSearch, onSearchClear, externalQuery }: UseSearchInputProps) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchFocused, setIsSearchFocused] = useState(false);
-  const debounceRef = useRef<ReturnType<typeof setTimeout>>();
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => () => clearTimeout(debounceRef.current), []);
 

@@ -95,7 +95,7 @@ export function useAudioStreamingCore(
   const pcmBufferRef = useRef<PCMStreamBuffer | null>(null);
   const playbackEngineRef = useRef<AudioPlaybackEngine | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
-  const abortRef = useRef<AbortController>();
+  const abortRef = useRef<AbortController | undefined>(undefined);
   const pendingChunksRef = useRef<AudioChunkMessage[]>([]);
   const streamingMetadataRef = useRef<StreamingMetadata | null>(null);
   const flowPausedRef = useRef<boolean>(false);

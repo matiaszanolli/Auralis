@@ -17,7 +17,7 @@ export const RotatingDescription = ({
 }: RotatingDescriptionProps) => {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isVisible, setIsVisible] = useState(true);
-  const timeoutRef = useRef<ReturnType<typeof setTimeout>>();
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const reducedMotion = usePrefersReducedMotion();
 
   // Rotate descriptions every 10 seconds when playing. Content that changes by itself for longer

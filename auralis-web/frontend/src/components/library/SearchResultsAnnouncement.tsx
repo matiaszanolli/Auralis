@@ -27,7 +27,7 @@ interface SearchResultsAnnouncementProps {
 
 export function SearchResultsAnnouncement({ resultCount, query, loading }: SearchResultsAnnouncementProps) {
   const [message, setMessage] = useState('');
-  const timerRef = useRef<ReturnType<typeof setTimeout>>();
+  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
     clearTimeout(timerRef.current);

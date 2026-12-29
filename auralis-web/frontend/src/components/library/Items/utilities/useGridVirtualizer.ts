@@ -57,7 +57,7 @@ export function useGridVirtualizer({
  * initial measurement when ResizeObserver is unavailable (test environment
  * mocks it as a no-op — see `src/test/setup.ts`).
  */
-export function useContainerWidth(ref: RefObject<HTMLElement>): number {
+export function useContainerWidth(ref: RefObject<HTMLDivElement | null>): number {
   const [width, setWidth] = useState(0);
 
   useLayoutEffect(() => {
