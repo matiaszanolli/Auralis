@@ -173,7 +173,11 @@ class AudioPlayer(
         """Stop playback"""
         self._stop_requested.set()
         self._auto_advancing.clear()
-        return self.playback.stop()
+        # Acquire _audio_lock first to match seek() lock ordering and prevent
+        # race with get_audio_chunk() which holds _audio_lock and calls
+        # playback.read_and_advance_if_playing() (issue #6889).
+        with self.playback.defer_notifications(), self.file_manager._audio_lock:
+            return self.playback.stop()
 
     def seek(self, position_seconds: float) -> bool:
         """
