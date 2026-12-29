@@ -2,6 +2,16 @@ import { useState, useEffect, useRef } from 'react';
 
 const DECAY_DURATION_MS = 2500; // 2.5 seconds of graceful fade
 
+// Quantize the decay intensity to steps of 0.05. React bails out of a
+// re-render when state is unchanged (Object.is), so over a 2.5 s decay the
+// pane and its children render at most ~21 times instead of ~150 (one unique
+// float per rAF tick). That bounds Emotion rule insertions per decay too,
+// since each distinct intensity hashes to a distinct style (#6406).
+const INTENSITY_STEP = 0.05;
+
+const quantizeIntensity = (value: number): number =>
+  Math.round(value / INTENSITY_STEP) * INTENSITY_STEP;
+
 export interface PlaybackDecayState {
   /** True when playing OR during decay period */
   isAnimating: boolean;
@@ -61,7 +71,7 @@ export function usePlaybackWithDecay(isPlaying: boolean): PlaybackDecayState {
         const easedProgress = 1 - Math.pow(1 - progress, 3);
         const newIntensity = 1 - easedProgress;
 
-        setIntensity(newIntensity);
+        setIntensity(quantizeIntensity(newIntensity));
 
         if (progress < 1) {
           animationFrameRef.current = requestAnimationFrame(animateDecay);

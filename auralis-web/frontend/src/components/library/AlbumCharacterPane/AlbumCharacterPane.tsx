@@ -183,8 +183,13 @@ export const AlbumCharacterPane = ({
     );
   }
 
-  // Compute character from fingerprint
-  const character = computeAlbumCharacter(displayFingerprint);
+  // Compute character from fingerprint. Memoized on displayFingerprint so
+  // `tags`/`energyLevel` keep stable identities across decay re-renders and
+  // `CharacterTags`' React.memo isn't defeated (#6406).
+  const character = useMemo(
+    () => computeAlbumCharacter(displayFingerprint),
+    [displayFingerprint],
+  );
 
   return (
     <Box sx={containerStyles}>

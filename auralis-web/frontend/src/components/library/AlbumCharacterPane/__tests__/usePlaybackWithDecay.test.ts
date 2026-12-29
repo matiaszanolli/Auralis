@@ -284,3 +284,39 @@ describe('usePlaybackWithDecay — repeated play/stop cycles', () => {
     expect(result.current.isPlaying).toBe(false);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Quantization (#6406)
+// ---------------------------------------------------------------------------
+
+describe('usePlaybackWithDecay — intensity quantization (#6406)', () => {
+  it('quantizes intensity to steps of 0.05, bounding distinct values across a decay', () => {
+    const { result, rerender } = makeHook(true);
+
+    act(() => { rerender({ isPlaying: false }); });
+
+    const t0 = performance.now();
+    const values = new Set<number>();
+
+    // Fire frames across the full 2.5 s decay (DECAY_DURATION_MS = 2500 in the
+    // hook). Each frame previously produced a unique float; now every value is
+    // snapped to a 0.05 grid.
+    for (let elapsed = 0; elapsed <= 2600; elapsed += 16) {
+      act(() => { fireNextFrame(t0 + elapsed); });
+      values.add(result.current.intensity);
+    }
+
+    // Every value is a multiple of 0.05 — no unique float per rAF tick.
+    for (const value of values) {
+      expect(value / 0.05).toBeCloseTo(Math.round(value / 0.05));
+    }
+
+    // Decay completes to 0.
+    expect(result.current.intensity).toBe(0);
+    expect(result.current.isAnimating).toBe(false);
+
+    // At most 21 distinct values (0, 0.05, ..., 1.0) — bounded renders and
+    // bounded Emotion rule insertions per decay instead of ~150.
+    expect(values.size).toBeLessThanOrEqual(21);
+  });
+});
