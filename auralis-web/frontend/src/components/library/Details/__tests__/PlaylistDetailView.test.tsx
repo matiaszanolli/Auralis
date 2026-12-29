@@ -97,7 +97,9 @@ describe('PlaylistDetailView', () => {
 
     render(<PlaylistDetailView playlistId={404} onBack={() => {}} />);
 
-    expect(await screen.findByText('Playlist not found')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1, name: 'Playlist not found' })).toBeInTheDocument();
+    });
     expect(screen.getByText('Back to Songs')).toBeInTheDocument();
   });
 
@@ -110,5 +112,43 @@ describe('PlaylistDetailView', () => {
     const backButton = await screen.findByRole('button', { name: 'Go back to songs' });
     backButton.click();
     expect(onBack).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Headings and focus (#6407)
+// ---------------------------------------------------------------------------
+
+describe('PlaylistDetailView headings and focus (#6407)', () => {
+  it('renders an h1 in the loading state', () => {
+    mockFetch.mockImplementation(() => jsonResponse(mockPlaylist));
+
+    render(<PlaylistDetailView playlistId={7} />);
+
+    // `loading` starts true, so the loading branch commits before the mocked
+    // fetch resolves in a microtask.
+    expect(screen.getByRole('heading', { level: 1, name: /Loading/ })).toBeInTheDocument();
+  });
+
+  it('renders an h1 in the not-found state', async () => {
+    mockFetch.mockImplementation(() =>
+      jsonResponse({ detail: 'Playlist not found' }, 404));
+
+    render(<PlaylistDetailView playlistId={404} onBack={() => {}} />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1, name: 'Playlist not found' }))
+        .toBeInTheDocument();
+    });
+  });
+
+  it('moves focus to the playlist heading when it opens', async () => {
+    mockFetch.mockImplementation(() => jsonResponse(mockPlaylist));
+
+    render(<PlaylistDetailView playlistId={7} />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1, name: 'Road Trip' })).toHaveFocus();
+    });
   });
 });

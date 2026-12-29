@@ -13,7 +13,7 @@
  * favorite toggle — playlists have neither).
  */
 
-import { useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { ApiErrorHandler } from '@/types/api';
 import { tokens } from '@/design-system';
 import { formatDuration } from '@/utils/timeFormat';
@@ -70,10 +70,30 @@ export const PlaylistDetailView = ({
     playTrack(track);
   }, [playTrack]);
 
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const wasLoadingRef = useRef(loading);
+
+  // Focus the playlist heading when the view opens and again when it settles
+  // after loading, so screen readers announce the new view (#6407). Never yank
+  // focus the user has already moved to a track row or button.
+  useEffect(() => {
+    const heading = titleRef.current;
+    if (!heading) return;
+    const justSettled = wasLoadingRef.current && !loading;
+    if (document.activeElement === document.body || justSettled) {
+      heading.focus({ preventScroll: true });
+    }
+    wasLoadingRef.current = loading;
+  }, [loading]);
+
   if (loading) {
     return (
       <Container maxWidth="xl" sx={{ py: tokens.spacing.xl, px: tokens.spacing.lg }}
         role="status" aria-live="polite" aria-label="Loading playlist details">
+        <Typography component="h1" variant="h4" ref={titleRef} tabIndex={-1}
+          sx={{ color: themeVars.textPrimary, mb: tokens.spacing.xl }}>
+          Loading playlist…
+        </Typography>
         <Skeleton variant="rectangular" height={120}
           sx={{ borderRadius: tokens.borderRadius.lg, mb: tokens.spacing.xl }} />
         <Skeleton variant="rectangular" height={300}
@@ -89,6 +109,10 @@ export const PlaylistDetailView = ({
     const notFound = !error || ApiErrorHandler.isNotFound(error);
     return (
       <Container maxWidth="xl" sx={{ py: tokens.spacing.xl, px: tokens.spacing.lg }}>
+        <Typography component="h1" variant="h4" ref={titleRef} tabIndex={-1}
+          sx={{ color: themeVars.textPrimary, mb: tokens.spacing.lg }}>
+          {notFound ? 'Playlist not found' : 'Error Loading Playlist'}
+        </Typography>
         <EmptyState
           title={notFound ? 'Playlist not found' : 'Error Loading Playlist'}
           description={notFound ? undefined : error?.message}
@@ -139,7 +163,8 @@ export const PlaylistDetailView = ({
       )}
 
       <Box sx={{ display: 'flex', alignItems: 'baseline', gap: tokens.spacing.md, mb: tokens.spacing.lg, flexWrap: 'wrap' }}>
-        <Typography variant="h4" component="h1" sx={{ color: themeVars.textPrimary, fontWeight: tokens.typography.fontWeight.bold }}>
+        <Typography variant="h4" component="h1" ref={titleRef} tabIndex={-1}
+          sx={{ color: themeVars.textPrimary, fontWeight: tokens.typography.fontWeight.bold }}>
           {playlist.name}
         </Typography>
         <Typography variant="body2" sx={{ color: themeVars.textSecondary }}>
