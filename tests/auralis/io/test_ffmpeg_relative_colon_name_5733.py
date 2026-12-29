@@ -51,6 +51,21 @@ class TestFfmpegInputPath:
         with pytest.raises(ModuleError):
             ffmpeg_input_path("Dir: Name")
 
+    def test_symlink_with_protocol_shaped_name_is_rejected(self, cwd_with_files):
+        # Create a real file
+        real_file = cwd_with_files / "real_audio.flac"
+        real_file.write_bytes(b"\x00" * 100)
+        # Create a symlink with a protocol-shaped name (valid filename) pointing to the real file
+        # The name must match _SCHEME_LIKE_RE (alphanumeric, +, ., - before colon)
+        symlink_name = "concat:test"
+        symlink_path = cwd_with_files / symlink_name
+        symlink_path.symlink_to(real_file)
+        # The symlink should be rejected (not anchored as ./)
+        with pytest.raises(ModuleError, match="URL/protocol inputs are not allowed"):
+            ffmpeg_input_path(symlink_name)
+        # The underlying real file should still be accessible via its normal name
+        assert ffmpeg_input_path("real_audio.flac") == "real_audio.flac"
+
     def test_ffprobe_receives_the_anchored_path(self, cwd_with_files):
         assert ffprobe_command("Live: Concert.flac")[-1] == "./Live: Concert.flac"
         with pytest.raises(ModuleError):

@@ -37,12 +37,21 @@ def ffmpeg_input_path(file_path_str: str) -> str:
 
     libavformat parses a ``scheme:`` prefix only at the START of the argument, so a relative regular file
     such as ``Live: Concert.mp3`` is anchored as ``./Live: Concert.mp3``; a real protocol still raises.
+
+    Symlinks with protocol-shaped names are rejected to prevent path traversal (#6873):
+    a symlink named ``concat:/etc/passwd|shadow`` pointing to a real file would pass
+    the ``isfile()`` check (which follows symlinks) and get anchored as ``./concat:...``,
+    which FFmpeg would then open as a plain file (since ``./`` disables protocol parsing).
     """
     if (
         _SCHEME_LIKE_RE.match(file_path_str)
         and not os.path.isabs(file_path_str)  # a Windows "C:\\..." drive path is absolute, not a scheme
         and os.path.isfile(file_path_str)
     ):
+        # Reject symlinks with protocol-shaped names to prevent path traversal.
+        # os.path.isfile() follows symlinks, so we must explicitly check for them.
+        if os.path.islink(file_path_str):
+            reject_protocol_path(file_path_str)
         return f"./{file_path_str}"
     reject_protocol_path(file_path_str)
     return file_path_str
