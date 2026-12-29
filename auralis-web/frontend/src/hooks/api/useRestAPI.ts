@@ -179,6 +179,14 @@ export function useRestAPI() {
 
         return data as T;
       } catch (err) {
+        // AbortError from unmount cancellation or caller abort (#6450, #5650) —
+        // don't surface as API error. The caller's signal is composed into this
+        // request's controller, so if it was aborted, any error from the fetch
+        // (including a 500 from an unhandled MSW request) is an abort, not an API
+        // failure.
+        if (controller.signal.aborted) {
+          throw new DOMException('The request was aborted.', 'AbortError');
+        }
         // AbortError from unmount cleanup or StaleRequestError — don't surface as API error (fixes #2467, #2439)
         if (isAbortError(err) || (err instanceof Error && err.name === 'StaleRequestError')) {
           throw err;

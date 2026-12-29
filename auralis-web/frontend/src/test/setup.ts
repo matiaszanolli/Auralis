@@ -5,7 +5,7 @@
  */
 
 import { unhandledApiRequests } from './unhandledRequests'
-import '@testing-library/jest-dom' // @ts-ignore: type definitions not available
+import '@testing-library/jest-dom/vitest' // registers toBeInTheDocument etc. on vitest expect
 import { cleanup, act } from '@testing-library/react'
 import { afterEach, beforeAll, afterAll, vi } from 'vitest'
 import { server } from './mocks/server'
@@ -246,20 +246,25 @@ beforeEach(() => {
 // Start MSW server before all tests
 beforeAll(() => {
   server.listen({
-    onUnhandledRequest: (request) => {
-      // Suppress warnings for WebSocket connections (mocked in test environment)
-      const url = new URL(request.url);
-      if (url.protocol === 'ws:' || url.protocol === 'wss:') {
-        return;
-      }
-      // A REST call with no handler used to become a network failure that most hooks swallow, so
-      // the spec passed against a backend that never answered (#5681). Record it; afterEach fails.
-      if (url.pathname.startsWith('/api/')) {
-        unhandledApiRequests.push(`${request.method} ${url.pathname}`);
-        return;
-      }
-      console.warn(`[MSW] Warning: unhandled ${request.method} ${request.url}`);
+    // MSW 3.x: bypass unhandled requests so they reach the real (missing)
+    // network and fail with a transport error that apiRequest can classify
+    // as AbortError when the caller's signal is aborted (#6450).
+    onUnhandledFrame: 'bypass',
+  })
+
+  // MSW 3.x: unhandled requests are surfaced via the events API instead of
+  // `server.listen({ onUnhandledRequest })` (#3.0 migration).
+  server.events.on('request:unhandled', (event) => {
+    const request = event.request as Request
+    const url = new URL(request.url)
+    if (url.protocol === 'ws:' || url.protocol === 'wss:') {
+      return
     }
+    if (url.pathname.startsWith('/api/')) {
+      unhandledApiRequests.push(`${request.method} ${url.pathname}`)
+      return
+    }
+    console.warn(`[MSW] Warning: unhandled ${request.method} ${request.url}`)
   })
 })
 
