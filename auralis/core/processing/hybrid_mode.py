@@ -13,6 +13,8 @@ from typing import Any, cast
 import numpy as np
 
 from ...dsp.basic import normalize
+from ...dsp.utils.conversion import db_to_amplitude
+from ...dsp.utils.adaptive import MAX_NORMALIZATION_GAIN_DB
 from ...utils.audio_validation import MAX_IN_STAGE_REPAIR_FRACTION, validate_audio_finite
 from ...utils.logging import debug, info
 from ..processors.reference_mode import apply_reference_matching
@@ -106,5 +108,14 @@ class HybridMode:
             repair_max_fraction=MAX_IN_STAGE_REPAIR_FRACTION,
         )
 
-        # Normalize to -0.1 dB peak (matching Matchering behavior)
-        return normalize(blended_audio, 0.9886)
+        # Normalize to -0.1 dB peak (matching Matchering behavior), with gain
+        # capped to prevent amplifying near-silent audio to full scale (#6353).
+        peak = float(np.max(np.abs(blended_audio)))
+        if peak > 0:
+            target_peak = 0.9886
+            gain = target_peak / peak
+            max_gain = db_to_amplitude(MAX_NORMALIZATION_GAIN_DB)
+            if gain > max_gain:
+                gain = max_gain
+            blended_audio = np.asarray(blended_audio * gain, dtype=blended_audio.dtype)
+        return blended_audio
