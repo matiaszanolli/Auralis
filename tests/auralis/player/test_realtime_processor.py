@@ -162,17 +162,25 @@ class TestRealtimeProcessorComprehensive:
         """Test AdaptiveGainSmoother initialization"""
         self.setUp()
 
-        # Test default initialization
+        # Test default initialization (uses per-second time constants, matches
+        # original per-sample alphas at 44.1 kHz)
         smoother = AdaptiveGainSmoother()
-        assert smoother.attack_alpha == 0.01
-        assert smoother.release_alpha == 0.001
+        # Default time constants: attack=1.12 ms, release=4.52 ms at 44.1 kHz
+        # correspond to per-sample alphas ~0.02004 and ~0.00500
+        assert abs(smoother.attack_alpha - 0.02004) < 0.0001
+        assert abs(smoother.release_alpha - 0.00500) < 0.0001
         assert smoother.current_gain == 1.0
         assert smoother.target_gain == 1.0
 
-        # Test custom initialization
+        # Test custom initialization with per-sample alphas (backward compat)
         custom_smoother = AdaptiveGainSmoother(attack_alpha=0.02, release_alpha=0.002)
         assert custom_smoother.attack_alpha == 0.02
         assert custom_smoother.release_alpha == 0.002
+
+        # Test custom initialization with per-second time constants
+        ms_smoother = AdaptiveGainSmoother(attack_ms=2.0, release_ms=5.0, sample_rate=44100)
+        # attack_alpha = 1 - exp(-1 / (0.002 * 44100)) ≈ 0.0113
+        assert abs(ms_smoother.attack_alpha - 0.0113) < 0.0001
 
         self.tearDown()
 

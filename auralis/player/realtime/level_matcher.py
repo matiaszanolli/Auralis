@@ -36,9 +36,12 @@ class RealtimeLevelMatcher:
         self._lock = threading.Lock()
 
         # Gain smoothing for artifact-free transitions
+        # Use per-second time constants (ms) so attack/release scale correctly
+        # with sample rate (#6876). Defaults match original per-sample alphas at 44.1 kHz.
         self.gain_smoother = AdaptiveGainSmoother(
-            attack_alpha=0.02,   # Fairly quick attack
-            release_alpha=0.005  # Slower release to avoid pumping
+            attack_ms=AdaptiveGainSmoother.DEFAULT_ATTACK_MS,
+            release_ms=AdaptiveGainSmoother.DEFAULT_RELEASE_MS,
+            sample_rate=config.sample_rate,
         )
 
         # 0.95 ceiling as a per-sample envelope carried across chunks (#5721),
@@ -48,13 +51,13 @@ class RealtimeLevelMatcher:
         debug("RealtimeLevelMatcher initialized")
 
     def set_sample_rate(self, sample_rate: int) -> None:
-        """Re-derive the peak ceiling's attack/release slopes for the track's rate (#6310).
+        """Re-derive the peak ceiling's and gain smoother's attack/release for the track's rate.
 
-        Called with every chunk's rate; a no-op unless it changed. The smoother's per-sample alphas
-        are part of the AGC redesign in #6106 and are not touched here.
+        Called with every chunk's rate; a no-op unless it changed.
         """
         with self._lock:
             self.peak_ceiling.set_sample_rate(sample_rate)
+            self.gain_smoother.set_sample_rate(sample_rate)
 
     def set_reference_audio(self, reference: np.ndarray | None) -> bool:
         """Set reference audio for level matching"""
@@ -101,8 +104,9 @@ class RealtimeLevelMatcher:
             self.current_target_rms = 0.0
             self.enabled = False
             self.gain_smoother = AdaptiveGainSmoother(
-                attack_alpha=0.02,
-                release_alpha=0.005,
+                attack_ms=AdaptiveGainSmoother.DEFAULT_ATTACK_MS,
+                release_ms=AdaptiveGainSmoother.DEFAULT_RELEASE_MS,
+                sample_rate=self.config.sample_rate,
             )
             self.peak_ceiling.reset()
 

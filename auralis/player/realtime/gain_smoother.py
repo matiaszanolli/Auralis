@@ -12,13 +12,77 @@ import numpy as np
 
 
 class AdaptiveGainSmoother:
-    """Advanced gain smoothing to prevent audio artifacts"""
+    """Advanced gain smoothing to prevent audio artifacts
 
-    def __init__(self, attack_alpha: float = 0.01, release_alpha: float = 0.001) -> None:
-        self.attack_alpha = attack_alpha    # How fast to increase gain
-        self.release_alpha = release_alpha  # How fast to decrease gain
+    Time constants (per-second) are used instead of per-sample alphas so that
+    attack/release times remain consistent across sample rates. The default
+    values (attack=1.12 ms, release=4.52 ms) match the original per-sample
+    alphas (0.02/0.005) at 44.1 kHz.
+    """
+
+    # Time constants in milliseconds (per-second, not per-sample)
+    DEFAULT_ATTACK_MS: float = 1.12
+    DEFAULT_RELEASE_MS: float = 4.52
+
+    def __init__(
+        self,
+        attack_alpha: float | None = None,
+        release_alpha: float | None = None,
+        attack_ms: float | None = None,
+        release_ms: float | None = None,
+        sample_rate: int = 44100,
+    ) -> None:
+        """
+        Initialize gain smoother.
+
+        Args:
+            attack_alpha: Per-sample attack alpha (deprecated; use attack_ms)
+            release_alpha: Per-sample release alpha (deprecated; use release_ms)
+            attack_ms: Attack time in milliseconds (per-second constant)
+            release_ms: Release time in milliseconds (per-second constant)
+            sample_rate: Sample rate in Hz (required if using ms constants)
+        """
+        # Backward compatibility: if per-sample alphas provided, use them directly
+        # but warn they don't scale with sample rate.
+        if attack_alpha is not None and attack_ms is None:
+            self._attack_ms = None
+            self.attack_alpha = attack_alpha
+        else:
+            self._attack_ms = attack_ms if attack_ms is not None else self.DEFAULT_ATTACK_MS
+            self.attack_alpha = self._compute_alpha(self._attack_ms, sample_rate)
+
+        if release_alpha is not None and release_ms is None:
+            self._release_ms = None
+            self.release_alpha = release_alpha
+        else:
+            self._release_ms = release_ms if release_ms is not None else self.DEFAULT_RELEASE_MS
+            self.release_alpha = self._compute_alpha(self._release_ms, sample_rate)
+
         self.current_gain = 1.0
         self.target_gain = 1.0
+        self._sample_rate = sample_rate
+
+    @staticmethod
+    def _compute_alpha(time_ms: float, sample_rate: int) -> float:
+        """Convert per-second time constant (ms) to per-sample alpha."""
+        # alpha = 1 - exp(-1 / (time_s * sample_rate))
+        time_s = time_ms * 1e-3
+        return float(1.0 - np.exp(-1.0 / (time_s * sample_rate)))
+
+    def set_sample_rate(self, sample_rate: int) -> None:
+        """Re-derive per-sample alphas for a new sample rate using per-second time constants.
+
+        Called when the track's sample rate changes (e.g., gapless swap to a track
+        at a different rate). No-op if rate unchanged. Uses per-second time constants
+        (ms) so attack/release times remain consistent in real time across rates.
+        """
+        if sample_rate == self._sample_rate:
+            return
+        if self._attack_ms is not None:
+            self.attack_alpha = self._compute_alpha(self._attack_ms, sample_rate)
+        if self._release_ms is not None:
+            self.release_alpha = self._compute_alpha(self._release_ms, sample_rate)
+        self._sample_rate = sample_rate
 
     def set_target(self, target: float) -> None:
         """Set target gain; a non-finite request (a corrupt buffer's NaN RMS) is ignored, since
