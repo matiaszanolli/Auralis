@@ -265,10 +265,12 @@ describe('useAPIHealthPoll (#5012)', () => {
   });
 
   it('keeps one request in flight and aborts it on unmount (#6460)', async () => {
-    // A GET that never settles and ignores its signal's timeout: only the
-    // in-flight guard can stop a new request per tick from piling up.
+    // The transport now enforces deadlines even when fetch ignores abort
+    // (#6934). A later tick can retry only after the previous signal aborts.
     const signals: AbortSignal[] = [];
+    const pendingAtStart: number[] = [];
     mockFetch.mockImplementation((_url: string, init: RequestInit) => {
+      pendingAtStart.push(signals.filter(signal => !signal.aborted).length);
       if (init.signal) signals.push(init.signal);
       return new Promise(() => {});
     });
@@ -280,11 +282,13 @@ describe('useAPIHealthPoll (#5012)', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5500);
     });
-    expect(mockFetch).toHaveBeenCalledTimes(1);
+    // Requests start at 1, 3 and 5 seconds. Ticks at 2 and 4 precede timeout.
+    expect(pendingAtStart).toEqual([0, 0, 0]);
+    expect(signals.map(signal => signal.aborted)).toEqual([true, true, false]);
 
     unmount();
 
-    expect(signals[0].aborted).toBe(true);
+    expect(signals[2].aborted).toBe(true);
   });
 
   it('skips ticks while a poll is pending, then resumes (#6460)', async () => {
