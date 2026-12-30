@@ -26,7 +26,7 @@ def build_ffmpeg_cmd(
     """The ffmpeg argv converting the input to a float32 temp WAV; ``output_limits`` (e.g. ``-fs``, #6511).
 
     If ``stream_index`` is provided, the decoder selects that specific audio stream
-    (e.g. ``-map 0:a:0`` for the first audio stream) to ensure the probe and decode
+    (e.g. ``-map 0:1`` for an audio stream following a subtitle) to ensure the probe and decode
     target the same stream in multi-audio files (#6888).
     """
     # FFmpeg's surround matrix retains the center channel. Force stereo only
@@ -44,7 +44,7 @@ def build_ffmpeg_cmd(
     ]
     # Select specific audio stream if index provided (ensures probe/decode consistency for multi-audio files)
     if stream_index is not None:
-        ffmpeg_cmd += ['-map', f'0:a:{stream_index}']
+        ffmpeg_cmd += ['-map', f'0:{stream_index}']
     ffmpeg_cmd += [
         # 32-bit float PCM, not 16-bit (#5317): 24-bit ALAC/WMA Lossless was cut to ~96 dB of
         # dynamic range before any DSP ran. The temp WAV is read back as float32 anyway.

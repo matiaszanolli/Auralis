@@ -115,3 +115,39 @@ class TestPerCallState:
 
         assert after_first.shape == unrelated.shape
         np.testing.assert_allclose(after_first, expected, atol=1e-6)
+
+
+@pytest.mark.parametrize("field,value", [
+    ("enable_cross_dimensional_guard", False),
+    ("quality_gate_enabled", True),
+    ("quality_gate_interval", 0),
+])
+def test_processing_policy_survives_round_trip_and_separates_cache_entries(field, value):
+    from auralis.core.config.config_hash import hash_config
+
+    config = UnifiedConfig()
+    original = hash_config(config)
+    setattr(config, field, value)
+    restored = UnifiedConfig.from_dict(config.to_dict())
+    assert getattr(restored, field) == value
+    assert original != hash_config(restored) == hash_config(config)
+    assert hp_module._get_or_create_processor(config, "adaptive") is hp_module._get_or_create_processor(
+        restored, "adaptive"
+    )
+
+
+@pytest.mark.parametrize("first", [True, False])
+def test_cached_guard_in_either_order_matches_independent_processors(first):
+    tone = 0.3 * np.sin(2 * np.pi * 3500 * np.arange(2 * SAMPLE_RATE) / SAMPLE_RATE)
+    audio = np.column_stack((tone, tone)).astype(np.float32)
+    for enabled in (first, not first):
+        config = UnifiedConfig(enable_cross_dimensional_guard=enabled)
+        config.set_processing_mode("adaptive")
+        fresh = HybridProcessor(config)
+        try:
+            expected = fresh.process(audio.copy())
+        finally:
+            fresh.close()
+        actual = hp_module.process_adaptive(audio.copy(), config)
+        assert actual.shape == audio.shape
+        np.testing.assert_allclose(actual, expected, atol=1e-6)

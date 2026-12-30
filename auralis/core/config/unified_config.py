@@ -45,6 +45,10 @@ class UnifiedConfig:
         # New adaptive settings
         adaptive: AdaptiveConfig | None = None,
         genre_profiles: dict[str, GenreProfile] | None = None,
+        *,
+        enable_cross_dimensional_guard: bool = True,
+        quality_gate_enabled: bool = False,
+        quality_gate_interval: int = 5,
     ):
         # Validate and set core audio settings
         # Real raises, not asserts: -O strips an assert (#6126).
@@ -82,15 +86,15 @@ class UnifiedConfig:
         # Cross-dimensional guard (Phase 8 - mastering quality framework)
         # When True, each processing stage is measured and cross-dimensional
         # side effects are detected and compensated.
-        self.enable_cross_dimensional_guard: bool = True
+        self.enable_cross_dimensional_guard = enable_cross_dimensional_guard
 
         # Quality gate: run QualityMetrics.compare_quality() on selected chunks
         # to verify output quality does not regress vs input. Diagnostics only:
         # the result is advisory and read by nothing in production, yet each
         # gated chunk costs ~2 s of CPU on the mastering path, so it is opt-in
         # (#5712).
-        self.quality_gate_enabled: bool = False
-        self.quality_gate_interval: int = 5  # Run every Nth chunk (0 = first only)
+        self.quality_gate_enabled = quality_gate_enabled
+        self.quality_gate_interval = quality_gate_interval  # Run every Nth chunk (0 = first only)
 
         debug(f"Unified config initialized: mode={self.adaptive.mode}, "
               f"SR={self.internal_sample_rate}Hz, FFT={self.fft_size}")
@@ -158,7 +162,10 @@ class UnifiedConfig:
             "processing_mode": self.adaptive.mode,
             "adaptation_strength": self.adaptive.adaptation_strength,
             "chunk_size_ms": self.adaptive.chunk_size_ms,
-            "latency_budget_ms": self.adaptive.latency_budget_ms
+            "latency_budget_ms": self.adaptive.latency_budget_ms,
+            "enable_cross_dimensional_guard": self.enable_cross_dimensional_guard,
+            "quality_gate_enabled": self.quality_gate_enabled,
+            "quality_gate_interval": self.quality_gate_interval,
         }
 
     @classmethod

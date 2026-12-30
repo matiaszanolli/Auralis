@@ -83,7 +83,9 @@ def parse_ffprobe_output(stdout: str) -> FfprobeFields:
             selected_idx = i
 
     chosen_stream = audio_streams[selected_idx][1]
-    chosen_index = audio_streams[selected_idx][0]
+    chosen_index = _to_int(chosen_stream.get('index'))
+    if chosen_index is None:
+        chosen_index = audio_streams[selected_idx][0]
 
     if len(audio_streams) > 1:
         import logging
