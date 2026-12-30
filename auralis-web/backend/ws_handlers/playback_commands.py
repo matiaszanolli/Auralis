@@ -16,6 +16,7 @@ import logging
 from typing import Any
 
 from core.audio_stream_controller import ws_id as _ws_id
+from core.play_request import correlated_play, request_fields
 from core.task_cancellation import await_cancelled_task
 from fastapi import WebSocket
 from schemas import (  # single source of truth (#4424, #4600)
@@ -51,6 +52,7 @@ async def _cancel_prior_task(ws_id: str, state: StreamState) -> None:
         await await_cancelled_task(live, logger)
 
 
+@correlated_play
 async def handle_play_enhanced(
     websocket: WebSocket, message: dict[str, Any], state: StreamState, deps: WSDeps
 ) -> None:
@@ -114,6 +116,7 @@ async def handle_play_enhanced(
             await websocket.send_text(json.dumps({
                 "type": "audio_stream_error",
                 "data": {
+                    **request_fields(),
                     "track_id": track_id,
                     "error": "Auto-mastering is currently disabled. Enable it in the enhancement panel to use this feature.",
                     "code": "ENHANCEMENT_DISABLED",
@@ -124,13 +127,7 @@ async def handle_play_enhanced(
             logger.error(f"Failed to send enhancement disabled error: {e}")
         return
 
-    # Write the accepted values back (#4601) only once the command is accepted: a command
-    # rejected above must not move state that REST and other connections' fallbacks read (#6466).
-    # The payload is authoritative here, but nothing ever recorded that, so the REST global kept
-    # the OLD preset while the stream ran on the new one, and GET /api/processing/parameters
-    # (keyed off that global) missed the running stream's profile and returned `is_default: True`
-    # placeholders. Mutated in place: the dict is shared by reference with the routers (#4409),
-    # so rebinding here would be invisible to them.
+    # Publish accepted values to REST consumers only after validation (#4601, #6466).
     if settings is not None:
         settings["preset"] = preset
         settings["intensity"] = intensity
@@ -167,6 +164,7 @@ async def handle_play_enhanced(
     logger.info(f"Started background streaming task for track {track_id}")
 
 
+@correlated_play
 async def handle_play_normal(
     websocket: WebSocket, message: dict[str, Any], state: StreamState, deps: WSDeps
 ) -> None:

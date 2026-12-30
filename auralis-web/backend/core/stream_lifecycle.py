@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, Any
 from fastapi import WebSocket
 
 from . import audio_stream_controller as _asc
+from .play_request import request_fields
 
 if TYPE_CHECKING:
     from .audio_stream_controller import AudioStreamController
@@ -80,12 +81,9 @@ async def send_stream_start(
     epoch = _asc.next_stream_epoch()
     _asc._stream_epoch_var.set(epoch)
 
-    is_seek = (
-        start_chunk is not None
-        or seek_position is not None
-        or seek_offset is not None
-    )
+    is_seek = start_chunk is not None or seek_position is not None or seek_offset is not None
     data: dict[str, Any] = {
+        **request_fields(),
         "track_id": track_id,
         "preset": preset,
         "intensity": intensity,

@@ -13,6 +13,7 @@ from typing import Any
 from collections.abc import Callable
 
 from core.audio_stream_controller import AudioStreamController
+from core.play_request import request_fields
 from core.job_error_mapping import _safe_error_message
 from fastapi import WebSocket
 from schemas import DEFAULT_INTENSITY, DEFAULT_PRESET
@@ -89,6 +90,7 @@ async def stream_audio(
                 json.dumps({
                     "type": "audio_stream_error",
                     "data": {
+                        **request_fields(),
                         "track_id": track_id,
                         "error": "Audio processing not available",
                         "code": "PROCESSOR_UNAVAILABLE",
@@ -107,6 +109,7 @@ async def stream_audio(
                 json.dumps({
                     "type": "audio_stream_error",
                     "data": {
+                        **request_fields(),
                         "track_id": track_id,
                         "error": _safe_error_message(e),
                         "code": "STREAMING_ERROR",
@@ -155,6 +158,7 @@ async def stream_normal(
                 json.dumps({
                     "type": "audio_stream_error",
                     "data": {
+                        **request_fields(),
                         "track_id": track_id,
                         "error": _safe_error_message(e),
                         "code": "STREAMING_ERROR",
@@ -226,6 +230,7 @@ async def stream_from_position(
                 json.dumps({
                     "type": "audio_stream_error",
                     "data": {
+                        **request_fields(),
                         "track_id": track_id,
                         "error": _safe_error_message(e),
                         "code": "SEEK_ERROR",

@@ -29,6 +29,7 @@ export type StreamingMessageType =
 export interface AudioStreamStartMessage extends WebSocketMessage {
   type: 'audio_stream_start';
   data: {
+    request_id?: string;
     track_id: number;
     /** `'none'` is a stream-MODE marker sent only by the unprocessed
      * (`play_normal`) path — not a member of the mastering-preset picker
@@ -168,6 +169,7 @@ export interface AudioChunkMetaMessage {
 export interface AudioStreamErrorMessage extends WebSocketMessage {
   type: 'audio_stream_error';
   data: {
+    request_id?: string;
     track_id: number;
     error: string;
     code?: string;

@@ -183,7 +183,7 @@ export const usePlayEnhanced = (): UsePlayEnhancedReturn => {
     resetFingerprint: fingerprint.resetFingerprint,
   });
   // A play the WS limiter rejects is re-sent once instead of silently lost (#6582).
-  const startPlayback = usePlayRejectionRetry(wsContext.subscribe, dispatch, sendPlay, currentTrackInfoRef);
+  const startPlayback = usePlayRejectionRetry(wsContext.subscribe, dispatch, sendPlay, currentTrackInfoRef, core.acceptPlayReplyRef);
   const playEnhanced = useCallback(
     (trackId: number, preset: EnhancementPreset, intensity: number) =>
       startPlayback(trackId, preset, intensity, 'enhanced'),

@@ -14,6 +14,7 @@ from websocket.connection_manager import WebSocketOriginRejected
 from config.limits import WS_MAX_MESSAGES_PER_SECOND, WS_MAX_PINGS_PER_SECOND
 from config.log_throttle import warn_throttled
 from core.audio_stream_controller import ws_id as _ws_id
+from core.play_request import request_id
 from core.stream_gates import stream_chunk_cancel_events, stream_flow_events, stream_pause_events
 from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 from websocket.message_validation import (
@@ -133,7 +134,7 @@ async def websocket_endpoint(
                     # the client still gets a message either way.
                     await send_error_response(
                         websocket, "rate_limit_exceeded", error_msg or "Rate limit exceeded",
-                        command=message.get("type"),
+                        command=message.get("type"), request_id=request_id(message),
                     )
                     continue
 
@@ -155,7 +156,7 @@ async def websocket_endpoint(
                     f"{message.get('type')!r}: {e}", exc_info=True
                 )
                 await send_error_response(
-                    websocket, "internal_error", "Command failed", command=message.get("type"),
+                    websocket, "internal_error", "Command failed", command=message.get("type"), request_id=request_id(message),
                 )
                 continue
 

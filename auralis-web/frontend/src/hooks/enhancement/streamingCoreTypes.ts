@@ -51,6 +51,7 @@ export interface StreamingCoreOptions {
 }
 
 export interface StreamingCoreReturn {
+  acceptPlayReplyRef: React.MutableRefObject<(id: string) => boolean>;
   // Populated by the caller every render: `handleStreamStartRef.current = handleStreamStart`.
   handleStreamStartRef: React.MutableRefObject<(message: AudioStreamStartMessage) => void>;
 

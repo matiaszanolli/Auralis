@@ -14,6 +14,7 @@ export interface PlayEnhancedCommand {
   type: 'play_enhanced';
   data: {
     track_id: number;
+    request_id?: string;
     preset?: EnhancementPreset;
     intensity?: number;
     force?: boolean;
@@ -24,7 +25,7 @@ export interface PlayEnhancedCommand {
 /** Start an unprocessed stream. */
 export interface PlayNormalCommand {
   type: 'play_normal';
-  data: { track_id: number; start_position?: number };
+  data: { track_id: number; request_id?: string; start_position?: number };
 }
 
 /**

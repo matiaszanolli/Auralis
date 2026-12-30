@@ -28,6 +28,7 @@ import type {
 import type { StreamType } from './streamingCoreTypes';
 
 export interface StreamSubscriptionDeps {
+  acceptPlayReplyRef: React.MutableRefObject<(id: string) => boolean>;
   wsContext: ReturnType<typeof useWebSocketContext>;
 
   logPrefix: string;
@@ -87,6 +88,7 @@ export function useStreamSubscriptions(deps: StreamSubscriptionDeps) {
   // resubscribe across a status flap must not disarm one that is mid-flight.
   useMessageSubscriptions(wsContext.subscribe, {
     audio_stream_start: (m) => {
+      if (m.data?.request_id && !deps.acceptPlayReplyRef.current(m.data.request_id)) return;
       clearStreamStartWatchdog();
       const start = m;
       // Record the epoch here rather than in the callers' handleStreamStart
@@ -130,6 +132,7 @@ export function useStreamSubscriptions(deps: StreamSubscriptionDeps) {
       handleStreamEnd(m);
     },
     audio_stream_error: (m) => {
+      if (m.data?.request_id && !deps.acceptPlayReplyRef.current(m.data.request_id)) return;
       if (isSupersededEpoch(m.data?.stream_epoch)) return;
       clearStreamStartWatchdog();
       handleStreamError(m);

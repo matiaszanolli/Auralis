@@ -31,6 +31,7 @@ export interface WebSocketErrorMessage {
   message: string;  // Human-readable description
   /** Type of the client message this rejects, when known (#5885). */
   command?: string | null;
+  request_id?: string | null;
   timestamp?: string;
 }
 

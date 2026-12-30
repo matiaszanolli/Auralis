@@ -1584,8 +1584,23 @@ describe('usePlayEnhanced – playEnhanced', () => {
 
     expect(mockSend).toHaveBeenCalledWith({
       type: 'play_enhanced',
-      data: { track_id: 3, preset: 'adaptive', intensity: 0.5 },
+      data: { track_id: 3, preset: 'adaptive', intensity: 0.5, request_id: expect.any(String) },
     });
+  });
+
+  it('drops a stale start and error and accepts the replacement on the same track', async () => {
+    const { result } = renderHook(() => usePlayEnhanced(), { wrapper: makeWrapper(store) });
+    await act(async () => { await result.current.playNormal(3); });
+    const old = mockSend.mock.lastCall![0].data.request_id;
+    await act(async () => { await result.current.playNormal(3); });
+    const current = mockSend.mock.lastCall![0].data.request_id;
+    expect(current).not.toBe(old);
+    fireHandler('audio_stream_start', makeStreamStartMsg({ track_id: 3, request_id: old }));
+    expect(vi.mocked(PCMStreamBuffer)).not.toHaveBeenCalled();
+    fireHandler('audio_stream_start', makeStreamStartMsg({ track_id: 3, request_id: current }));
+    expect(vi.mocked(PCMStreamBuffer)).toHaveBeenCalledOnce();
+    fireHandler('audio_stream_error', { type: 'audio_stream_error', data: { track_id: 3, request_id: old, error: 'stale' } });
+    expect(store.getState().player.streaming.enhanced.state).not.toBe('error');
   });
 
   it('sends play_normal without enhancement parameters', async () => {
@@ -1599,7 +1614,7 @@ describe('usePlayEnhanced – playEnhanced', () => {
 
     expect(mockSend).toHaveBeenCalledWith({
       type: 'play_normal',
-      data: { track_id: 3 },
+      data: { track_id: 3, request_id: expect.any(String) },
     });
   });
 

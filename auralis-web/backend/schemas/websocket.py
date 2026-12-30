@@ -103,6 +103,7 @@ class WebSocketErrorResponse(BaseModel):
     # #5885: which client message this rejects, so a client can roll back the
     # optimistic state it set before sending (a rate-limited seek left the UI
     # 'seeking' forever). None for errors not tied to one parsed message.
+    request_id: str | None = Field(default=None, max_length=128)
     command: str | None = Field(default=None, description="Type of the rejected client message")
     timestamp: datetime.datetime = Field(default_factory=lambda: datetime.datetime.now(datetime.UTC))
 

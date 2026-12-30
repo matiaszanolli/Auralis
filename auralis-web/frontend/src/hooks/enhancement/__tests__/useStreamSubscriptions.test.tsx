@@ -47,6 +47,7 @@ function makeDeps(overrides: Partial<StreamSubscriptionDeps> = {}): StreamSubscr
     wsContext,
     logPrefix: '[test]',
     streamEpochRef: { current: null },
+    acceptPlayReplyRef: { current: () => true },
     handleStreamStartRef: { current: () => {} },
     acceptsStreamType: () => true,
     handleChunk: () => {},

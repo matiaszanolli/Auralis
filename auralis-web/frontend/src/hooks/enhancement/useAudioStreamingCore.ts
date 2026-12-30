@@ -2,10 +2,7 @@
  * useAudioStreamingCore Hook
  * ~~~~~~~~~~~~~~~~~~~~~~~~~~
  *
- * Shared WebSocket PCM streaming machinery, factored out when the normal
- * and enhanced playback hooks had drifted into ~500 lines of duplicated
- * buffer/flow-control/subscription logic (fixes #4019). usePlayEnhanced is
- * the sole consumer; there is no normal-playback hook anymore (#4541).
+ * Shared WebSocket PCM streaming machinery for both playback modes.
  *
  * Owns: PCM buffer/engine/context refs, the buffer-fill flow-control handshake,
  * chunk decoding + append, stream-end/error handling, playback transport
@@ -101,6 +98,7 @@ export function useAudioStreamingCore(
   const flowPausedRef = useRef<boolean>(false);
   const lastReceivedChunkIndexRef = useRef<number>(-1);
   /** Epoch of the stream the current audio_stream_start opened (#4563). */
+  const acceptPlayReplyRef = useRef<(id: string) => boolean>(() => false);
   const streamEpochRef = useRef<number | null>(null);
   /** Epoch the ring's current content belongs to (#5861). */
   const bufferEpochRef = useRef<number | null>(null);
@@ -179,6 +177,7 @@ export function useAudioStreamingCore(
     wsContext,
     logPrefix,
     streamEpochRef,
+    acceptPlayReplyRef,
     bufferEpochRef,
     handleStreamStartRef,
     acceptsStreamType,
@@ -214,6 +213,7 @@ export function useAudioStreamingCore(
 
   return {
     handleStreamStartRef,
+    acceptPlayReplyRef,
     bufferEpochRef,
     pcmBufferRef,
     playbackEngineRef,

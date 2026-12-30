@@ -18,6 +18,7 @@ from typing import Any
 
 from fastapi import WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
+from core.play_request import request_fields
 from config.limits import WS_MAX_MESSAGE_SIZE
 from config.log_throttle import warn_throttled
 from schemas import WebSocketErrorResponse, WebSocketMessageBase
@@ -154,22 +155,19 @@ async def send_error_response(
     error_code: str,
     message: str,
     command: str | None = None,
+    request_id: str | None = None,
 ) -> None:
     """
-    Send a standardized error response to the WebSocket client.
-
-    Args:
-        websocket: WebSocket connection
-        error_code: Error code (e.g., "validation_error", "rate_limit_exceeded")
-        message: Human-readable error message
-        command: Type of the client message being rejected, when known (#5885)
+    Send a typed rejection, including a play attempt when the client supplied one.
     """
     try:
         error_response = WebSocketErrorResponse(
             error=error_code,
             message=message,
             command=command,
+            request_id=request_id or request_fields().get("request_id"),
         )
-        await websocket.send_text(error_response.model_dump_json())
+        exclude = {"request_id"} if error_response.request_id is None else set()
+        await websocket.send_text(error_response.model_dump_json(exclude=exclude))
     except Exception as e:
         logger.error(f"Failed to send error response to WebSocket: {e}")

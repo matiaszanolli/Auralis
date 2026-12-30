@@ -93,6 +93,7 @@ Applied in order by `routers/system.py::websocket_endpoint`; limits are in
   "type": "error",
   "error": string,        // code, see below
   "message": string,      // human-readable, never echoes client-controlled text
+  "request_id"?: string,   // originating play attempt, when supplied
   "command": string | null, // type of the rejected client message, null if none was parsed
   "timestamp": string     // ISO-8601 UTC
 }
@@ -107,12 +108,16 @@ optimistic state (for example a rejected `seek`).
 
 ## Client to server commands
 
-Control commands take no `data` unless shown.
+Control commands take no `data` unless shown. Each play attempt, including a
+retry, may send a unique printable `request_id` of 1–128 characters. Rejections
+echo it at the top level. Stream start and stream error echo it in `data`.
+Only a matching rejection can trigger a retry. A matching start cancels it.
 
 ### `play_enhanced`
 
 ```typescript
 { "type": "play_enhanced", "data": {
+    "request_id"?: string,
     "track_id": number,        // required, positive integer
     "preset"?: string,         // only "adaptive" is valid (schemas/enhancement.py VALID_PRESETS)
     "intensity"?: number,      // 0.0 - 1.0, finite
@@ -138,6 +143,7 @@ Control commands take no `data` unless shown.
 
 ```typescript
 { "type": "play_normal", "data": {
+    "request_id"?: string,
     "track_id": number,        // required, positive integer
     "start_position"?: number  // seconds
 } }
@@ -299,6 +305,7 @@ Send code is `core/stream_lifecycle.py`, `core/stream_notifications.py` and
 
 ```typescript
 { "type": "audio_stream_start", "data": {
+    "request_id"?: string,
     "track_id": number,
     "preset": string, "intensity": number,
     "sample_rate": number, "channels": number,
@@ -361,6 +368,7 @@ skipped after errors.
 
 ```typescript
 { "type": "audio_stream_error", "data": {
+    "request_id"?: string,
     "track_id": number,
     "error": string,                // user-safe text
     "code": string,

@@ -30,7 +30,10 @@ import { SEEK_RETRY_DELAY_MS } from './useEnhancedSeek';
 
 type PlayArgs = Parameters<StartPlayback>;
 
+let nextAttempt = 0;
+
 interface PendingPlay {
+  id: string;
   args: PlayArgs;
   /** Already re-sent once after a rate-limit rejection. */
   retried: boolean;
@@ -43,7 +46,8 @@ export function usePlayRejectionRetry(
   subscribe: ReturnType<typeof useWebSocketContext>['subscribe'],
   dispatch: AppDispatch,
   startPlayback: StartPlayback,
-  currentTrackInfoRef: MutableRefObject<CurrentTrackInfo | null>
+  currentTrackInfoRef: MutableRefObject<CurrentTrackInfo | null>,
+  acceptPlayReplyRef: MutableRefObject<(id: string) => boolean>
 ): StartPlayback {
   const pendingRef = useRef<PendingPlay | null>(null);
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -56,17 +60,26 @@ export function usePlayRejectionRetry(
   useEffect(() => clearRetry, [clearRetry]);
 
   const send = useCallback(
-    (pending: PendingPlay) => {
-      pendingRef.current = pending;
-      return startPlayback(...pending.args);
+    (args: PlayArgs, retried: boolean) => {
+      const id = String(++nextAttempt);
+      pendingRef.current = { args, retried, id };
+      // Reuse the core's start/error subscriptions. Stream errors after a
+      // matching start still belong to this attempt, but cannot trigger a retry.
+      acceptPlayReplyRef.current = received => {
+        if (received !== id) return false;
+        pendingRef.current = null;
+        clearRetry();
+        return true;
+      };
+      return startPlayback(args[0], args[1], args[2], args[3], id);
     },
-    [startPlayback]
+    [startPlayback, clearRetry, acceptPlayReplyRef]
   );
 
   const play = useCallback<StartPlayback>(
     (...args) => {
       clearRetry(); // a new request supersedes a scheduled retry of an older one
-      return send({ args, retried: false });
+      return send(args, false);
     },
     [clearRetry, send]
   );
@@ -74,9 +87,10 @@ export function usePlayRejectionRetry(
   useMessageSubscriptions(subscribe, {
     error: (message) => {
       const rejected = pendingRef.current;
-      if (rejected === null || message.command !== wireCommand(rejected.args[3])) return;
-      pendingRef.current = null;
+      if (!rejected || message.request_id !== rejected.id || retryTimerRef.current !== null ||
+          message.command !== wireCommand(rejected.args[3])) return;
       if (message.error !== 'rate_limit_exceeded' || rejected.retried) {
+        pendingRef.current = null;
         dispatch(setStreamingError({
           streamType: 'enhanced',
           error: `Failed to start playback: ${message.message || message.error}`,
@@ -87,9 +101,11 @@ export function usePlayRejectionRetry(
       retryTimerRef.current = setTimeout(() => {
         retryTimerRef.current = null;
         // The user stopped, or asked for another track, in the meantime.
+        if (pendingRef.current !== rejected) return;
+        pendingRef.current = null;
         if (streamingStateRef.current === 'idle') return;
         if (currentTrackInfoRef.current?.trackId !== rejected.args[0]) return;
-        void send({ args: rejected.args, retried: true });
+        void send(rejected.args, true);
       }, SEEK_RETRY_DELAY_MS);
     },
   });

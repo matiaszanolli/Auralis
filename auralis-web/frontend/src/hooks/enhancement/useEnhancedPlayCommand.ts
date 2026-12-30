@@ -57,7 +57,8 @@ export type StartPlayback = (
   trackId: number,
   preset: EnhancementPreset,
   intensity: number,
-  wireType?: PlaybackWireType
+  wireType?: PlaybackWireType,
+  requestId?: string
 ) => Promise<void>;
 
 /**
@@ -114,7 +115,8 @@ export function useEnhancedPlayCommand({
       trackId: number,
       preset: EnhancementPreset,
       intensity: number,
-      wireType: PlaybackWireType = 'enhanced'
+      wireType: PlaybackWireType = 'enhanced',
+      requestId?: string
     ) => {
       try {
         // Stop any existing playback. Choosing a track means play, so release a
@@ -170,6 +172,7 @@ export function useEnhancedPlayCommand({
             type: 'play_enhanced',
             data: {
               track_id: trackId,
+              request_id: requestId,
               preset,
               intensity,
             },
@@ -177,7 +180,7 @@ export function useEnhancedPlayCommand({
         } else {
           send({
             type: 'play_normal',
-            data: { track_id: trackId },
+            data: { track_id: trackId, request_id: requestId },
           });
         }
 

@@ -15,30 +15,33 @@ import { usePlayRejectionRetry } from '../usePlayRejectionRetry';
 import { SEEK_RETRY_DELAY_MS } from '../useEnhancedSeek';
 import type { CurrentTrackInfo } from '../useEnhancedStreamStart';
 
-type ErrorHandler = (message: { type: 'error'; error: string; message: string; command?: string | null }) => void;
+type ErrorHandler = (message: { type: 'error'; error: string; message: string; command?: string | null; request_id?: string }) => void;
 
 function setup() {
   const store = createTestStore();
   let onError: ErrorHandler | undefined;
+  const accept = { current: (_id: string) => false };
   const subscribe = vi.fn((type: string, handler: ErrorHandler) => {
     if (type === 'error') onError = handler;
     return vi.fn();
   });
   const currentTrackInfoRef: { current: CurrentTrackInfo | null } = { current: null };
   // Stands in for useEnhancedPlayCommand: records the track and enters buffering.
-  const sendPlay = vi.fn(async (trackId: number) => {
+  const sendPlay = vi.fn(async (trackId: number, _preset: string, _intensity: number, _mode?: string, _id?: string) => {
     currentTrackInfoRef.current = { trackId };
     store.dispatch(startStreaming({ streamType: 'enhanced', trackId, totalChunks: 0 }));
   });
   const wrapper = ({ children }: { children: React.ReactNode }) => <Provider store={store}>{children}</Provider>;
   const { result } = renderHook(
-    () => usePlayRejectionRetry(subscribe as never, store.dispatch, sendPlay, currentTrackInfoRef),
+    () => usePlayRejectionRetry(subscribe as never, store.dispatch, sendPlay, currentTrackInfoRef, accept),
     { wrapper }
   );
-  const reject = (error: string, command: string | null = 'play_enhanced') =>
-    act(() => onError?.({ type: 'error', error, message: error, command }));
+  const id = () => sendPlay.mock.lastCall![4]!;
+  const start = (request_id: string) => act(() => { accept.current(request_id); });
+  const reject = (error: string, command: string | null = 'play_enhanced', request_id = id()) =>
+    act(() => onError?.({ type: 'error', error, message: error, command, request_id }));
   const enhanced = () => store.getState().player.streaming.enhanced;
-  return { store, result, sendPlay, reject, enhanced };
+  return { store, result, sendPlay, reject, enhanced, id, start };
 }
 
 beforeEach(() => vi.useFakeTimers());
@@ -53,7 +56,8 @@ describe('usePlayRejectionRetry (#6582)', () => {
     expect(sendPlay).toHaveBeenCalledTimes(1);
     act(() => vi.advanceTimersByTime(SEEK_RETRY_DELAY_MS));
     expect(sendPlay).toHaveBeenCalledTimes(2);
-    expect(sendPlay).toHaveBeenLastCalledWith(7, 'adaptive', 1, 'enhanced');
+    expect(sendPlay).toHaveBeenLastCalledWith(7, 'adaptive', 1, 'enhanced', expect.any(String));
+    expect(sendPlay.mock.calls[0][4]).not.toBe(sendPlay.mock.calls[1][4]);
 
     // A second rejection of the retry does not loop: it surfaces instead of buffering forever.
     reject('rate_limit_exceeded');
@@ -96,6 +100,31 @@ describe('usePlayRejectionRetry (#6582)', () => {
 
     act(() => vi.advanceTimersByTime(SEEK_RETRY_DELAY_MS * 2));
     expect(sendPlay.mock.calls.map((call) => call[0])).toEqual([7, 8]);
+  });
+
+  it.each(['enhanced', 'normal'] as const)('ignores delayed %s rejections even on the same track', async mode => {
+    const { result, sendPlay, reject, enhanced, id, start } = setup();
+    await act(() => result.current(7, 'adaptive', 1, mode));
+    const old = id();
+    await act(() => result.current(7, 'adaptive', 0.5, mode));
+    expect(id()).not.toBe(old);
+    reject('invalid_force', `play_${mode}`, old);
+    start(id());
+    reject('rate_limit_exceeded', `play_${mode}`, old);
+    reject('rate_limit_exceeded', `play_${mode}`);
+    act(() => vi.advanceTimersByTime(SEEK_RETRY_DELAY_MS * 2));
+    expect(sendPlay).toHaveBeenCalledTimes(2);
+    expect(enhanced().state).not.toBe('error');
+  });
+
+  it('only a matching start cancels an already scheduled retry', async () => {
+    const { result, sendPlay, reject, id, start } = setup();
+    await act(() => result.current(8, 'adaptive', 1));
+    start('other');
+    reject('rate_limit_exceeded');
+    start(id());
+    act(() => vi.advanceTimersByTime(SEEK_RETRY_DELAY_MS * 2));
+    expect(sendPlay).toHaveBeenCalledOnce();
   });
 
   it('surfaces a non-rate-limit rejection as a streaming error without retrying', async () => {

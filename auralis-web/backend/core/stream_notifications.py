@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any
 from fastapi import WebSocket
 
 from . import audio_stream_controller as _asc
+from .play_request import request_fields
 
 if TYPE_CHECKING:
     from .audio_stream_controller import AudioStreamController
@@ -45,12 +46,11 @@ async def send_error(
         return
 
     data: dict[str, Any] = {
+        **request_fields(),
         "track_id": track_id,
         "error": error_message,
         "code": error_code,
         "stream_type": _asc._stream_type_var.get(),
-        # #5861: same rationale as send_stream_end — a late error from a
-        # superseded stream must not tear down the live one.
         "stream_epoch": _asc._stream_epoch_var.get(),
     }
     if recovery_position is not None:
