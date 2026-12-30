@@ -34,6 +34,10 @@ from .queue_controller import QueueController
 from .realtime import RealtimeProcessor
 
 
+# Buffer identity, terminal position and transport version at the last read.
+_TerminalRead = tuple[object, int, int]
+
+
 class PlayerStreamingMixin:
     """Audio chunk generation + auto-advance, delegating to component objects.
 
@@ -50,6 +54,7 @@ class PlayerStreamingMixin:
     auto_advance: bool
     _auto_advancing: threading.Event
     _advance_generation: int
+    _advance_terminal: _TerminalRead | None = None
     _advance_thread: threading.Thread | None
     _stop_requested: threading.Event
     _cleanup_in_progress: threading.Event
@@ -82,7 +87,7 @@ class PlayerStreamingMixin:
         # duplicate advance threads (#3434 — Event.is_set + .set is TOCTOU).
         # Spawning a thread doesn't block, so we never deadlock; the advance
         # thread acquires the lock independently when it runs.
-        reached_end_without_advance = False
+        finish: _TerminalRead | None = None
         with self.file_manager._audio_lock:
             if not self.file_manager.is_loaded():
                 return np.zeros((chunk_size, 2), dtype=np.float32)
@@ -104,6 +109,7 @@ class PlayerStreamingMixin:
             end_of_track = pos + chunk_size >= total_samples
 
             if end_of_track:
+                terminal = (self.file_manager.audio_data, total_samples, self.playback.terminal_version())
                 # #3692: gate on has_next_track() instead of an
                 # "is the queue empty" test, which returns False for
                 # "1 track in queue already playing" — we'd spawn
@@ -114,6 +120,7 @@ class PlayerStreamingMixin:
                     if not self._auto_advancing.is_set():
                         self._auto_advancing.set()
                         self._advance_generation += 1
+                        self._advance_terminal = terminal
                         gen = self._advance_generation
                         advance_thread = threading.Thread(
                             target=self._auto_advance_next,
@@ -123,14 +130,10 @@ class PlayerStreamingMixin:
                         self._advance_thread = advance_thread  # joined in cleanup() (#3694)
                         advance_thread.start()
                 else:
-                    # #5584: no advance possible (last track / auto_advance
-                    # off, repeat off). Flag the finish and handle it after
-                    # the lock — stop() must not run under _audio_lock (same
-                    # lock-order rule PlayerFileLoadingMixin/seek() document).
-                    reached_end_without_advance = True
+                    finish = terminal
 
-        if reached_end_without_advance:
-            self._finish_playback()
+        if finish is not None:
+            self._finish_playback(finish)
 
         # Apply advanced real-time processing (outside the lock — pure CPU
         # work on the captured chunk, no shared state touched). The file
@@ -144,32 +147,24 @@ class PlayerStreamingMixin:
 
         return processed_chunk
 
-    def _finish_playback(self) -> None:
-        """Stop and announce ``playback_finished`` once. Call outside ``_audio_lock``.
-
-        #5584: end-of-queue half of #5114. Without this the state machine stayed
-        PLAYING at EOF forever, returning silence with the position pinned at
-        total_samples, and no consumer polling state/is_playing could learn the
-        queue finished. stop() makes the early is_playing() return in
-        get_audio_chunk() swallow every subsequent call, so the stop and the
-        notification fire exactly once. stop() must not run under _audio_lock
-        (same lock-order rule PlayerFileLoadingMixin/seek() document). #5706
-        reuses it when the successor cannot be loaded.
-        """
-        # stop() is False when the state already changed (a user stop or pause
-        # landed first): that path announced itself, so a finish event here
-        # would be a stale second one (#6131).
-        if not self.playback.stop():
-            return
-        self.integration._notify_callbacks({
-            'action': 'playback_finished',
-            # The pre-materialised current-track dict is the documented
-            # read path (integration_manager #4552).
-            'track': self.integration._current_track_dict,
-        })
+    def _finish_playback(self, terminal: _TerminalRead, *, announce: bool = True) -> None:
+        """Commit only if this read still owns the playing transport and audio."""
+        audio, end, version = terminal
+        with self.playback.defer_notifications(), self.file_manager._audio_lock:
+            if self.file_manager.audio_data is not audio or self._stop_requested.is_set():
+                return
+            if not self.playback.stop(terminal=(end, version)):
+                return
+            track = self.integration._current_track_dict
+        if announce and self.file_manager.audio_data is audio:
+            self.integration._notify_callbacks({'action': 'playback_finished', 'track': track})
 
     def _auto_advance_next(self, generation: int) -> None:
         """Auto-advance to next track (background thread, runs at most once)"""
+        with self.file_manager._audio_lock:
+            if self._advance_generation != generation:
+                return
+            terminal = self._advance_terminal
         try:
             if self._stop_requested.is_set():
                 return  # User called stop() — don't start next track (#3296)
@@ -190,16 +185,11 @@ class PlayerStreamingMixin:
                 # Ignoring that re-armed the spawn in the finally block, so every
                 # get_audio_chunk() call retried (thousands of attempts a second).
                 # Finish once, unless the user's stop() is what made it False.
-                if (not self._stop_requested.is_set()
-                        and not self._cleanup_in_progress.is_set()):
-                    self._finish_playback()
+                if terminal is not None and not self._cleanup_in_progress.is_set():
+                    self._finish_playback(terminal)
         except Exception:
-            # next_track() failed (e.g. queue race before lock fix, file error).
-            # Stop playback so the audio callback's early-return guard fires and
-            # prevents this method from being re-triggered on every subsequent
-            # chunk — which would happen because _auto_advancing is cleared in
-            # the finally block regardless of outcome (fixes #2441).
-            self.playback.stop()
+            if terminal is not None and not self._cleanup_in_progress.is_set():
+                self._finish_playback(terminal, announce=False)
         finally:
             # #3718: hold `_audio_lock` for the compare-and-clear so it is
             # atomic w.r.t. the spawn site in get_audio_chunk() (which
@@ -215,4 +205,5 @@ class PlayerStreamingMixin:
             # compare; this fix closes the residual race window.
             with self.file_manager._audio_lock:
                 if self._advance_generation == generation:
+                    self._advance_terminal = None
                     self._auto_advancing.clear()

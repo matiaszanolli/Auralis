@@ -11,6 +11,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import Any
 
+from .track_change import after_track_change
 from ..utils.logging import debug
 from .lock_held_hooks import LockHeldNotificationError, active_lock_held_hook
 
@@ -99,6 +100,7 @@ class PlaybackNotifierMixin:
             )
         self._dispatch_callbacks(state_info)
 
+    @after_track_change
     def _dispatch_callbacks(self, state_info: dict[str, Any]) -> None:
         """Actually invoke every registered callback with `state_info`."""
         with self._lock:

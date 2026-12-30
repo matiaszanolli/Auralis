@@ -9,6 +9,8 @@ from contextlib import nullcontext
 from unittest.mock import MagicMock
 
 import numpy as np
+import pytest
+import soundfile as sf
 
 
 class _TrackingRLock:
@@ -143,3 +145,40 @@ def test_no_audio_position_race():
 
     # If the fix is correct, stop_done must be set (load_and_stop was called)
     assert stop_done.is_set(), "load_and_stop was never called"
+
+
+@pytest.mark.parametrize("library", [False, True])
+def test_reentrant_stop_load_publishes_only_current_file(tmp_path, library):
+    from types import SimpleNamespace
+
+    from auralis.player.config import PlayerConfig
+    from auralis.player.enhanced_audio_player import AudioPlayer
+
+    paths = [str(tmp_path / f"{name}.wav") for name in ("C", "A", "B")]
+    for path in paths:
+        sf.write(path, np.zeros((22050, 2), dtype="float32"), 22050)
+    repos = MagicMock()
+    repos.tracks.get_by_id.return_value = SimpleNamespace(
+        id=1, title="A", filepath=paths[1], recommended_reference=None, to_dict=lambda: {"id": 1},
+    )
+    player = AudioPlayer(config=PlayerConfig(), get_repository_factory=lambda: repos)
+    player._track_change_lock = _TrackingRLock()
+    player._schedule_fingerprint_load = MagicMock(wraps=player._schedule_fingerprint_load)
+    assert player.load_file(paths[0]) and player.play()
+    events, depths, results = [], [], []
+
+    def callback(event):
+        depths.append(player._track_change_lock.depth)
+        events.append(event)
+        if event["action"] == "stop":
+            results.append(player.load_file(paths[2]))
+
+    player.integration.add_callback(callback)
+    assert (player.load_track_from_library(1) if library else player.load_file(paths[1]))
+    assert results == [True]
+    assert depths and set(depths) == {0}
+    assert [e["file"] for e in events if e["action"] == "file_loaded"] == [paths[2]]
+    assert all(e["action"] != "track_loaded" for e in events)
+    assert player.file_manager.current_file == paths[2]
+    assert [call.args[0] for call in player._schedule_fingerprint_load.call_args_list] == paths
+    assert player._track_generation == 3

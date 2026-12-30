@@ -16,6 +16,7 @@ from ..library.models import Track
 from ..utils.logging import error, info, warning
 from .audio_file_manager import AudioFileManager
 from .repository_access import resolve_repository_factory
+from .track_change import after_stop
 
 
 class LibraryLoadingMixin:
@@ -36,7 +37,6 @@ class LibraryLoadingMixin:
     ) -> bool:
         """
         Load a track from the library by ID.
-
         Args:
             track_id: Database ID of track
             on_loaded: Optional callback forwarded to
@@ -44,9 +44,6 @@ class LibraryLoadingMixin:
                 reset runs inside the buffer-swap critical section (#5581).
             load_scope: The caller's ``defer_notifications``, around that ``load_file`` alone,
                 never the DB reads, ``record_play`` or reference decode below (#6526).
-
-        Returns:
-            bool: True if successful
         """
         try:
             repos = resolve_repository_factory(self.get_repository_factory)
@@ -60,22 +57,21 @@ class LibraryLoadingMixin:
             if not loaded:
                 return False
 
-            # #3786: write `current_track` under the lock `_on_playback_state_change` and
-            # `get_playback_info` read it with, so no reader pairs the new track with the old position.
             self.set_current_track(track)
 
-            # Record play count
-            repos.tracks.record_play(track_id)
+            # Stop delivery precedes slow post-load work (#6526). A replacement
+            # in the stop callback supersedes the old reference and loaded event.
+            def publish() -> None:
+                try:
+                    repos.tracks.record_play(track_id)
+                    if self.auto_reference_selection:
+                        self._auto_select_reference(track)
+                    info(f"Loaded track from library: {track.title}")
+                    self._notify_callbacks({'action': 'track_loaded', 'track': track.to_dict()})
+                except Exception as exc:
+                    warning(f"Post-load work failed for track {track_id}: {exc}")
 
-            # Auto-select reference if enabled
-            if self.auto_reference_selection:
-                self._auto_select_reference(track)
-
-            info(f"Loaded track from library: {track.title}")
-            self._notify_callbacks({
-                'action': 'track_loaded',
-                'track': track.to_dict()
-            })
+            after_stop(publish)
             return True
 
         except Exception as e:

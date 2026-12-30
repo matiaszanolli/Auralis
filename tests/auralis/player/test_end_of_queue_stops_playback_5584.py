@@ -16,6 +16,7 @@ import threading
 from unittest.mock import MagicMock
 
 import numpy as np
+import pytest
 
 from auralis.player.enhanced_audio_player import AudioPlayer
 from auralis.player.playback_controller import PlaybackController, PlaybackState
@@ -128,17 +129,41 @@ class TestFinishDoesNotAnnounceOverAnEarlierStop:
         finished = []
         player.integration._notify_callbacks = finished.append
 
-        player._finish_playback()
+        player._finish_playback((player.file_manager.audio_data, 4410, player.playback.terminal_version()))
 
         assert finished == []
 
     def test_finish_event_still_sent_when_this_call_did_the_stop(self):
         player = _make_player(total_samples=4410, has_next=False)
         player.playback.state = PlaybackState.PLAYING
+        player.playback.position = 4410
         finished = []
         player.integration._notify_callbacks = finished.append
 
-        player._finish_playback()
+        player._finish_playback((player.file_manager.audio_data, 4410, player.playback.terminal_version()))
 
         assert [e['action'] for e in finished] == ['playback_finished']
         assert player.playback.state is PlaybackState.STOPPED
+
+
+@pytest.mark.parametrize("operation", ["pause", "seek", "stop", "replace"])
+def test_newer_transport_wins_before_completion(operation):
+    player = _make_player(4410, False)
+    player.playback.state = PlaybackState.PLAYING
+    finish = player._finish_playback
+
+    def interleave(terminal):
+        if operation == "seek":
+            player.playback.seek(80, 4410)
+        elif operation == "replace":
+            player.file_manager.audio_data = object()
+        else:
+            getattr(player, operation)()
+        finish(terminal)
+
+    player._finish_playback = interleave
+    player.get_audio_chunk(4410)
+    player.integration._notify_callbacks.assert_not_called()
+    expected = {"pause": PlaybackState.PAUSED, "stop": PlaybackState.STOPPED}
+    assert player.playback.state == expected.get(operation, PlaybackState.PLAYING)
+    assert player.playback.position == {"seek": 80, "stop": 0}.get(operation, 4410)

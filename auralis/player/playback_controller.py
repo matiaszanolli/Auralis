@@ -117,7 +117,12 @@ class PlaybackController(PlaybackNotifierMixin):
         self._notify_callbacks(state_info)
         return True
 
-    def stop(self) -> bool:
+    def terminal_version(self) -> int:
+        """Transport generation for an end-of-track read under the audio lock."""
+        with self._lock:
+            return self._event_seq
+
+    def stop(self, *, terminal: tuple[int, int] | None = None) -> bool:
         """
         Stop playback and reset position.
 
@@ -125,6 +130,10 @@ class PlaybackController(PlaybackNotifierMixin):
             bool: True if stopped, False if already stopped
         """
         with self._lock:
+            if terminal is not None and (
+                self.state != PlaybackState.PLAYING or terminal != (self.position, self._event_seq)
+            ):
+                return False
             if self.state in [PlaybackState.PLAYING, PlaybackState.PAUSED]:
                 self.state = PlaybackState.STOPPED
                 self.position = 0

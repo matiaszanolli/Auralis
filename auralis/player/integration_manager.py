@@ -1,12 +1,5 @@
 """
-IntegrationManager - Coordinates library, DSP, and callbacks
-
-Responsibilities:
-- Library track loading and reference selection
-- Auto-mastering profile control
-- Effect management
-- Callback coordination (thread-safe)
-- Session statistics
+IntegrationManager coordinates library, DSP, session statistics and callbacks.
 """
 
 import threading
@@ -17,6 +10,7 @@ from collections.abc import Callable
 from sqlalchemy.exc import SQLAlchemyError
 
 from ..library.models import Track
+from .track_change import after_track_change
 from ..utils.logging import debug, info, warning
 from .audio_file_manager import AudioFileManager
 from .playback_controller import PlaybackController
@@ -189,6 +183,7 @@ class IntegrationManager(LibraryLoadingMixin, PlaybackReportingMixin):
                 "callback (see #3354 — register callbacks before play()/load)."
             )
 
+    @after_track_change
     def _notify_callbacks(self, state_info: dict[str, Any]) -> None:
         """Notify all callbacks (snapshot pattern to avoid holding lock during execution, fixes #2433)"""
         with self._callbacks_lock:

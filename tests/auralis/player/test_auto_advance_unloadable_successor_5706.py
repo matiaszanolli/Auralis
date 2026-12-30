@@ -16,6 +16,7 @@ import time
 from unittest.mock import MagicMock
 
 import numpy as np
+import pytest
 
 from auralis.player.enhanced_audio_player import AudioPlayer
 from auralis.player.playback_controller import PlaybackController, PlaybackState
@@ -99,7 +100,7 @@ def test_a_successful_advance_does_not_finish_playback():
 
 def test_a_user_stop_during_the_advance_is_not_announced_as_a_finish():
     player = _make_player(next_track_result=False)
-    player.next_track.side_effect = lambda: (player._stop_requested.set(), False)[1]
+    player.next_track.side_effect = lambda **kwargs: (player._stop_requested.set(), False)[1]
 
     _drive(player, seconds=0.2)
 
@@ -114,3 +115,23 @@ def test_an_exception_from_next_track_still_stops_playback():
 
     assert player.playback.state is PlaybackState.STOPPED
     assert player.next_track.call_count == 1
+
+
+@pytest.mark.parametrize("pause", [True, False])
+def test_transport_wins_during_failed_advance(pause):
+    player = _make_player()
+
+    def fail(**kwargs):
+        if pause:
+            player.pause()
+        else:
+            player.playback.seek(123, TOTAL)
+        return False
+
+    player.next_track.side_effect = fail
+    player.get_audio_chunk(1024)
+    player._advance_thread.join(timeout=2)
+    assert not player._advance_thread.is_alive()
+    assert player.playback.state == (PlaybackState.PAUSED if pause else PlaybackState.PLAYING)
+    assert player.playback.position == (TOTAL if pause else 123)
+    assert _finished_events(player) == []
