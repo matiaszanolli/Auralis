@@ -21,6 +21,7 @@ function fakeEngine(time = 0) {
   return {
     setVolume: vi.fn(),
     pausePlayback: vi.fn(),
+    resumePlayback: vi.fn(),
     getCurrentPlaybackTime: vi.fn(() => time),
   };
 }
@@ -76,31 +77,26 @@ describe('useEnginePlayingSync', () => {
     const engine = fakeEngine();
     const ref = engineRef(engine);
     const resume = vi.fn();
-    const setIsPaused = vi.fn();
 
     const { rerender } = renderHook(
-      ({ playing, paused }) => useEnginePlayingSync(playing, paused, ref, resume, setIsPaused),
+      ({ playing, paused }) => useEnginePlayingSync(playing, paused, ref),
       { initialProps: { playing: true, paused: false } }
     );
     expect(resume).not.toHaveBeenCalled();
 
     rerender({ playing: false, paused: false });
     expect(engine.pausePlayback).toHaveBeenCalledTimes(1);
-    expect(setIsPaused).toHaveBeenCalledWith(true);
 
     // #3624: isPaused flipping must not re-run the sync (no second pause).
     rerender({ playing: false, paused: true });
     expect(engine.pausePlayback).toHaveBeenCalledTimes(1);
 
     rerender({ playing: true, paused: true });
-    expect(resume).toHaveBeenCalledTimes(1);
+    expect(engine.resumePlayback).toHaveBeenCalledTimes(1);
   });
 
   it('does nothing without an engine', () => {
-    const resume = vi.fn();
-    const setIsPaused = vi.fn();
-    renderHook(() => useEnginePlayingSync(false, false, engineRef(null), resume, setIsPaused));
-    expect(setIsPaused).not.toHaveBeenCalled();
+    renderHook(() => useEnginePlayingSync(false, false, engineRef(null)));
   });
 });
 

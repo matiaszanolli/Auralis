@@ -14,7 +14,7 @@
 const DEBUG = import.meta.env.DEV;
 
 import { useCallback } from 'react';
-import { setStreamingError, completeStreaming } from '@/store/slices/playerSlice';
+import { setIsPlaying, setStreamingError, completeStreaming } from '@/store/slices/playerSlice';
 import { useStore } from 'react-redux';
 import type { AppDispatch, RootState } from '@/store';
 import { endActiveStream } from '@/hooks/websocket/websocketConnectionState';
@@ -92,8 +92,8 @@ export function useStreamMessageHandlers(deps: StreamMessageHandlerDeps) {
     // Only process messages intended for this stream (#2104)
     if (!acceptsStreamType(message.data.stream_type)) return;
 
-    // A backend older than #4659 sends no reason, and its end always meant completion.
-    const reason = message.data.reason ?? 'completed';
+    // The backend now always sends this field.
+    const reason = message.data.reason;
     const trackId = message.data.track_id;
     if (isSupersededTrack(trackId)) return;
     // The failed stream's own trailing end after an auto-resume must not end the recovered one (#6557).
@@ -120,6 +120,9 @@ export function useStreamMessageHandlers(deps: StreamMessageHandlerDeps) {
       // enhancement toggle may restart this track (#5876). The buffered tail
       // keeps playing in its current mode.
       endActiveStream(trackId);
+      // The session no longer plays this track — Redux must reflect it so
+      // library rows, the transport bar, and the 10 Hz tick stay correct (#6015).
+      dispatch(setIsPlaying(false));
     }
 
     // #5462: only a stream that delivered the whole track is complete. Marking
@@ -187,6 +190,7 @@ export function useStreamMessageHandlers(deps: StreamMessageHandlerDeps) {
     }
     // Terminal: no recovery point, or it was already tried (#5876).
     endActiveStream(trackId);
+    dispatch(setIsPlaying(false));
   }, [dispatch, streamType, logPrefix, cleanupStreaming, acceptsStreamType, reissueActiveStreamAs, lastRecoveryAttemptRef, isSupersededTrack]);
 
   return { handleChunk, handleStreamEnd, handleStreamError };

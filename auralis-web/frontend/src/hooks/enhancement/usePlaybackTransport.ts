@@ -21,7 +21,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch } from '@/store';
 import { endActiveStream } from '@/hooks/websocket/websocketConnectionState';
 import type { useWebSocketContext } from '@/contexts/WebSocketContext';
-import { resetStreaming, selectIsPlaying } from '@/store/slices/playerSlice';
+import { resetStreaming, selectIsPlaying, setIsPlaying } from '@/store/slices/playerSlice';
 import type { AudioPlaybackEngine } from '@/services/audio/AudioPlaybackEngine';
 import type { StreamType } from './streamingCoreTypes';
 import {
@@ -82,6 +82,7 @@ export function usePlaybackTransport(deps: PlaybackTransportDeps) {
     endActiveStream();
     playbackEngineRef.current?.stopPlayback();
     dispatch(resetStreaming(streamType));
+    dispatch(setIsPlaying(false));
     cleanupStreaming();
     setCurrentTime(0);
     setIsPaused(false);
@@ -90,12 +91,14 @@ export function usePlaybackTransport(deps: PlaybackTransportDeps) {
   const pausePlayback = useCallback(() => {
     pauseHoldRef.current = true;
     playbackEngineRef.current?.pausePlayback();
+    dispatch(setIsPlaying(false));
     setIsPaused(true);
   }, [pauseHoldRef, playbackEngineRef, setIsPaused]);
 
   const resumePlayback = useCallback(() => {
     pauseHoldRef.current = false;
     playbackEngineRef.current?.resumePlayback();
+    dispatch(setIsPlaying(true));
     setIsPaused(false);
     // resumePlayback() only restarts a *paused* engine. A seek made while paused
     // left it stopped with a refilled buffer, and flow control may have halted
@@ -111,7 +114,7 @@ export function usePlaybackTransport(deps: PlaybackTransportDeps) {
   // inline before #6703 (gain, clock, isPlaying sync, resume getter, keepalive).
   useEngineGainSync(playbackEngineRef);
   usePlaybackClock(isPlaying, playbackEngineRef, setCurrentTime);
-  useEnginePlayingSync(isPlaying, isPaused, playbackEngineRef, resumePlayback, setIsPaused);
+  useEnginePlayingSync(isPlaying, isPaused, playbackEngineRef);
   useResumePositionRegistration(
     wsContext.setResumePositionGetter, sendType, acceptNormalStream, playbackEngineRef
   );

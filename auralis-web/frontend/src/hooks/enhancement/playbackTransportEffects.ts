@@ -68,8 +68,6 @@ export function useEnginePlayingSync(
   isPlaying: boolean,
   isPaused: boolean,
   playbackEngineRef: EngineRef,
-  resumePlayback: () => void,
-  setIsPaused: React.Dispatch<React.SetStateAction<boolean>>
 ): void {
   const isPausedRef = useRef(isPaused);
   useEffect(() => {
@@ -81,11 +79,14 @@ export function useEnginePlayingSync(
     if (!engine) return;
     if (!isPlaying) {
       engine.pausePlayback();
-      setIsPaused(true);
     } else if (isPausedRef.current) {
-      resumePlayback();
+      // Redux says playing but the local session hasn't resumed yet (e.g.
+      // backend playback_resumed on reconnect). Resume the engine directly;
+      // resumePlayback() would re-dispatch setIsPlaying(true) — a no-op on
+      // Redux but a redundant engine call.
+      engine.resumePlayback();
     }
-  }, [isPlaying, resumePlayback, playbackEngineRef, setIsPaused]);
+  }, [isPlaying, playbackEngineRef]);
 }
 
 /**
