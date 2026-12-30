@@ -85,7 +85,7 @@ Audit the entire Auralis codebase for deprecated APIs, libraries, patterns, and 
 
 **Key locations**: `auralis-web/frontend/src/`
 
-**Current pins** (`auralis-web/frontend/package.json`): React 18.2 (`^18.2.0`), `@mui/material` 9, Redux Toolkit 2 / react-redux 9, Vite 8, Vitest 4, jsdom 30, TypeScript 5.9. MUI is on v9, so anything deprecated in v5-v8 may already be removed rather than merely deprecated.
+**Current pins** (`auralis-web/frontend/package.json`): React 18.3 (`^18.3.1`), `@mui/material` 9, Redux Toolkit 2 / react-redux 9, Vite 8, Vitest 5, jsdom 30, TypeScript 7. MUI is on v9, so anything deprecated in v5-v8 may already be removed rather than merely deprecated.
 
 **Check**:
 - [ ] `ReactDOM.render()` — removed in React 18, use `createRoot()`

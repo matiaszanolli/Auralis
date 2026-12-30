@@ -14,8 +14,8 @@ describe('acceptSeq / isStaleSeq', () => {
 
   it('always accepts a frame with no numeric seq (an older backend) and leaves the mark alone', () => {
     const mark = { current: 9 };
-    expect(acceptSeq(mark, undefined)).toBe(true);
-    expect(acceptSeq(mark, '12')).toBe(true);
+    expect(acceptSeq(mark, undefined as unknown as number)).toBe(true);
+    expect(acceptSeq(mark, '12' as unknown as number)).toBe(true);
     expect(mark.current).toBe(9);
   });
 
@@ -23,7 +23,7 @@ describe('acceptSeq / isStaleSeq', () => {
     const mark = { current: 4 };
     expect(isStaleSeq(mark, 3)).toBe(true);
     expect(isStaleSeq(mark, 4)).toBe(false);
-    expect(isStaleSeq(mark, undefined)).toBe(false);
+    expect(isStaleSeq(mark, undefined as unknown as number)).toBe(false);
     expect(mark.current).toBe(4);
   });
 });

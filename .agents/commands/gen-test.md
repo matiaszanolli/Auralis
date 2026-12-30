@@ -74,7 +74,7 @@ assert np.all(output >= -1.0) and np.all(output <= 1.0), "Output exceeds [-1.0, 
 - MUST fail if the fix is reverted — test the exact condition that caused the bug
 - Reference the issue number in test name and docstring
 - Include the minimal reproduction case from the issue
-- Assert the specific value or behaviour, never only `is not None`, `assert True` or `len(x) >= 0`, and never leave a `test_*` with no assertion: `scripts/check_weak_assertions.py` (default and `--zero` modes, run in `backend-tests.yml`) fails on new offenders, and a baseline only shrinks (#5154, #5807, #6237). A test named for a rejection (`invalid`, `negative`...) asserts the one status it expects, not a `status_code in [...]` set that admits a 2xx (#6499); a hard runtime dependency is imported, not wrapped in an `importorskip`/skip guard that cannot fire (#6655)
+- Assert the specific value or behaviour, never only `is not None`, `assert True` or `len(x) >= 0`, and never leave a `test_*` with no assertion: `scripts/check_weak_assertions.py` (default and `--zero` modes, run in `backend-tests.yml`) fails on new offenders, and a baseline only shrinks (#5154, #5807, #6237). A test named for a rejection (`invalid`, `negative`...) asserts the one status it expects, not a `status_code in [...]` set that admits a 2xx — fixed in 11928d501 (#6499); a hard runtime dependency is imported, not wrapped in an `importorskip`/skip guard that cannot fire (#6655)
 - Do not pin behaviour by reading source text (`inspect.getsource`, grep of a module) or by asserting on a `Mock` you configured yourself; call the real code (#6244, #6238)
 
 ### Frontend Tests (Vitest)

@@ -76,7 +76,7 @@ export const AlbumHeaderActions = ({
         </Box>
       }
       title={album.title}
-      subtitle={album.artist_name || album.artist}
+      subtitle={album.artist}
       metadata={
         <AlbumMetadata
           year={album.year}

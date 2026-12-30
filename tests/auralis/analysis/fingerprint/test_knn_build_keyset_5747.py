@@ -36,7 +36,7 @@ def _add_track(library, index: int, rng: np.random.Generator) -> int:
     })
     assert track is not None
     data = {d: float(rng.uniform(*RANGES.get(d, (0.1, 0.9)))) for d in DIMENSIONS}
-    library.fingerprints.add(track.id, data)
+    library.fingerprints.upsert(track.id, data)
     return track.id
 
 

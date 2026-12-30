@@ -11,6 +11,7 @@
  */
 
 import { isRetryableError } from '@/utils/queryRetry';
+import { isApiError } from '@/types/api';
 
 /** Waits before each retry: three attempts in all, about 1.3 s of patience. */
 export const INITIAL_FETCH_RETRY_DELAYS_MS: readonly number[] = [300, 1000];
@@ -27,7 +28,7 @@ export async function retryTransient<T>(
       return await attempt();
     } catch (error) {
       const delay = delaysMs[retry];
-      if (delay === undefined || isCancelled() || !(error instanceof Error) || !isRetryableError(error)) {
+      if (delay === undefined || isCancelled() || (!isApiError(error) && !(error instanceof Error)) || !isRetryableError(error)) {
         throw error;
       }
       await new Promise((resolve) => setTimeout(resolve, delay));

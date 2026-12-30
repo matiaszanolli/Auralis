@@ -85,7 +85,7 @@ def populated_library(library_database):
             'phase_correlation': float(np.random.uniform(0.7, 1.0)),
         }
 
-        library_database.fingerprints.add(track_id, fingerprint_data)
+        library_database.fingerprints.upsert(track_id, fingerprint_data)
 
     return library_database
 

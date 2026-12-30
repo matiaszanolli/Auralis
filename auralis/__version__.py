@@ -114,7 +114,7 @@ __db_schema_version__ = 35  # user_settings.single_key_shortcuts: the switch for
 #             which read an out-of-phase rip as -120 LUFS; typical stereo now reads
 #             ~1 dB louder, mono and in-phase material unchanged. Every v16 row must be
 #             recomputed.
-FINGERPRINT_ALGORITHM_VERSION = 17
+FINGERPRINT_ALGORITHM_VERSION = 18
 
 # Version history
 # 1.0.0 - Initial release with adaptive mastering, web UI, and desktop app
@@ -150,3 +150,4 @@ FINGERPRINT_ALGORITHM_VERSION = 17
 # Schema v31 - Make the next scan re-read every track's tags (see migration_v030_to_v031.sql)
 # Schema v32 - tracks.filepath_key unique on upgraded databases; duplicate rows merged (#6335)
 # Schema v33 - track_artist.position: a track's artists keep their tag order (#6714)
+# FINGERPRINT_ALGORITHM_VERSION v18 - Air band now measures full 8-20 kHz range at 48 kHz; CORPUS_BAND_CENTERS['air'] updated (#6721)

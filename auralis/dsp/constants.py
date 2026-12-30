@@ -47,7 +47,7 @@ CORPUS_BAND_CENTERS: dict[str, float] = {
     'mid': 0.1983,
     'upper_mid': 0.0733,
     'presence': 0.0297,
-    'air': 0.0063,
+    'air': 0.0158,  # Updated: air band now measures full 8-20 kHz range at 48 kHz (#6721)
 }
 
 #: Default spectral centroid in hertz for consumers that adapt EQ curves from

@@ -18,6 +18,7 @@ from typing import Any
 from ..analysis.fingerprint import AudioFingerprintAnalyzer
 from ..analysis.fingerprint.metrics.constants import FINGERPRINT_DIMENSION_NAMES
 from ..analysis.fingerprint.windowed_compute import compute_windowed_fingerprint
+from ..analysis.fingerprint.schema import prepare_fingerprint_for_storage
 from ..__version__ import FINGERPRINT_ALGORITHM_VERSION
 from ..library.sidecar_manager import SidecarManager
 from ..utils.logging import debug, error, info, warning
@@ -225,20 +226,7 @@ class FingerprintExtractor:
         Returns None when the fingerprint is missing dimensions, so a partial
         vector is never stored as if it were complete (#3306).
         """
-        stored = {k: v for k, v in fingerprint.items() if k in FINGERPRINT_DIMENSION_NAMES}
-
-        if len(stored) < len(FINGERPRINT_DIMENSION_NAMES):
-            warning(
-                f"Fingerprint incomplete for track {track_id}: "
-                f"{len(stored)}/{len(FINGERPRINT_DIMENSION_NAMES)} dimensions. Skipping storage."
-            )
-            return None
-
-        # Record which algorithm produced this row. Uses the single authoritative
-        # constant — bump FINGERPRINT_ALGORITHM_VERSION in auralis/__version__.py
-        # to trigger re-fingerprinting of old rows.
-        stored['fingerprint_version'] = FINGERPRINT_ALGORITHM_VERSION
-        return stored
+        return prepare_fingerprint_for_storage(fingerprint)
 
     def _write_sidecar(
         self, track_id: int, filepath_obj: Path, fingerprint: dict[str, Any], audio_stat: os.stat_result

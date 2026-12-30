@@ -69,12 +69,13 @@ python scripts/check_pytest_baseline.py pytest-results.xml --strict-stale
 python scripts/check_weak_assertions.py && python scripts/check_weak_assertions.py --zero
 python scripts/check_loc_ratchet.py
 python scripts/check_breadcrumbs.py
+python scripts/check_deprecated_idioms.py   # retired __future__ annotations and np.hanning (#6814, #6815)
 pipx run ruff==0.14.0 check --no-cache --select F401,F811,F841 auralis auralis-web/backend scripts tools   # same pin and rules as the gates job (#6607)
 ```
 
 This is the one place the whole backend suite runs: it takes tens of minutes, and the two ignored files hang when run whole. The suite is a ratchet against `pytest-baseline.json`, so a raw failure is not a finding (see the Test Baselines section of `_audit-common.md`).
 
-**Verdict**: FAIL on any failure not listed in `pytest-baseline.json`, or on a baseline entry that ran and passed (`--strict-stale`), or if the report is missing or collected 0 tests, or if any of the five static-gate commands exits non-zero. Report count: passed/failed/skipped.
+**Verdict**: FAIL on any failure not listed in `pytest-baseline.json`, or on a baseline entry that ran and passed (`--strict-stale`), or if the report is missing or collected 0 tests, or if any of the six static-gate commands exits non-zero. Report count: passed/failed/skipped.
 
 ### Gate 5: Frontend Tests
 

@@ -73,10 +73,10 @@ def repo():
     manager.close()
 
 
-def test_add_stamps_the_current_version(repo):
-    """The issue's repro: add(track_id, dims) stored version 1, after which
-    get_by_track_id() returned None and exists() returned False."""
-    assert repo.add(1, dict(_DIMENSIONS)) is not None
+def test_upsert_stamps_the_current_version(repo):
+    """The issue's repro: upsert(track_id, dims) stores the current version,
+    after which get_by_track_id() returns the row with the correct version."""
+    assert repo.upsert(1, dict(_DIMENSIONS)) is not None
 
     row = repo.get_by_track_id(1)
     assert row is not None, "freshly added fingerprint invisible to reads"
@@ -84,25 +84,35 @@ def test_add_stamps_the_current_version(repo):
     assert repo.exists(1) is True
 
 
-def test_update_promotes_an_old_version_row(repo):
+def test_upsert_promotes_an_old_version_row(repo):
     """A row written by an older algorithm version and rewritten through
-    update() must be promoted to the current version (self-healing)."""
-    repo.add(1, dict(_DIMENSIONS))
+    upsert() must be promoted to the current version (self-healing)."""
+    # Simulate an old-version row by inserting directly via SQL
+    repo.upsert(1, dict(_DIMENSIONS))
+    with repo._session_scope() as session:
+        from auralis.library.models import TrackFingerprint
+        from sqlalchemy import select
+        row = session.scalars(select(TrackFingerprint).filter_by(track_id=1)).one()
+        row.fingerprint_version = FINGERPRINT_ALGORITHM_VERSION - 1
+        session.commit()
+
+    assert repo.exists(1) is False  # stale by design
 
     new_dims = {k: v + 0.05 for k, v in _DIMENSIONS.items()}
-    updated = repo.update(1, new_dims)
-    assert updated is not None
-    assert updated.fingerprint_version == FINGERPRINT_ALGORITHM_VERSION
-    assert repo.get_by_track_id(1) is not None
+    assert repo.upsert(1, new_dims) is not None
+    row = repo.get_by_track_id(1)
+    assert row is not None
+    assert row.fingerprint_version == FINGERPRINT_ALGORITHM_VERSION
 
 
-def test_upsert_promotes_an_old_version_row(repo):
+def test_upsert_promotes_an_old_version_row_v2(repo):
     """The FingerprintService path: upsert(track_id, dims) with dimensions
     only must refresh fingerprint_version on the DO UPDATE arm."""
     # Simulate an old-version row directly.
-    repo.add(1, dict(_DIMENSIONS))
+    repo.upsert(1, dict(_DIMENSIONS))
     with repo._session_scope() as session:
         from auralis.library.models import TrackFingerprint
+        from sqlalchemy import select
         row = session.scalars(select(TrackFingerprint).filter_by(track_id=1)).one()
         row.fingerprint_version = FINGERPRINT_ALGORITHM_VERSION - 1
         session.commit()
@@ -140,7 +150,7 @@ def test_upsert_with_expected_filepath_refuses_a_deleted_track(repo):
 
 def test_guarded_upsert_still_updates_an_existing_row(repo):
     """The ON CONFLICT arm keeps working through INSERT ... SELECT."""
-    repo.add(1, dict(_DIMENSIONS))
+    repo.upsert(1, dict(_DIMENSIONS))
     changed = {**_DIMENSIONS, 'lufs': -9.0}
 
     assert repo.upsert(1, changed, expected_filepath="/tmp/track_1.flac") is not None

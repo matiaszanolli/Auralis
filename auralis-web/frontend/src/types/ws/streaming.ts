@@ -93,10 +93,9 @@ export interface AudioStreamEndMessage extends WebSocketMessage {
      *                 `'stopped'` so a client can tell "stopped by user/backend"
      *                 apart from "aborted by chunk failures".
      *
-     * Optional so pre-#4659 backends (which always sent a success-shaped end
-     * message) still type-check; treat a missing value as `'completed'`.
+     * The backend now always sends this field.
      */
-    reason?: 'completed' | 'stopped' | 'errored';
+    reason: 'completed' | 'stopped' | 'errored';
   };
 }
 

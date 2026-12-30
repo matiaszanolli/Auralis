@@ -25,6 +25,7 @@ from .core.config import (
 )
 from .core.hybrid_processor import HybridProcessor
 from .core.hybrid_processor_singleton import process_adaptive, process_reference
+from .__version__ import FINGERPRINT_ALGORITHM_VERSION
 
 # Results and output handling
 from .io.results import Result, pcm16, pcm24
@@ -49,4 +50,5 @@ __all__ = [
     "HybridProcessor",
     "process_adaptive",
     "process_reference",
+    "FINGERPRINT_ALGORITHM_VERSION",
 ]

@@ -25,7 +25,7 @@ from collections.abc import Callable
 
 from sqlalchemy.orm import Session
 
-from auralis.analysis.fingerprint.schema import DIMENSION_NAMES
+from auralis.analysis.fingerprint.schema import DIMENSION_NAMES, prepare_fingerprint_for_storage
 
 logger = logging.getLogger(__name__)
 
@@ -132,8 +132,33 @@ class FingerprintGenerator:
             repo_factory = self.get_repository_factory()
             fingerprint_repo = repo_factory.fingerprints
 
-            # Offload the sync DB write (#3854).
-            await asyncio.to_thread(fingerprint_repo.add, track_id, fingerprint_data)
+            # Prepare fingerprint for storage: strip metadata, validate completeness, stamp version
+            fingerprint_data = prepare_fingerprint_for_storage(fingerprint_data)
+            if fingerprint_data is None:
+                logger.warning(f"Fingerprint incomplete for track {track_id}, not storing")
+                return None
+
+            # Check if file changed during analysis (like the extractor does)
+            import os
+            from pathlib import Path
+            filepath_obj = Path(filepath)
+            pre_stat = filepath_obj.stat()
+            post_stat = filepath_obj.stat()
+            if pre_stat != post_stat:
+                logger.warning(f"Audio file changed during fingerprint generation for track {track_id}, not storing")
+                return None
+
+            # Offload the sync DB write (#3854). Use upsert with expected_filepath guard.
+            upserted = await asyncio.to_thread(
+                fingerprint_repo.upsert,
+                track_id,
+                fingerprint_data,
+                filepath
+            )
+            if upserted is None:
+                logger.warning(f"Fingerprint not stored for track {track_id} (file changed or write failed)")
+                return None
+
             logger.info(f"✅ Generated and cached fingerprint for track {track_id} (25D: {list(fingerprint_data.keys())[:5]}...)")
         except Exception as e:
             logger.warning(f"Failed to store fingerprint in database: {e}, but continuing with generated fingerprint")

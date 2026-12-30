@@ -164,4 +164,47 @@ __all__ = [
     "BAND_RANGES_HZ",
     "centroid_to_hz",
     "rolloff_to_hz",
+    "prepare_fingerprint_for_storage",
 ]
+
+
+from ...__version__ import FINGERPRINT_ALGORITHM_VERSION
+
+
+def prepare_fingerprint_for_storage(
+    fingerprint: dict[str, Any],
+) -> dict[str, Any] | None:
+    """
+    Prepare a fingerprint for database storage.
+
+    Strips non-dimension keys, validates completeness (all 25 dimensions),
+    and stamps the algorithm version.
+
+    Args:
+        fingerprint: Raw fingerprint dictionary from the analyzer
+
+    Returns:
+        Cleaned fingerprint dictionary with only the 25 dimensions + version,
+        or None if the fingerprint is incomplete/missing dimensions.
+
+    This is the single shared preparation step used by both:
+    - FingerprintExtractor.extract_and_store (batch library scan)
+    - FingerprintGenerator.get_or_generate (on-demand queue)
+    - FingerprintService._save_to_database (player path)
+    """
+    # Keep only the 25 known dimensions
+    stored = {k: v for k, v in fingerprint.items() if k in DIMENSION_NAMES}
+
+    # Reject incomplete vectors - a fingerprint must have all 25 dimensions
+    if len(stored) < len(DIMENSION_NAMES):
+        from ...utils.logging import warning
+        warning(
+            f"Fingerprint incomplete: {len(stored)}/{len(DIMENSION_NAMES)} dimensions. "
+            f"Missing: {set(DIMENSION_NAMES) - set(stored.keys())}. "
+            f"Skipping storage."
+        )
+        return None
+
+    # Stamp the algorithm version for cache invalidation (#5697)
+    stored['fingerprint_version'] = FINGERPRINT_ALGORITHM_VERSION
+    return stored

@@ -9,6 +9,7 @@
 import { APIRequestError } from '@/utils/apiRequest';
 import { isAbortError, toError } from '@/utils/errorGuards';
 import type { HttpStatusError } from '@/utils/httpError';
+import { isApiError } from '@/types/api';
 
 /**
  * "The backend is briefly unavailable", not "this request is wrong": transport
@@ -45,7 +46,7 @@ function isRetryableStatus(status: number): boolean {
  * Only an error that did not come through apiRequest — and so has no status —
  * falls back to message wording, restricted to transport-failure words.
  */
-export function isRetryableError(error: Error): boolean {
+export function isRetryableError(error: unknown): boolean {
   // A cancelled request (unmount, supersession) is never worth repeating (#5653).
   if (isAbortError(error)) return false;
   if (error instanceof APIRequestError) {
@@ -58,8 +59,12 @@ export function isRetryableError(error: Error): boolean {
   if (typeof status === 'number') {
     return isRetryableStatus(status);
   }
+  // Handle ApiError shape (plain object with status and message)
+  if (isApiError(error)) {
+    return isRetryableStatus(error.status);
+  }
 
-  const message = error.message.toLowerCase();
+  const message = String(error).toLowerCase();
   return ['network', 'timeout', 'timed out', 'connection', 'econnrefused', 'failed to fetch']
     .some((pattern) => message.includes(pattern));
 }

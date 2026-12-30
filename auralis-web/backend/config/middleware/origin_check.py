@@ -59,8 +59,8 @@ class OriginCheckMiddleware(BaseHTTPMiddleware):
     this just brings `OriginCheckMiddleware` in line with that existing
     convention instead of inventing a new one.
 
-    #6158: a few GET routes are not safe either (the mastering-recommendation
-    analysis, the fingerprint enqueue, lyrics persistence), and a hostile page
+    #6158: a few GET routes are not safe either (the fingerprint enqueue,
+    lyrics persistence), and a hostile page
     can fire any GET blind with `<img src>` or a no-cors fetch. A GET under
     /api is therefore refused when the browser marks it `Sec-Fetch-Site:
     cross-site` or `same-site` (a page on another port counts) and neither its

@@ -24,7 +24,6 @@ export interface Album {
   id: number;
   title: string;
   artist: string;
-  artist_name?: string;
   year?: number;
   genre?: string;
   track_count: number;
@@ -50,7 +49,6 @@ const fetchAlbum = async (albumId: number, signal: AbortSignal): Promise<Album> 
     id: data.album_id,
     title: data.album_title,
     artist: data.artist ?? UNKNOWN_ARTIST_LABEL,
-    artist_name: data.artist ?? UNKNOWN_ARTIST_LABEL,
     year: data.year ?? undefined,
     // #5170: genre is derived server-side (the modal genre of the tracks; Album has no column).
     genre: data.genre ?? undefined,

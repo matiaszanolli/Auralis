@@ -1443,7 +1443,7 @@ describe('player_state does not overwrite what the playing session owns (#5898)'
   it('adopts the snapshot on a cold start (no local track)', () => {
     renderHook(() => usePlayerStateSync(), { wrapper: makeWrapper(store) });
 
-    firePlayerState({ volume: 64, is_muted: true });
+    firePlayerState({ volume: 64, is_muted: true, seq: 1 });
 
     expect(store.getState().player.volume).toBe(64);
     expect(store.getState().player.isMuted).toBe(true);

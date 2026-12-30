@@ -63,8 +63,8 @@ export function useStreamSubscriptions(deps: StreamSubscriptionDeps) {
 
   /**
    * True when a terminal frame's epoch names a stream the client has already
-   * moved past (#5861). Older backends send no epoch — keep the frame (the
-   * pre-fix behavior) rather than dropping every terminal message.
+   * moved past (#5861). The backend now always sends an epoch; the check is a
+   * safety net for malformed frames.
    */
   const isSupersededEpoch = (frameEpoch: number | undefined): boolean => {
     const current = bufferEpochRef.current;

@@ -26,7 +26,7 @@ from auralis.analysis.fingerprint.audio_fingerprint_analyzer import (
     AudioFingerprintAnalyzer,
 )
 from auralis.analysis.fingerprint.fingerprint_storage import FingerprintStorage
-from auralis.analysis.fingerprint.schema import DIMENSION_NAMES, band_pct_valid
+from auralis.analysis.fingerprint.schema import DIMENSION_NAMES, band_pct_valid, prepare_fingerprint_for_storage
 from auralis.analysis.fingerprint.windowed_compute import compute_windowed_fingerprint
 from auralis.io.formats import FFMPEG_FORMATS
 from auralis.library.constants import SQLITE_BUSY_TIMEOUT_MS, SQLITE_CONNECT_TIMEOUT_S
@@ -282,8 +282,13 @@ class FingerprintService:
                 # Track not in library yet; nothing to associate the fingerprint with.
                 return False
 
-            fp_data = {key: fingerprint[key] for key in _FP_KEYS if key in fingerprint}
-            return self._fingerprint_repo.upsert(track_id, fp_data) is not None
+            # Prepare fingerprint for storage (completeness check, strip metadata, stamp version)
+            fp_data = prepare_fingerprint_for_storage(fingerprint)
+            if fp_data is None:
+                logger.debug(f"Fingerprint incomplete for {filepath}, not storing")
+                return False
+
+            return self._fingerprint_repo.upsert(track_id, fp_data, filepath) is not None
 
         except Exception as e:
             logger.debug(f"Database save failed: {e}")

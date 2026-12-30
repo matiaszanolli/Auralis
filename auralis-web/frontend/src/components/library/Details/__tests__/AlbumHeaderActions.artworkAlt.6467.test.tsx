@@ -10,7 +10,7 @@ import { AlbumHeaderActions } from '../AlbumHeaderActions';
 const album = {
   id: 42,
   title: 'Oktubre',
-  artist_name: 'Patricio Rey',
+  artist: 'Patricio Rey',
   year: 1986,
   track_count: 8,
   total_duration: 2400,

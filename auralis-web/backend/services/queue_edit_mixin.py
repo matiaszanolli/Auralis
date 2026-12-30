@@ -128,8 +128,27 @@ class QueueEditMixin(QueueServiceBase):
             tracks_db = self.library_database.tracks
 
             def resolve() -> list[dict[str, Any]]:
-                # Sequential inside one worker thread: order is the request's
-                # order by construction, unlike N concurrent to_thread calls.
+                # Single batched query via get_by_ids when available,
+                # preserving caller-supplied order (including duplicates)
+                # and skipping missing IDs. Previously this path called
+                # get_by_id once per requested ID — each opening its own
+                # session and eager-loading relationships — so bulk adds
+                # were O(N) in DB round-trips (~28x slower than batched).
+                if hasattr(tracks_db, 'get_by_ids'):
+                    # TrackRepository.get_by_ids returns dict[int, Track]
+                    # keyed by track id — iterating it yields ints, not Track
+                    # objects (see queue_set_mixin.py:#3554 batched-path
+                    # regression).
+                    by_id = tracks_db.get_by_ids(track_ids) or {}
+                    # Preserve caller-supplied order, keep duplicates,
+                    # drop unknown ids.
+                    found = []
+                    for track_id in track_ids:
+                        if track_id in by_id:
+                            track = by_id[track_id]
+                            found.append({'id': track.id, 'filepath': track.filepath})
+                    return found
+                # Fallback for repositories without a batched lookup.
                 found = []
                 for track_id in track_ids:
                     track = tracks_db.get_by_id(track_id)
