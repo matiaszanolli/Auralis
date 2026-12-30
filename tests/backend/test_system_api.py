@@ -787,6 +787,7 @@ class TestWebSocketPlayback:
 
         import routers.system as system_module
 
+        first_started = threading.Event()
         lock_reacquired = threading.Event()
         stream_audio_calls: list[int] = []
 
@@ -796,6 +797,11 @@ class TestWebSocketPlayback:
             start_position, ws_id,
         ):
             stream_audio_calls.append(track_id)
+            if track_id == 2:
+                # Only the first stream must be cancelled. Let the replacement
+                # finish before socket teardown so it cannot signal a false pass.
+                return
+            first_started.set()
             try:
                 await asyncio.sleep(1000)
             except asyncio.CancelledError:
@@ -831,8 +837,7 @@ class TestWebSocketPlayback:
                     },
                 }))
                 # Let the first task actually start before cancelling it.
-                import time as time_module
-                time_module.sleep(0.05)
+                assert first_started.wait(timeout=2.0)
 
                 websocket.send_text(json.dumps({
                     "type": "play_enhanced",

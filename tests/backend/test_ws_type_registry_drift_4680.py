@@ -66,6 +66,10 @@ def _backend_emitted() -> dict[str, set[str]]:
         for node in ast.walk(tree):
             literals: list[str] = []
             if isinstance(node, ast.Dict):
+                # Binary download schemas are OpenAPI descriptors, not WebSocket frames.
+                if len(node.keys) == 2 and all(isinstance(item, ast.Constant) for item in [*node.keys, *node.values]):
+                    if ast.literal_eval(node) == {"type": "string", "format": "binary"}:
+                        continue
                 for key, value in zip(node.keys, node.values):
                     if (
                         isinstance(key, ast.Constant)

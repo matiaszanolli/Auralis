@@ -82,11 +82,11 @@ class TestJobPool:
         assert executors.get_job_executor() is None
 
     def test_every_job_dsp_call_is_submitted_to_the_job_pool(self):
-        """WIRING: all three processor.process sites in execute_job."""
+        """WIRING: both reference and adaptive processing use the job pool."""
         source = inspect.getsource(job_execution)
         assert "asyncio.to_thread(processor.process" not in source
         # run_job_dsp (#5978) submits to the job pool via run_in_job_executor.
-        assert source.count("run_job_dsp(timeout, processor.process") == 3
+        assert source.count("processor.process") == source.count("run_job_dsp(timeout, processor.process") == 2
 
 
 def _hung_processor(preset: str | None = "adaptive") -> Mock:
