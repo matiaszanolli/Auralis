@@ -11,10 +11,13 @@ payload that arrives can be compared with the file sample for sample.
 """
 
 import json
+from typing import Any
 
 import numpy as np
 import pytest
 import soundfile as sf
+from fastapi import WebSocket
+from fastapi.testclient import TestClient
 
 SAMPLE_RATE = 8000
 SECONDS = 20  # more than one 15 s chunk, so the chunk boundary is crossed
@@ -61,7 +64,7 @@ def _stream(client, command: str, data: dict, terminal: set[str], max_frames: in
     return messages, np.frombuffer(bytes(payload), dtype="<f4")
 
 
-def _types(messages):
+def _types(messages: list[dict[str, Any]]) -> list[str]:
     return [m["type"] for m in messages]
 
 
@@ -109,8 +112,14 @@ def test_an_unknown_track_gets_an_error_not_a_hang(client):
     assert pcm.size == 0
 
 
-def test_enhanced_stream_delivers_the_whole_track_through_the_real_processor(client, indexed_track):
-    """Real ChunkedAudioProcessor and DSP over /ws: the delivered sample count equals the source's."""
+@pytest.mark.parametrize("enabled", [True, False])
+def test_enhanced_stream_delivers_the_whole_track_through_the_real_processor(
+    client: TestClient, indexed_track: tuple[Any, int], monkeypatch: pytest.MonkeyPatch, enabled: bool,
+) -> None:
+    """Forced playback must bypass both the command and per-chunk gates (#6849)."""
+    from main import globals_dict
+
+    monkeypatch.setitem(globals_dict["enhancement_settings"], "enabled", enabled)
     track, frames = indexed_track
 
     messages, pcm = _stream(
@@ -123,10 +132,46 @@ def test_enhanced_stream_delivers_the_whole_track_through_the_real_processor(cli
 
     assert "audio_stream_error" not in _types(messages), messages
     assert _types(messages)[-1] == "audio_stream_end"
-    assert messages[-1]["data"].get("reason") in (None, "completed"), messages[-1]
+    assert messages[-1]["data"]["reason"] == "completed"
     assert pcm.size == frames * 2, f"delivered {pcm.size // 2} frames of {frames}"
     assert np.all(np.isfinite(pcm))
     assert float(np.max(np.abs(pcm))) <= 1.0 + 1e-6
+
+
+@pytest.mark.parametrize("command", ["play_enhanced", "seek"])
+def test_disabling_enhancement_after_first_chunk_stops_delivery(
+    client: TestClient, indexed_track: tuple[Any, int], monkeypatch: pytest.MonkeyPatch, command: str,
+) -> None:
+    """Flip the live flag at the send boundary, before the pump can consume its lookahead (#6849)."""
+    from core.audio_stream_controller import AudioStreamController
+    from main import globals_dict
+
+    track, frames = indexed_track
+    settings = globals_dict["enhancement_settings"]
+    monkeypatch.setitem(settings, "enabled", True)
+    send = AudioStreamController._stream_processed_chunk
+    delivered: list[int] = []
+
+    async def disable_after_send(
+        self: AudioStreamController, pcm_samples: np.ndarray[Any, Any], chunk_index: int,
+        processor: Any, websocket: WebSocket,
+    ) -> bool:
+        sent = await send(self, pcm_samples, chunk_index, processor, websocket)
+        if sent:
+            delivered.append(chunk_index)
+            settings["enabled"] = False
+        return bool(sent)
+
+    monkeypatch.setattr(AudioStreamController, "_stream_processed_chunk", disable_after_send)
+    data = {"track_id": track.id, "preset": "adaptive", "intensity": 1.0}
+    if command == "seek":
+        data["position"] = 0.0
+    messages, pcm = _stream(client, command, data, {"audio_stream_end", "audio_stream_error", "error"}, 2000)
+
+    assert delivered == [0]
+    assert 0 < pcm.size < frames * 2
+    assert messages[-1]["type"] == "audio_stream_end"
+    assert messages[-1]["data"]["reason"] == "stopped"
 
 
 @pytest.fixture

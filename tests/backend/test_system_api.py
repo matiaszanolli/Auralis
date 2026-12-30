@@ -26,6 +26,7 @@ from pathlib import Path
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
+from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 # Add backend to path
@@ -639,6 +640,22 @@ class TestWebSocketPlayback:
                 stored={"enabled": False, "preset": self._EXTRA_PRESET, "intensity": 1.0},
             )
         assert resolved["preset"] == "adaptive"
+
+    def test_transport_reports_update_player_status(self, client: TestClient) -> None:
+        """The fallback replies identically but never updates the shared player state (#6850)."""
+        with client.websocket_connect("/ws") as websocket:
+            # Establish playing first so a no-op pause cannot pass against the idle default.
+            for command, event, playing in (
+                ("resume", "playback_resumed", True),
+                ("pause", "playback_paused", False),
+                ("resume", "playback_resumed", True),
+                ("pause", "playback_paused", False),
+            ):
+                websocket.send_json({"type": command})
+                _recv_until_type(websocket, event)
+                status = client.get("/api/player/status")
+                assert status.status_code == 200, status.text
+                assert status.json()["is_playing"] is playing, command
 
     def test_pause_playback(self, client):
         """Test pause message"""
