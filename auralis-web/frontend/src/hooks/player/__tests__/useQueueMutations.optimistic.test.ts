@@ -44,7 +44,7 @@ const setup = (rest: Partial<Record<'post' | 'put' | 'delete', RequestFn>>) => {
   store.dispatch(reduxSetQueue(seed));
 
   vi.spyOn(useRestAPIModule, 'useRestAPI').mockReturnValue({
-    get: vi.fn(),
+    get: vi.fn().mockResolvedValue({ revision: 'v1', tracks: seed }),
     post: vi.fn().mockImplementation(rest.post ?? (() => Promise.resolve({}))),
     put: vi.fn().mockImplementation(rest.put ?? (() => Promise.resolve({}))),
     patch: vi.fn(),

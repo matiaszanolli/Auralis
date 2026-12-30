@@ -48,6 +48,7 @@ class AddTrackRequest(BaseModel):
 
 class ReorderTrackRequest(BaseModel):
     """Request model for reordering a track within a playlist (#4658)."""
+    expected_track_ids: TrackIdList
     from_index: QueueIndex
     to_index: QueueIndex
 

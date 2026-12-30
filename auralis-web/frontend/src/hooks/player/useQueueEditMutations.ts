@@ -21,7 +21,7 @@ import type { AppDispatch } from '@/store';
 import type { QueueMutationRunner } from './queueMutationRunner';
 
 export function useQueueEditMutations({ runMutation, snapshot }: QueueMutationRunner) {
-  const { post, put, delete: apiDelete } = useRestAPI();
+  const { get, post, put, delete: apiDelete } = useRestAPI();
   const dispatch = useDispatch<AppDispatch>();
 
   /** Every edit rolls back the same way: restore the tracks and the current index. */
@@ -66,32 +66,47 @@ export function useQueueEditMutations({ runMutation, snapshot }: QueueMutationRu
     [post, dispatch, runEdit]
   );
 
+  const runIndexedEdit = useCallback(
+    (apply: () => void, send: (revision: string) => Promise<unknown>, code: string) => {
+      const expected = snapshot().tracks;
+      return runEdit(apply, async () => {
+        const current = await get<{ revision: string; tracks: { id: number }[] }>('/api/player/queue');
+        if (!current.revision || current.tracks.length !== expected.length ||
+            expected.some((track, index) => track.id !== current.tracks[index].id)) {
+          throw new Error('Queue changed. Refresh before editing.');
+        }
+        return send(current.revision);
+      }, code);
+    },
+    [get, runEdit, snapshot]
+  );
+
   const removeTrack = useCallback(
     (index: number): Promise<void> =>
-      runEdit(
+      runIndexedEdit(
         () => dispatch(reduxRemoveTrack(index)),
-        () => apiDelete(`/api/player/queue/${index}`),
+        revision => apiDelete(`/api/player/queue/${index}?revision=${encodeURIComponent(revision)}`),
         'REMOVE_TRACK_ERROR'
       ),
-    [apiDelete, dispatch, runEdit]
+    [apiDelete, dispatch, runIndexedEdit]
   );
 
   const reorderTrack = useCallback(
     (fromIndex: number, toIndex: number): Promise<void> =>
-      runEdit(
+      runIndexedEdit(
         () => dispatch(reduxReorderTrack({ fromIndex, toIndex })),
         // /queue/move takes MoveQueueTrackRequest {from_index, to_index} - a single-item move.
         // /queue/reorder takes {new_order: int[]} (reorderQueue below); sending this payload
         // there 422'd before the handler ever ran (#4854).
-        () => put('/api/player/queue/move', { from_index: fromIndex, to_index: toIndex }),
+        revision => put('/api/player/queue/move', { from_index: fromIndex, to_index: toIndex }, { revision }),
         'REORDER_ERROR'
       ),
-    [put, dispatch, runEdit]
+    [put, dispatch, runIndexedEdit]
   );
 
   const reorderQueue = useCallback(
     (newOrder: number[]): Promise<void> =>
-      runEdit(
+      runIndexedEdit(
         () => {
           const { tracks: previous, currentIndex: previousIndex } = snapshot();
           // `newOrder` is a permutation of indices; mirror the backend's
@@ -103,15 +118,14 @@ export function useQueueEditMutations({ runMutation, snapshot }: QueueMutationRu
 
           // The backend keeps the current pointer on the same *track*
           // (queue_manager.reorder_tracks, #2159) rather than the same index.
-          const currentId = previous[previousIndex]?.id;
           dispatch(reduxSetQueue(reordered));
-          const nextIndex = currentId === undefined ? 0 : reordered.findIndex((t) => t.id === currentId);
+          const nextIndex = newOrder.indexOf(previousIndex);
           dispatch(reduxSetCurrentIndex(nextIndex >= 0 ? nextIndex : 0));
         },
-        () => put('/api/player/queue/reorder', { new_order: newOrder }),
+        revision => put('/api/player/queue/reorder', { new_order: newOrder }, { revision }),
         'REORDER_QUEUE_ERROR'
       ),
-    [put, dispatch, runEdit, snapshot]
+    [put, dispatch, runIndexedEdit, snapshot]
   );
 
   const clearQueue = useCallback(

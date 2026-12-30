@@ -328,6 +328,7 @@ describe('usePlaybackQueue', () => {
 
     vi.spyOn(useRestAPIModule, 'useRestAPI').mockReturnValue({
       get: vi.fn().mockResolvedValue({
+        revision: 'v1',
         tracks: mockTracks,
         current_index: 0,
         shuffle_enabled: false,
@@ -353,7 +354,7 @@ describe('usePlaybackQueue', () => {
       await result.current.removeTrack(1);
     });
 
-    expect(mockDelete).toHaveBeenCalledWith('/api/player/queue/1');
+    expect(mockDelete).toHaveBeenCalledWith('/api/player/queue/1?revision=v1');
   });
 
   // =========================================================================
@@ -365,6 +366,7 @@ describe('usePlaybackQueue', () => {
 
     vi.spyOn(useRestAPIModule, 'useRestAPI').mockReturnValue({
       get: vi.fn().mockResolvedValue({
+        revision: 'v1',
         tracks: mockTracks,
         current_index: 0,
         shuffle_enabled: false,
@@ -396,7 +398,7 @@ describe('usePlaybackQueue', () => {
     expect(mockPut).toHaveBeenCalledWith('/api/player/queue/move', {
       from_index: 0,
       to_index: 2,
-    });
+    }, { revision: 'v1' });
   });
 
   it('should reorder entire queue by new order', async () => {
@@ -404,6 +406,7 @@ describe('usePlaybackQueue', () => {
 
     vi.spyOn(useRestAPIModule, 'useRestAPI').mockReturnValue({
       get: vi.fn().mockResolvedValue({
+        revision: 'v1',
         tracks: mockTracks,
         current_index: 0,
         shuffle_enabled: false,
@@ -426,12 +429,12 @@ describe('usePlaybackQueue', () => {
     });
 
     await act(async () => {
-      await result.current.reorderQueue([3, 1, 2]);
+      await result.current.reorderQueue([2, 0, 1]);
     });
 
     expect(mockPut).toHaveBeenCalledWith('/api/player/queue/reorder', {
-      new_order: [3, 1, 2],
-    });
+      new_order: [2, 0, 1],
+    }, { revision: 'v1' });
   });
 
   // =========================================================================

@@ -20,6 +20,7 @@ class ShuffleMixin:
     _lock: "threading.RLock"
     _pre_shuffle_tracks: list[dict[str, Any]] | None
     _pre_shuffle_index: int
+    _order_version: int
 
     # Provided by QueueManager itself; shared with QueueNavigationMixin's host.
     _get_current_track_unlocked: "Callable[[], dict[str, Any] | None]"
@@ -33,6 +34,7 @@ class ShuffleMixin:
         mutation. Declining to restore (unshuffle() returns False once the
         snapshot is None) is safer than resurrecting/dropping tracks.
         """
+        self._order_version += 1
         self._pre_shuffle_tracks = None
         self._pre_shuffle_index = -1
 
@@ -42,15 +44,8 @@ class ShuffleMixin:
             if len(self.tracks) <= 1:
                 return
 
-            # Snapshot the original order so unshuffle() can restore it.
-            # #5315: only on the not-shuffled -> shuffled transition. A
-            # second shuffle() call while a snapshot is already held would
-            # otherwise re-snapshot the *current* (already-shuffled) order,
-            # permanently losing the true original — unshuffle() would then
-            # restore the wrong order. `_pre_shuffle_tracks is None` is
-            # exactly "no snapshot held", which _invalidate_shuffle_snapshot_
-            # unlocked() (called by every queue-shape mutator) also resets to,
-            # so a mutation-then-reshuffle still re-snapshots correctly.
+            # Keep the first snapshot across repeated shuffles. A list edit
+            # invalidates it, allowing the next shuffle to snapshot again (#5315).
             if self._pre_shuffle_tracks is None:
                 self._pre_shuffle_tracks = list(self.tracks)
                 self._pre_shuffle_index = self.current_index
@@ -59,6 +54,7 @@ class ShuffleMixin:
 
             # Shuffle all tracks
             random.shuffle(self.tracks)
+            self._order_version += 1
 
             # Move the current track to the front, found by identity not 'id': set_queue entries
             # are {'filepath': ...} with no id, so the id lookup never matched (#5564).
@@ -78,6 +74,7 @@ class ShuffleMixin:
             current_track = self._get_current_track_unlocked()
 
             self.tracks = self._pre_shuffle_tracks
+            self._order_version += 1
             self.current_index = self._pre_shuffle_index
 
             # If the current track moved, find it in the restored order (by identity, #5564)

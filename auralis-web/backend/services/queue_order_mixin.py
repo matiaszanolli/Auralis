@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 class QueueOrderMixin(QueueServiceBase):
     """Operations that change queue order without adding or removing entries."""
 
-    async def reorder_queue(self, new_order: list[int]) -> dict[str, Any]:
+    async def reorder_queue(self, new_order: list[int], revision: str | None = None) -> dict[str, Any]:
         """
         Reorder the playback queue.
 
@@ -56,7 +56,7 @@ class QueueOrderMixin(QueueServiceBase):
 
             async with self._queue_mutation():
                 # Reorder queue
-                success = queue_manager.reorder_tracks(new_order)
+                success = queue_manager.reorder_tracks(new_order, revision)
                 if not success:
                     raise OperationFailed("Failed to reorder queue")
 
@@ -79,7 +79,7 @@ class QueueOrderMixin(QueueServiceBase):
             logger.error(f"Failed to reorder queue: {e}")
             raise
 
-    async def move_track_in_queue(self, from_index: int, to_index: int) -> dict[str, Any]:
+    async def move_track_in_queue(self, from_index: int, to_index: int, revision: str | None = None) -> dict[str, Any]:
         """
         Move a track within the queue (drag-and-drop).
 
@@ -111,7 +111,7 @@ class QueueOrderMixin(QueueServiceBase):
                 # preserved by identity and no stale current_index is
                 # reapplied (#4776).
                 success = await asyncio.to_thread(
-                    queue_manager.move_track, from_index, to_index
+                    queue_manager.move_track, from_index, to_index, revision
                 )
                 if not success:
                     raise OperationFailed("Failed to move track")

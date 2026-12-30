@@ -156,6 +156,7 @@ class VolumeResponse(BaseModel):
 
 class QueueInfoResponse(BaseModel):
     """Response for GET /api/player/queue."""
+    revision: str | None = None
     # tracks/current_track are canonical TrackInfo (#4374): queue_service
     # enriches the engine queue's filepath-only entries into full TrackInfo
     # before returning, so the schema is real rather than `Any`.

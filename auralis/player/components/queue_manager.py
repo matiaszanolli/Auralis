@@ -9,11 +9,16 @@ Track queue management for audio playback
 """
 
 import threading
+from uuid import uuid4
 from typing import Any
 
 from .queue_navigation import QueueNavigationMixin
 from .queue_selection import QueueSelectionMixin
 from .queue_shuffle import ShuffleMixin
+
+
+class StaleQueueRevision(Exception):
+    """The list behind the requested indices has changed."""
 
 
 class QueueManager(QueueNavigationMixin, QueueSelectionMixin, ShuffleMixin):
@@ -26,8 +31,17 @@ class QueueManager(QueueNavigationMixin, QueueSelectionMixin, ShuffleMixin):
         self.shuffle_enabled = False
         self.repeat_enabled = False
         self._lock = threading.RLock()
+        self._queue_id = uuid4().hex
+        self._order_version = 0
         self._pre_shuffle_tracks: list[dict[str, Any]] | None = None
         self._pre_shuffle_index: int = -1
+
+    def _revision_unlocked(self) -> str:
+        return f"{self._queue_id}-{self._order_version}"
+
+    def _check_revision_unlocked(self, revision: str | None) -> None:
+        if revision is not None and revision != self._revision_unlocked():
+            raise StaleQueueRevision("Queue changed, refresh before editing")
 
     def add_track(self, track_info: dict[str, Any]) -> None:
         """Add a track to the queue"""
@@ -113,42 +127,22 @@ class QueueManager(QueueNavigationMixin, QueueSelectionMixin, ShuffleMixin):
         with self._lock:
             return self._remove_track_unlocked(index)
 
-    def remove_if_index_matches_current(self, index: int) -> tuple[bool, bool]:
-        """
-        Atomically check whether `index` is the current track and remove it (#5360).
+    def remove_if_index_matches_current(self, index: int, revision: str | None = None) -> tuple[bool, bool]:
+        """Return (removed, was_current) for one occurrence in the supplied revision.
 
-        Closes the TOCTOU gap between reading `current_index == index` and
-        calling `remove_track(index)` as two separate lock acquisitions —
-        auto-advance, next/previous, or a second concurrent remove could
-        move `current_index` in that gap, producing a stale "was current"
-        determination for the #2403 reload/stop follow-up (which relies on
-        knowing whether the just-removed track was the one playing). Same
-        single-acquisition shape as `advance_if_next_matches()`.
-
-        Args:
-            index: Index of the track to remove.
-
-        Returns:
-            (removed, was_current): `removed` is True if the track was
-            removed (index was valid at the instant of removal); `was_current`
-            is True if that track was the current track at that same instant.
+        Keep the playback check and removal together so auto-advance cannot
+        change which track needs reloading between those steps (#5360).
         """
         with self._lock:
+            self._check_revision_unlocked(revision)
             was_current = (index == self.current_index)
             removed = self._remove_track_unlocked(index)
             return removed, was_current
 
-    def reorder_tracks(self, new_order: list[int]) -> bool:
-        """
-        Reorder tracks according to new index order
-
-        Args:
-            new_order: List of indices representing new order
-
-        Returns:
-            True if reordering was successful, False otherwise
-        """
+    def reorder_tracks(self, new_order: list[int], revision: str | None = None) -> bool:
+        """Apply a permutation to the supplied revision while preserving the playing item."""
         with self._lock:
+            self._check_revision_unlocked(revision)
             if len(new_order) != len(self.tracks):
                 return False
 
@@ -174,9 +168,10 @@ class QueueManager(QueueNavigationMixin, QueueSelectionMixin, ShuffleMixin):
 
             return True
 
-    def move_track(self, from_index: int, to_index: int) -> bool:
+    def move_track(self, from_index: int, to_index: int, revision: str | None = None) -> bool:
         """Move one queue item atomically while preserving the current item."""
         with self._lock:
+            self._check_revision_unlocked(revision)
             queue_size = len(self.tracks)
             if not (0 <= from_index < queue_size and 0 <= to_index < queue_size):
                 return False
@@ -193,12 +188,7 @@ class QueueManager(QueueNavigationMixin, QueueSelectionMixin, ShuffleMixin):
             return True
 
     def get_queue(self) -> list[dict[str, Any]]:
-        """
-        Get the entire queue
-
-        Returns:
-            List of track info dictionaries
-        """
+        """Snapshot the ordered entries under the queue lock."""
         with self._lock:
             return self.tracks.copy()
 
@@ -225,6 +215,7 @@ class QueueManager(QueueNavigationMixin, QueueSelectionMixin, ShuffleMixin):
             current = tracks_copy[idx] if 0 <= idx < len(tracks_copy) else None
             return {
                 'tracks': tracks_copy,
+                'revision': self._revision_unlocked(),
                 'current_index': idx,
                 'current_track': current,
                 'track_count': len(tracks_copy),

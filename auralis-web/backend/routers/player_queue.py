@@ -12,7 +12,8 @@ registers them.
 import asyncio
 from typing import Annotated, Any
 
-from fastapi import Depends, Path
+from fastapi import Depends, HTTPException, Path, Query
+from auralis.player.components.queue_manager import StaleQueueRevision
 
 from services import QueueService, ServiceUnavailable
 from services.errors import ServiceError
@@ -61,11 +62,14 @@ async def set_queue(
 @with_error_handling("remove from queue")
 async def remove_from_queue(
     index: Annotated[int, Path(ge=0)],
+    revision: Annotated[str, Query(min_length=1, max_length=64)],
     service: QueueService = Depends(_get_queue_service),
 ) -> dict[str, Any]:
     """Remove track from queue at specified index."""
     try:
-        return await service.remove_track_from_queue(index)
+        return await service.remove_track_from_queue(index, revision)
+    except StaleQueueRevision as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except ServiceError as e:
         raise_for_service_error(e, "remove from queue")
 
@@ -73,11 +77,14 @@ async def remove_from_queue(
 @with_error_handling("reorder queue")
 async def reorder_queue(
     request: ReorderQueueRequest,
+    revision: Annotated[str, Query(min_length=1, max_length=64)],
     service: QueueService = Depends(_get_queue_service),
 ) -> dict[str, Any]:
     """Reorder the playback queue."""
     try:
-        return await service.reorder_queue(request.new_order)
+        return await service.reorder_queue(request.new_order, revision)
+    except StaleQueueRevision as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except ServiceError as e:
         raise_for_service_error(e, "reorder queue")
 
@@ -122,11 +129,14 @@ async def add_tracks_to_queue(
 @with_error_handling("move track")
 async def move_queue_track(
     request: MoveQueueTrackRequest,
+    revision: Annotated[str, Query(min_length=1, max_length=64)],
     service: QueueService = Depends(_get_queue_service),
 ) -> dict[str, Any]:
     """Move a track within the queue (for drag-and-drop)."""
     try:
-        return await service.move_track_in_queue(request.from_index, request.to_index)
+        return await service.move_track_in_queue(request.from_index, request.to_index, revision)
+    except StaleQueueRevision as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except ServiceError as e:
         raise_for_service_error(e, "move track")
 

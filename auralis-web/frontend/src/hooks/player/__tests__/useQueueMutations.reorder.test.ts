@@ -41,15 +41,17 @@ const track = (id: number): Track => ({
 const seed = [track(1), track(2), track(3)];
 
 let store: ReturnType<typeof configureStore>;
+let get: ReturnType<typeof vi.fn>;
 let put: ReturnType<typeof vi.fn>;
 
 const setup = (putImpl?: () => Promise<unknown>) => {
   store = configureStore({ reducer: { queue: queueReducer } });
   store.dispatch(reduxSetQueue(seed));
+  get = vi.fn().mockResolvedValue({ revision: 'v1', tracks: seed });
   put = vi.fn().mockImplementation(putImpl ?? (() => Promise.resolve({})));
 
   vi.spyOn(useRestAPIModule, 'useRestAPI').mockReturnValue({
-    get: vi.fn(),
+    get,
     post: vi.fn().mockResolvedValue({}),
     put,
     patch: vi.fn(),
@@ -79,7 +81,7 @@ describe('reorderTrack route (#4854)', () => {
     expect(put).toHaveBeenCalledWith('/api/player/queue/move', {
       from_index: 0,
       to_index: 2,
-    });
+    }, { revision: 'v1' });
   });
 
   it('never sends {from_index,to_index} to /queue/reorder', async () => {
@@ -130,7 +132,7 @@ describe('reorderQueue route (the sibling that was already correct)', () => {
 
     expect(put).toHaveBeenCalledWith('/api/player/queue/reorder', {
       new_order: [2, 0, 1],
-    });
+    }, { revision: 'v1' });
   });
 
   it('never sends new_order to /queue/move', async () => {
@@ -144,11 +146,24 @@ describe('reorderQueue route (the sibling that was already correct)', () => {
     expect(route).not.toBe('/api/player/queue/move');
   });
 
+  it('rolls back without sending a move when the server order differs', async () => {
+    const { result } = setup();
+    get.mockResolvedValue({ revision: 'changed', tracks: [track(3), track(1), track(2)] });
+    await act(async () => {
+      await expect(result.current.reorderTrack(0, 1)).rejects.toBeDefined();
+    });
+    expect(put).not.toHaveBeenCalled();
+    expect(ids()).toEqual([1, 2, 3]);
+  });
+
   it('the two mutations use different routes', async () => {
     const { result } = setup();
 
     await act(async () => {
       await result.current.reorderTrack(0, 1);
+      get.mockResolvedValue({
+        revision: 'v2', tracks: [track(2), track(1), track(3)],
+      });
       await result.current.reorderQueue([2, 0, 1]);
     });
 

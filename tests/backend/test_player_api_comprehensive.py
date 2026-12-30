@@ -342,7 +342,7 @@ class TestRemoveFromQueue:
 
     def test_remove_from_queue_invalid_index(self, client):
         """Test removing with invalid index"""
-        response = client.delete("/api/player/queue/999")
+        response = client.delete("/api/player/queue/999", params={"revision": "unused"})
 
         assert response.status_code == 400
         assert response.json()["detail"] == "Invalid index: 999"
@@ -355,7 +355,7 @@ class TestRemoveFromQueue:
 
     def test_remove_from_queue_accepts_delete_only(self, client):
         """Test that queue remove only accepts DELETE"""
-        response = client.get("/api/player/queue/0")
+        response = client.get("/api/player/queue/0", params={"revision": "unused"})
         assert response.status_code == 405
 
 
@@ -364,7 +364,7 @@ class TestReorderQueue:
 
     def test_reorder_queue_missing_parameters(self, client):
         """Test reordering without parameters"""
-        response = client.put("/api/player/queue/reorder", json={})
+        response = client.put("/api/player/queue/reorder", params={"revision": "unused"}, json={})
 
         assert response.status_code in [400, 422]
 
@@ -372,7 +372,7 @@ class TestReorderQueue:
         """Test reordering with valid indices"""
         client.headers["origin"] = "http://localhost:8765"
         response = client.put(
-            "/api/player/queue/reorder",
+            "/api/player/queue/reorder", params={"revision": "unused"},
             json={"from_index": 0, "to_index": 2}
         )
 
@@ -383,7 +383,7 @@ class TestReorderQueue:
 
     def test_reorder_queue_accepts_put_only(self, client):
         """Test that reorder only accepts PUT"""
-        response = client.post("/api/player/queue/reorder")
+        response = client.post("/api/player/queue/reorder", params={"revision": "unused"})
         assert response.status_code in [404, 405]
 
 
@@ -441,7 +441,7 @@ class TestMoveQueueItem:
 
     def test_move_queue_item_missing_parameters(self, client):
         """Test moving without parameters"""
-        response = client.put("/api/player/queue/move", json={})
+        response = client.put("/api/player/queue/move", params={"revision": "unused"}, json={})
 
         assert response.status_code in [400, 422]
 
@@ -449,7 +449,7 @@ class TestMoveQueueItem:
         """Test moving with valid indices"""
         client.headers["origin"] = "http://localhost:8765"
         response = client.put(
-            "/api/player/queue/move",
+            "/api/player/queue/move", params={"revision": "unused"},
             json={"from_index": 0, "to_index": 1}
         )
 
@@ -458,7 +458,7 @@ class TestMoveQueueItem:
 
     def test_move_queue_item_accepts_put_only(self, client):
         """Test that move only accepts PUT"""
-        response = client.post("/api/player/queue/move")
+        response = client.post("/api/player/queue/move", params={"revision": "unused"})
         assert response.status_code in [404, 405]
 
 
@@ -592,7 +592,7 @@ class TestPlayerIntegration:
         if set_response.status_code == 200:
             # 2. Reorder queue
             reorder_response = client.put(
-                "/api/player/queue/reorder",
+                "/api/player/queue/reorder", params={"revision": "unused"},
                 json={"from_index": 0, "to_index": 2}
             )
 
@@ -642,7 +642,7 @@ class TestPlayerSecurityValidation:
         # ReorderQueueRequest takes new_order; from_index/to_index belong to /queue/move, so the
         # old body failed as a missing field and never reached the bounds (#6499).
         response = client.put(
-            "/api/player/queue/reorder",
+            "/api/player/queue/reorder", params={"revision": "unused"},
             json={"new_order": [-999, 999999]}
         )
 

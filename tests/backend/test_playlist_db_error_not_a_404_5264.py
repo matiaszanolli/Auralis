@@ -67,6 +67,8 @@ def _call(client, method, path, body, pid, track_ids):
     kwargs = {}
     if body is not None:
         kwargs["json"] = {k: (track_ids[2] if v == "{t0}" else v) for k, v in body.items()}
+    if path.endswith("/reorder"):
+        kwargs["json"]["expected_track_ids"] = track_ids[:2]
     return getattr(client, method)(path, **kwargs)
 
 

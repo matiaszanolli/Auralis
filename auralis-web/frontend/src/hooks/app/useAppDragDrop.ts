@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { DropResult } from '@hello-pangea/dnd';
 
-import { post, put } from '@/utils/apiRequest';
+import { get, post, put } from '@/utils/apiRequest';
 import { failureMessage } from '@/utils/errorGuards';
 
 /**
@@ -71,11 +71,11 @@ export const useAppDragDrop = ({ info, success, error }: DragDropConfig) => {
         if (destination.droppableId === source.droppableId) {
           if (source.droppableId === 'queue') {
             failure = 'Failed to reorder queue';
-            await handleReorderQueue(source.index, destination.index, info);
+            await handleReorderQueue(trackId, source.index, destination.index, info);
           } else if (source.droppableId.startsWith('playlist-')) {
             const playlistId = parseInt(source.droppableId.replace('playlist-', ''), 10);
             failure = 'Failed to reorder playlist';
-            await handleReorderPlaylist(playlistId, source.index, destination.index, info);
+            await handleReorderPlaylist(playlistId, trackId, source.index, destination.index, info);
           }
         } else if (destination.droppableId === 'queue') {
           failure = 'Failed to add track to queue';
@@ -127,11 +127,18 @@ async function handleAddToPlaylist(
  * Reorder tracks within the queue.
  */
 async function handleReorderQueue(
+  trackId: number,
   fromIndex: number,
   toIndex: number,
   info: ToastNotifier
 ) {
-  await put('/api/player/queue/move', { from_index: fromIndex, to_index: toIndex });
+  const queue = await get<{ revision: string; tracks: { id: number }[] }>('/api/player/queue');
+  if (!queue.revision || queue.tracks[fromIndex]?.id !== trackId) {
+    throw new Error('Queue changed. Refresh before editing.');
+  }
+  await put(`/api/player/queue/move?revision=${encodeURIComponent(queue.revision)}`, {
+    from_index: fromIndex, to_index: toIndex,
+  });
 
   info('Queue reordered');
 }
@@ -141,11 +148,17 @@ async function handleReorderQueue(
  */
 async function handleReorderPlaylist(
   playlistId: number,
+  trackId: number,
   fromIndex: number,
   toIndex: number,
   info: ToastNotifier
 ) {
+  const playlist = await get<{ tracks: { id: number }[] }>(`/api/playlists/${playlistId}`);
+  if (playlist.tracks[fromIndex]?.id !== trackId) {
+    throw new Error('Playlist changed. Refresh before editing.');
+  }
   await put(`/api/playlists/${playlistId}/tracks/reorder`, {
+    expected_track_ids: playlist.tracks.map(track => track.id),
     from_index: fromIndex,
     to_index: toIndex,
   });
