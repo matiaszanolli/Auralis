@@ -36,6 +36,20 @@ from core.streamlined_worker import StreamlinedCacheWorker
 
 class TestGetPlaybackSnapshot:
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("replacement", [1, 2])
+    async def test_only_latest_publication_can_advance_or_release(self, replacement):
+        mgr = StreamlinedCacheManager()
+        old = await mgr.update_position(1, 2.0)
+        current = await mgr.update_position(replacement, 32.0)
+        await mgr.advance_position(old, 100.0)
+        await mgr.clear_position(old)
+        assert (await mgr.get_playback_snapshot()).position == 32.0
+        await mgr.advance_position(current, 40.0)
+        assert (await mgr.get_playback_snapshot()).position == 40.0
+        await mgr.clear_position(current)
+        assert await mgr.get_playback_snapshot() is None
+
+    @pytest.mark.asyncio
     async def test_returns_none_when_no_track(self):
         mgr = StreamlinedCacheManager()
         assert await mgr.get_playback_snapshot() is None

@@ -30,6 +30,7 @@ class CachePlaybackMixin(CacheEvictionMixin):
     declared here only so type checkers know this mixin depends on it.
     """
 
+    _position_owner: object | None
     current_position: float
     current_preset: str
     intensity: float
@@ -99,9 +100,9 @@ class CachePlaybackMixin(CacheEvictionMixin):
         preset: str = DEFAULT_PRESET,
         intensity: float = DEFAULT_INTENSITY,
         track_duration: float | None = None
-    ) -> None:
+    ) -> object:
         """
-        Update current playback position.
+        Publish a target and return its unique progress and release token.
 
         Args:
             track_id: Current track ID
@@ -152,13 +153,16 @@ class CachePlaybackMixin(CacheEvictionMixin):
                 await self._clear_tier2_processed_chunks(track_id)
                 logger.info(f"Preset changed: {previous_preset} -> {preset}, cleared processed chunks")
 
-    async def advance_position(self, track_id: int, position: float) -> None:
+            self._position_owner = object()
+            return self._position_owner
+
+    async def advance_position(self, owner: object, position: float) -> None:
         """Delivery progress must never reactivate a stopped or replaced track."""
         async with self._lock:
-            if self.current_track_id == track_id and self.current_preset != "none":
+            if owner is self._position_owner and owner is not None and self.current_preset != "none":
                 self.current_position = position
 
-    async def clear_position(self) -> None:
+    async def clear_position(self, owner: object) -> None:
         """Clear the cache manager's playback position so the streamlined
         cache worker stops targeting this track (#5959).
 
@@ -167,4 +171,6 @@ class CachePlaybackMixin(CacheEvictionMixin):
         ``get_by_id`` DB query for a track that is no longer playing.
         """
         async with self._lock:
-            self.current_track_id = None
+            if owner is self._position_owner and owner is not None:
+                self._position_owner = None
+                self.current_track_id = None

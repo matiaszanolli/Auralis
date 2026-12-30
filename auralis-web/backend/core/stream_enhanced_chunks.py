@@ -11,11 +11,7 @@ supervises (#5032).
 
 A seek is the enhanced stream with a non-zero ``start_chunk_idx``, a trim of
 the first chunk, and a recovery position for that first chunk that preserves
-the user's exact target. It used to be a second copy of this loop, and the
-copies drifted: #4999's TimeoutError fix reached the seek loop only as #5074,
-the pause gate likewise, and the enhanced copy never sent a
-``recovery_position`` on a chunk DSP timeout at all (#5761). There is one loop
-now, so a fix lands once.
+the user's exact target.
 
 The handler owns the permit, cancellation event and processor teardown.
 
@@ -97,6 +93,7 @@ class _EnhancedFlavour(ChunkPumpFlavour):
         *,
         track_id: int,
         processor: Any,
+        cache_owner: object | None,
         start_chunk_idx: int,
         seek_offset: float,
         effective_position: float | None,
@@ -104,6 +101,7 @@ class _EnhancedFlavour(ChunkPumpFlavour):
         label: str,
         on_progress: Callable[[int, float, str], Any] | None,
     ) -> None:
+        self.cache_owner = cache_owner
         self.controller = controller
         self.websocket = websocket
         self.track_id = track_id
@@ -152,7 +150,8 @@ class _EnhancedFlavour(ChunkPumpFlavour):
         return _recovery_position(chunk_idx, self.start_chunk_idx, self.effective_position)
 
     async def on_delivered(self, chunk_idx: int) -> None:
-        await streamlined_cache_manager.advance_position(self.track_id, self.recovery_position(chunk_idx))
+        if self.cache_owner is not None:
+            await streamlined_cache_manager.advance_position(self.cache_owner, self.recovery_position(chunk_idx))
         if self.on_progress:
             chunks_remaining = self.processor.total_chunks - self.start_chunk_idx
             chunks_done = chunk_idx - self.start_chunk_idx + 1
@@ -213,6 +212,7 @@ async def pump_chunks(
     *,
     track_id: int,
     processor: Any,
+    cache_owner: object | None = None,
     start_chunk_idx: int = 0,
     seek_offset: float = 0.0,
     effective_position: float | None = None,
@@ -236,6 +236,7 @@ async def pump_chunks(
         websocket,
         track_id=track_id,
         processor=processor,
+        cache_owner=cache_owner,
         start_chunk_idx=start_chunk_idx,
         seek_offset=seek_offset,
         effective_position=effective_position,

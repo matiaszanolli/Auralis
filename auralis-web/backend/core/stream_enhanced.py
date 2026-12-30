@@ -106,11 +106,11 @@ async def stream_enhanced_audio(
             logger.info("WebSocket disconnected, cannot start stream")
             return
 
-        # The process/send loop with look-ahead lives in stream_enhanced_chunks (#5032).
         pump = await pump_chunks(
             controller,
             websocket,
             track_id=track_id,
+            cache_owner=stream.cache_owner,
             processor=processor,
             on_progress=on_progress,
         )

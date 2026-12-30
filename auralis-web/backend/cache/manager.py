@@ -86,6 +86,7 @@ class StreamlinedCacheManager(
 
         # Playback state
         self.current_track_id: int | None = None
+        self._position_owner: object | None = None
         self.current_position: float = 0.0
         self.current_preset: str = DEFAULT_PRESET
         self.intensity: float = DEFAULT_INTENSITY

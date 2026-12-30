@@ -178,9 +178,12 @@ class TestSeekOffsetIsInformationalOnly:
 
     @pytest.mark.asyncio
     async def test_seek_offset_still_advertised(self, ramp_wav):
-        start_data, _ = await _stream(ramp_wav, 17.0)
+        start_data, chunks = await _stream(ramp_wav, 17.0)
 
         assert start_data["seek_position"] == 17.0
+        assert start_data["total_chunks"] == DURATION_S / CHUNK_DURATION
+        assert start_data["chunk_duration"] == CHUNK_DURATION
+        assert sum(map(len, chunks)) == (DURATION_S - 17) * SAMPLE_RATE
         assert start_data["start_chunk"] == 1
         assert start_data["seek_offset"] == pytest.approx(2.0)
 

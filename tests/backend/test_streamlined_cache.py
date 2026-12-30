@@ -719,11 +719,11 @@ class TestClearPosition:
     async def test_clear_position_clears_current_track_id(self, cache_manager):
         """After clear_position(), current_track_id is None so the worker's
         process_priorities returns early without a DB query."""
-        await cache_manager.update_position(1, 0.0, "adaptive", 1.0, 60.0)
+        owner = await cache_manager.update_position(1, 0.0, "adaptive", 1.0, 60.0)
         assert cache_manager.current_track_id == 1
         assert 1 in cache_manager.track_status
 
-        await cache_manager.clear_position()
+        await cache_manager.clear_position(owner)
 
         assert cache_manager.current_track_id is None
 
@@ -732,10 +732,10 @@ class TestClearPosition:
         """clear_position() clears current_track_id even when track_status
         still holds data for the old track."""
         await cache_manager.update_position(1, 0.0, "adaptive", 1.0, 60.0)
-        await cache_manager.update_position(2, 0.0, "adaptive", 1.0, 60.0)
+        owner = await cache_manager.update_position(2, 0.0, "adaptive", 1.0, 60.0)
         assert cache_manager.current_track_id == 2
 
-        await cache_manager.clear_position()
+        await cache_manager.clear_position(owner)
 
         assert cache_manager.current_track_id is None
 

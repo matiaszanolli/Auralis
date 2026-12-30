@@ -142,6 +142,7 @@ async def stream_enhanced_audio_from_position(
             controller,
             websocket,
             track_id=track_id,
+            cache_owner=stream.cache_owner,
             processor=processor,
             start_chunk_idx=start_chunk_idx,
             seek_offset=seek_offset,

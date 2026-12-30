@@ -27,6 +27,8 @@ from fastapi.websockets import WebSocketDisconnect
 
 from . import audio_stream_controller as _asc
 from .converted_wav_registry import ConversionKey, acquire_conversion, converted_wavs
+from .chunk_boundaries import NormalStreamPlan, normal_stream_plan
+from .processor_close import finish_stream_cleanup
 from .stream_normal_chunks import pump_normal_chunks
 from .stream_permit import acquire_stream_permit, report_stream_failure
 from .stream_track_resolution import resolve_and_validate_track
@@ -34,6 +36,27 @@ from cache import streamlined_cache_manager
 from security.path_security import validate_file_path
 
 logger = logging.getLogger(__name__)
+
+
+def _start_fields(plan: NormalStreamPlan, seeking: bool) -> dict[str, Any]:
+    fields: dict[str, Any] = dict(
+        total_chunks=plan.total_chunks, chunk_duration=plan.chunk_duration, total_duration=plan.duration,
+    )
+    if seeking:
+        fields.update(start_chunk=plan.start_chunk, seek_position=plan.effective_position, seek_offset=plan.seek_offset)
+    return fields
+
+
+async def _cleanup(conversion_key: ConversionKey | None, cache_owner: object | None) -> None:
+    try:
+        if cache_owner is not None:
+            await streamlined_cache_manager.clear_position(cache_owner)
+    finally:
+        if conversion_key is not None:
+            try:
+                await asyncio.to_thread(converted_wavs.release, conversion_key)
+            except Exception as cleanup_error:
+                logger.warning(f"Temp stream release failed: {cleanup_error}")
 
 
 async def stream_normal_audio(
@@ -81,7 +104,8 @@ async def stream_normal_audio(
     # releases the previous stream's hold just before this one acquires. The
     # registry owns the directory now, so the #4365 rule (remove the directory,
     # never just the WAV) lives there, and a failed conversion holds nothing.
-    conversion_key: 'ConversionKey | None' = None
+    conversion_key: ConversionKey | None = None
+    cache_owner: object | None = None
 
     try:  # releases the permit; the track lookup is inside it (#4329)
         # Get track from library and validate its filepath (#5032: shared
@@ -135,92 +159,28 @@ async def stream_normal_audio(
             )
             return
 
-        # Calculate chunks (NO overlap for normal streaming - no crossfade
-        # applied). #3775: pulls CHUNK_DURATION from chunk_boundaries instead
-        # of re-declaring it. #5032: the plan math itself (chunk sizing, seek
-        # chunk/offset/trim) is shared via normal_stream_plan() so it is
-        # unit-testable without file I/O.
-        from .chunk_boundaries import normal_stream_plan
         plan = normal_stream_plan(total_frames, sample_rate, start_position)
-        duration = plan.duration
-        # Publishing the normal preset suspends processed prefetch.
-        await streamlined_cache_manager.update_position(
-            track_id=track_id,
-            position=plan.effective_position,
-            preset="none",
-            intensity=1.0,
-            track_duration=duration,
+        cache_owner = await streamlined_cache_manager.update_position(
+            track_id=track_id, position=plan.effective_position, preset="none",
+            intensity=1.0, track_duration=plan.duration,
         )
-        chunk_duration = plan.chunk_duration
-        chunk_samples = plan.chunk_samples
-        interval_samples = plan.interval_samples
-        total_chunks = plan.total_chunks
-        start_chunk = plan.start_chunk
-
-        logger.info(
-            f"Starting normal audio stream: track={track_id}, "
-            f"duration={duration:.1f}s, chunks={total_chunks}, sr={sample_rate}Hz"
-            + (f", seek={start_position:.1f}s (chunk {start_chunk})" if start_chunk > 0 else "")
-        )
-
-        # Preserve the client buffer on resume. Only the server trims the first chunk.
-        seek_offset = plan.seek_offset
-        first_chunk_trim_samples = plan.first_chunk_trim_samples
-        seek_kwargs: dict[str, Any] = {}
-        if start_position > 0:
-            seek_kwargs = {
-                "start_chunk": start_chunk,
-                "seek_position": plan.effective_position,  # the clamped start, as the enhanced path reports (#5932)
-                "seek_offset": seek_offset,
-            }
+        logger.info("Starting normal stream track=%s, sr=%s, plan=%s", track_id, sample_rate, plan)
         if not await controller._send_stream_start(
-            websocket,
-            track_id=track_id,
-            preset="none",  # No processing
-            intensity=1.0,   # Full intensity (original)
-            sample_rate=sample_rate,
-            channels=channels,
-            # Count and duration describe the full track across seeks.
-            total_chunks=total_chunks,
-            chunk_duration=chunk_duration,
-            total_duration=duration,
-            **seek_kwargs,
+            websocket, track_id=track_id, preset="none", intensity=1.0,
+            sample_rate=sample_rate, channels=channels,
+            **_start_fields(plan, start_position > 0),
         ):
             logger.info("WebSocket disconnected, cannot start stream")
             return
 
-        # The read/send loop lives in stream_normal_chunks (#5032); what stays
-        # here is the semaphore/cancel/finally skeleton that supervises it.
         pump = await pump_normal_chunks(
-            controller,
-            websocket,
-            track_id=track_id,
-            streaming_filepath=streaming_filepath,
-            start_chunk=start_chunk,
-            total_chunks=total_chunks,
-            interval_samples=interval_samples,
-            chunk_samples=chunk_samples,
-            first_chunk_trim_samples=first_chunk_trim_samples,
-            chunk_duration=chunk_duration,
-            start_position=plan.effective_position,
-            on_progress=on_progress,
+            controller, websocket, track_id=track_id, streaming_filepath=streaming_filepath,
+            plan=plan, on_progress=on_progress,
         )
-        stopped_early = pump.stopped_early
-        failed_chunks = pump.failed_chunks
-        delivered_samples = pump.delivered_samples
-
-        # Report whether the loop ran to completion and what was actually
-        # delivered — shared with stream_enhanced.py/stream_seek.py (#5032),
-        # see stream_lifecycle.send_stream_completion for the reason= rules.
         await controller._send_stream_completion(
-            websocket,
-            track_id=track_id,
-            label="Normal audio stream",
-            stopped_early=stopped_early,
-            failed_chunks=failed_chunks,
-            delivered_samples=delivered_samples,
-            sample_rate=sample_rate,
-            full_duration=duration,
+            websocket, track_id=track_id, label="Normal audio stream",
+            stopped_early=pump.stopped_early, failed_chunks=pump.failed_chunks,
+            delivered_samples=pump.delivered_samples, sample_rate=sample_rate, full_duration=plan.duration,
         )
 
     except WebSocketDisconnect:
@@ -233,15 +193,4 @@ async def stream_normal_audio(
         # pump_normal_chunks' own finally (#3493 still holds — the task cannot
         # outlive that function).
         controller._stream_semaphore.release()
-        # Give back the temp WAV hold taken for compressed-format streaming.
-        # Releasing can delete a full decoded WAV (hundreds of MB) when it
-        # evicts one, so it stays off the event loop (#4754).
-        if conversion_key is not None:
-            try:
-                await asyncio.to_thread(converted_wavs.release, conversion_key)
-            except Exception as cleanup_error:
-                logger.warning(f"Temp stream release failed: {cleanup_error}")
-        # Clear cache-manager playback state so the streamlined cache worker
-        # stops targeting this track after the stream ends (#5959).
-        if streamlined_cache_manager.current_track_id == track_id:
-            await streamlined_cache_manager.clear_position()
+        await finish_stream_cleanup(_cleanup(conversion_key, cache_owner))

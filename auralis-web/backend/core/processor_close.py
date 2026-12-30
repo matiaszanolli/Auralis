@@ -13,12 +13,23 @@ run on the event loop it stalled every WebSocket. Used by the streamlined worker
 
 import asyncio
 import logging
+from collections.abc import Coroutine
 from typing import Any
+
+from helpers import spawn_background_task
 
 logger = logging.getLogger(__name__)
 
 # Closes running off the loop; strong references until they finish.
 _pending_closes: set[asyncio.Task[None]] = set()
+
+
+async def finish_stream_cleanup(cleanup: Coroutine[Any, Any, None]) -> None:
+    """Keep teardown alive even if its caller is cancelled while a worker is queued."""
+    task = spawn_background_task(cleanup, name="stream-cleanup")
+    _pending_closes.add(task)
+    task.add_done_callback(_pending_closes.discard)
+    await asyncio.shield(task)
 
 
 def _close_blocking(label: Any, processor: Any) -> None:

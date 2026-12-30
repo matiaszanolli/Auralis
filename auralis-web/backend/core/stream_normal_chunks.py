@@ -23,6 +23,7 @@ import numpy as np
 from fastapi import WebSocket
 
 from . import audio_stream_controller as _asc
+from .chunk_boundaries import NormalStreamPlan
 from .executors import run_in_stream_executor
 from .stream_lifecycle import ChunkPumpResult
 from .stream_pump import ChunkPumpFlavour, run_chunk_pump
@@ -59,26 +60,14 @@ class _NormalFlavour(ChunkPumpFlavour):
         *,
         track_id: int,
         streaming_filepath: str,
-        start_chunk: int,
-        total_chunks: int,
-        interval_samples: int,
-        chunk_samples: int,
-        first_chunk_trim_samples: int,
-        chunk_duration: float,
-        start_position: float,
+        plan: NormalStreamPlan,
         on_progress: Callable[[int, float, str], Any] | None,
     ) -> None:
         self.controller = controller
         self.websocket = websocket
         self.track_id = track_id
         self.filepath = streaming_filepath
-        self.start_chunk = start_chunk
-        self.total_chunks = total_chunks
-        self.interval_samples = interval_samples
-        self.chunk_samples = chunk_samples
-        self.first_chunk_trim_samples = first_chunk_trim_samples
-        self.chunk_duration = chunk_duration
-        self.start_position = start_position
+        self.plan = plan
         self.on_progress = on_progress
         self.error_kwargs: dict[str, Any] = {}
         # Consecutive per-chunk read timeouts; reset by any chunk that gets through.
@@ -89,12 +78,12 @@ class _NormalFlavour(ChunkPumpFlavour):
         # at the chunk boundary, and shorten it to match so the NEXT chunk still begins on its
         # boundary. The look-ahead always reads a full chunk at a boundary, and is only ever primed
         # after this first read.
-        trim = self.first_chunk_trim_samples if chunk_idx == self.start_chunk else 0
+        trim = self.plan.first_chunk_trim_samples if chunk_idx == self.plan.start_chunk else 0
         return await read_chunk_now(
             self.filepath,
             chunk_idx,
-            chunk_idx * self.interval_samples + trim,
-            self.chunk_samples - trim,
+            chunk_idx * self.plan.interval_samples + trim,
+            self.plan.chunk_samples - trim,
             self.track_id,
         )
 
@@ -107,7 +96,7 @@ class _NormalFlavour(ChunkPumpFlavour):
 
     def lookahead(self, chunk_idx: int) -> Coroutine[Any, Any, np.ndarray]:
         return run_in_stream_executor(
-            self._read_lookahead, self.filepath, chunk_idx * self.interval_samples, self.chunk_samples
+            self._read_lookahead, self.filepath, chunk_idx * self.plan.interval_samples, self.plan.chunk_samples
         )
 
     async def take_lookahead(self, task: 'asyncio.Task[Any]', chunk_idx: int) -> np.ndarray | None:
@@ -115,20 +104,20 @@ class _NormalFlavour(ChunkPumpFlavour):
 
     async def send(self, chunk: np.ndarray, chunk_idx: int) -> bool:
         return await self.controller._send_pcm_chunk(
-            self.websocket, pcm_samples=chunk, chunk_index=chunk_idx, total_chunks=self.total_chunks
+            self.websocket, pcm_samples=chunk, chunk_index=chunk_idx, total_chunks=self.plan.total_chunks
         )
 
     def recovery_position(self, chunk_idx: int) -> float:
-        if chunk_idx == self.start_chunk:
-            return self.start_position
-        return float(chunk_idx * self.chunk_duration)
+        if chunk_idx == self.plan.start_chunk:
+            return self.plan.effective_position
+        return float(chunk_idx * self.plan.chunk_duration)
 
     async def on_delivered(self, chunk_idx: int) -> None:
         # A chunk got through, so the storage is responding: only a *run* of timeouts means the
         # backing file is unreachable (#5082).
         self.read_timeouts = 0
         if self.on_progress:
-            progress = ((chunk_idx + 1) / self.total_chunks) * 100
+            progress = ((chunk_idx + 1) / self.plan.total_chunks) * 100
             await self.on_progress(self.track_id, progress, f"Streamed chunk {chunk_idx + 1}")
 
     async def on_chunk_error(self, exc: Exception, chunk_idx: int, result: ChunkPumpResult) -> bool:
@@ -141,7 +130,7 @@ class _NormalFlavour(ChunkPumpFlavour):
             self.track_id,
             f"Failed to stream audio chunk {chunk_idx}",
             # Start of the failed chunk (#2085).
-            recovery_position=chunk_idx * self.chunk_duration,
+            recovery_position=chunk_idx * self.plan.chunk_duration,
             stream_continues=not aborting,  # False on the read-timeout abort, which ends the stream (#5867)
         )
         # Skip the failed chunk and continue (#3190), recorded so the end frame does not claim
@@ -167,16 +156,10 @@ async def pump_normal_chunks(
     *,
     track_id: int,
     streaming_filepath: str,
-    start_chunk: int,
-    total_chunks: int,
-    interval_samples: int,
-    chunk_samples: int,
-    first_chunk_trim_samples: int,
-    chunk_duration: float,
-    start_position: float,
+    plan: NormalStreamPlan,
     on_progress: Callable[[int, float, str], Any] | None = None,
 ) -> ChunkPumpResult:
-    """Read and send every chunk from *start_chunk*, with look-ahead I/O.
+    """Read and send every chunk from the planned offset, with look-ahead I/O.
 
     Returns what was delivered; raising is reserved for failures the handler's
     own except-clauses are responsible for (a client disconnect, or an error
@@ -187,16 +170,10 @@ async def pump_normal_chunks(
         websocket,
         track_id=track_id,
         streaming_filepath=streaming_filepath,
-        start_chunk=start_chunk,
-        total_chunks=total_chunks,
-        interval_samples=interval_samples,
-        chunk_samples=chunk_samples,
-        first_chunk_trim_samples=first_chunk_trim_samples,
-        chunk_duration=chunk_duration,
-        start_position=start_position,
+        plan=plan,
         on_progress=on_progress,
     )
     return await run_chunk_pump(
         controller, websocket, flavour,
-        track_id=track_id, start_chunk=start_chunk, total_chunks=total_chunks,
+        track_id=track_id, start_chunk=plan.start_chunk, total_chunks=plan.total_chunks,
     )

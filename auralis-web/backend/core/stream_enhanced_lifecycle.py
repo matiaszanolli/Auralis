@@ -25,6 +25,7 @@ from fastapi import WebSocket
 from fastapi.websockets import WebSocketDisconnect
 
 from . import audio_stream_controller as _asc
+from .processor_close import finish_stream_cleanup
 from .processor_init_handoff import ProcessorInitHandoff
 from .stream_gates import stream_chunk_cancel_events
 from .stream_permit import acquire_stream_permit, report_stream_failure
@@ -42,6 +43,7 @@ logger = logging.getLogger(__name__)
 class EnhancedStream:
     """What a running enhanced/seek stream owns, for its body and for the teardown."""
 
+    cache_owner: object | None = None
     chunk_cancel_event: threading.Event = field(default_factory=threading.Event)
     # Set once constructed; None while construction runs, so the finally can tell.
     processor: 'ChunkedAudioProcessor | None' = None
@@ -126,7 +128,7 @@ async def run_enhanced_stream(
 
         meta = validate_processor_metadata(stream.processor)
         _, _, position = chunk_for_position(start_position, meta.total_chunks, total_duration=meta.duration)
-        await streamlined_cache_manager.update_position(
+        stream.cache_owner = await streamlined_cache_manager.update_position(
             track_id=track_id, position=position, preset=preset, intensity=intensity, track_duration=meta.duration
         )
         await body(stream, validated_filepath)
@@ -137,28 +139,28 @@ async def run_enhanced_stream(
     except Exception as e:
         await report_stream_failure(controller, websocket, track_id, e, failed_log=flavour.failed_log, **error_kwargs)
     finally:
-        # Signal the proactive buffer at once; the awaited drain is last, because a cancellation aimed at
-        # THIS task re-raises out of the drain (#5083) and would skip everything after it (#5378).
+        # Release synchronous resources before any cancellable await.
         if stream.buffer_task is not None and not stream.buffer_task.done():
             stream.buffer_task.cancel()
         # Every exit, not only a cancellation: a chunk timeout ends the stream normally, and a follower
         # this stream parked in wait_for_leader (or a leader's pending persist) polls only this event (#6491).
         stream.chunk_cancel_event.set()
         controller._stream_semaphore.release()
-        # Release the temp WAV a non-natively-seekable format converts per processor (#5253) and return
-        # this stream's leased HybridProcessor to the factory (#6091).
-        if stream.processor is not None:
-            await asyncio.to_thread(stream.processor.close)
-        else:
-            init_handoff.abandon()  # init cancelled or failed: its thread may still hold a lease (#6430)
-        # Remove only OUR registration: a reissued stream on the same ws_id may own the slot now (#4815).
+        if stream.processor is None:
+            init_handoff.abandon()
         ws_key = _asc.ws_id(websocket)
         if stream_chunk_cancel_events.get(ws_key) is stream.chunk_cancel_event:
             stream_chunk_cancel_events.pop(ws_key, None)
-        await controller._drain_cancelled_task(stream.buffer_task)
-        # Clear cache-manager playback state so the streamlined cache worker
-        # stops targeting this track after the stream ends (#5959). Only clear
-        # if this stream still owns the position (a newer stream may have
-        # already replaced it).
-        if streamlined_cache_manager.current_track_id == track_id:
-            await streamlined_cache_manager.clear_position()
+        await finish_stream_cleanup(_cleanup(controller, stream))
+
+
+async def _cleanup(controller: '_asc.AudioStreamController', stream: EnhancedStream) -> None:
+    try:
+        if stream.cache_owner is not None:
+            await streamlined_cache_manager.clear_position(stream.cache_owner)
+    finally:
+        try:
+            await controller._drain_cancelled_task(stream.buffer_task)
+        finally:
+            if stream.processor is not None:
+                await asyncio.to_thread(stream.processor.close)
