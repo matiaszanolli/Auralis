@@ -1,13 +1,8 @@
 /**
  * Stream message handlers for useAudioStreamingCore.
  *
- * The chunk/end/error handling glue, moved verbatim out of
- * useAudioStreamingCore.ts (#5478, continuing #5041's extraction of the pure
- * arithmetic into audioChunkIngest.ts). What stays here is acting on the
- * ingest decisions, because that needs the refs, the dispatcher and the
- * socket; the subscription wiring that forwards frames into these handlers
- * lives in ./useStreamSubscriptions.
- *
+ * Apply audioChunkIngest decisions to the engine, Redux and socket.
+ * useStreamSubscriptions forwards the incoming frames.
  * @module hooks/enhancement/useStreamMessageHandlers
  */
 
@@ -92,8 +87,7 @@ export function useStreamMessageHandlers(deps: StreamMessageHandlerDeps) {
     // Only process messages intended for this stream (#2104)
     if (!acceptsStreamType(message.data.stream_type)) return;
 
-    // The backend now always sends this field.
-    const reason = message.data.reason;
+    const reason = message.data.reason ?? 'completed';
     const trackId = message.data.track_id;
     if (isSupersededTrack(trackId)) return;
     // The failed stream's own trailing end after an auto-resume must not end the recovered one (#6557).

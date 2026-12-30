@@ -108,7 +108,7 @@ def _probe_or_fail(file_path: Path) -> tuple[float | None, int, int, int | None]
                 f"{_MAX_PLAUSIBLE_BITRATE_BPS // 1000} kbps > {MAX_DURATION_SECONDS}s)",
                 path=str(file_path),
             )
-    return expected_duration, source_sample_rate, source_channels, probe.get('stream_index')
+    return expected_duration, source_sample_rate, source_channels, stream_index
 
 
 def _temp_wav_path(temp_folder: str | None) -> Path:

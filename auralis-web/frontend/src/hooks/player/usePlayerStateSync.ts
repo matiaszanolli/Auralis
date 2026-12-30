@@ -67,7 +67,7 @@ export function usePlayerStateSync() {
   // stable (#6041).
   const shouldApplyTransportEvent = (message: { data?: { seq?: number } }): boolean => {
     const seq = message.data?.seq;
-    return seq !== undefined && acceptSeq(watermarks.transport, seq);
+    return acceptSeq(watermarks.transport, seq);
   };
 
   const handlers: MessageHandlers = {
@@ -77,7 +77,7 @@ export function usePlayerStateSync() {
         if (!state || typeof state !== 'object') return;
 
         watermarks.observeServerInstance(state.server_instance_id);
-        if (state.seq === undefined || !acceptSeq(watermarks.state, state.seq)) return;
+        if (!acceptSeq(watermarks.state, state.seq)) return;
 
         applyPlayerStateSnapshot(state, dispatch, store);
 
@@ -110,7 +110,7 @@ export function usePlayerStateSync() {
       // the dispatch is skipped entirely rather than clamped - a stale-but-finite position is
       // wrong, not merely out of range. The watermark is deliberately NOT advanced: a tick is
       // not a new state generation, only player_state moves it.
-      if (data.seq === undefined || isStaleSeq(watermarks.state, data.seq)) return;
+      if (isStaleSeq(watermarks.state, data.seq)) return;
 
       dispatch(setCurrentTime(data.position));
     },
@@ -163,7 +163,7 @@ export function usePlayerStateSync() {
       // _TrackChangeSequencer). Drop anything older than the newest seq
       // already applied instead of regressing the queue position — same
       // shape as the player_state guard above, but its own watermark.
-      if (data.seq === undefined || !acceptSeq(watermarks.trackChanged, data.seq)) return;
+      if (!acceptSeq(watermarks.trackChanged, data.seq)) return;
 
       const index = data.track_index;
       const tracks = store.getState().queue.tracks;

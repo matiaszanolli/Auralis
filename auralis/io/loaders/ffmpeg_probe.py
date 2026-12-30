@@ -141,18 +141,10 @@ def check_ffprobe() -> bool | None:
 
 
 def _probe_audio(file_path: Path) -> dict[str, Any]:
-    """
-    Probe audio file with ffprobe.
+    """Return duration, sample_rate, channels and the selected stream_index.
 
-    Returns a dict with keys:
-        duration        float | None  – total duration in seconds
-        sample_rate     int  | None  – native sample rate (Hz)
-        channels        int  | None  – number of channels
-        stream_index    int  | None  – index of the selected audio stream within the container
-
-    Raises ``ModuleError`` for a protocol-shaped path. Callers such as the
-    scanner and windowed fingerprinting call this directly, without the guard
-    ``load_with_ffmpeg`` applies first (#5326).
+    Missing values are None. Reject protocol-shaped paths with ModuleError
+    even for direct callers that bypass load_with_ffmpeg (#5326).
     """
     result_dict: dict[str, Any] = {'duration': None, 'sample_rate': None, 'channels': None, 'stream_index': None}
     ffprobe_cmd = ffprobe_command(str(file_path))

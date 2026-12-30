@@ -50,34 +50,9 @@ class ScanStatusResponse(BaseModel):
                                 "a client's own bound must exceed it, or its abort stops the scan first (#6576)")
 
 
-# ============================================================================
-# DEPENDENCY WIRING (#5166, following the #4670 precedent set in player.py)
-#
-# create_library_scan_router() used to be a 256-line closure: both handlers
-# below were nested inside it purely to reach get_library_database /
-# connection_manager via closure capture, which made either one impossible to
-# import or call without first building the whole router. Handlers are now
-# module level; they reach the same objects through FastAPI Depends() instead.
-#
-# _LibraryScanDeps holds the raw callable/object one create_library_scan_router()
-# call received. It is bound per router instance through RouterDeps
-# (dependencies.py): a router-level dependency publishes it for the duration of
-# a request, so a second factory call (several test files build their own scan
-# router with stub dependencies) cannot repoint the live router at those stubs
-# (#5262, #5762). It does NOT reproduce the #4361 module-level-`APIRouter()`
-# hazard, since the router instance itself is built fresh, per call, inside the
-# factory below.
-#
-# Both attributes default to None -- unlike player.py's _PlayerDeps, this
-# factory's parameters are themselves optional, so "never populated" and
-# "populated with None" have to behave identically (a bare annotation would
-# raise AttributeError instead of resolving to None).
-#
-# A handler's Depends() default is only consulted when FastAPI itself invokes
-# it for a real request; a direct unit-test call passes library_database /
-# connection_manager explicitly as keyword arguments and never touches
-# _LibraryScanDeps at all -- that's the seam #5166 asked for.
-# ============================================================================
+# RouterDeps binds each factory's collaborators to the current request, so
+# test routers cannot replace live dependencies (#5262). Both collaborators
+# are optional. Direct calls pass them explicitly instead of using Depends.
 
 
 # ============================================================================

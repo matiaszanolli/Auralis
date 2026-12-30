@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from ...dsp.basic import amplify, normalize
-from ...dsp.dynamics.soft_clipper import soft_clip
+from ...dsp.dynamics.soft_clipper import limit_interstage_peak, soft_clip
 from ...dsp.utils.adaptive_loudness import AdaptiveLoudnessControl
 from ...utils.audio_validation import validate_audio_finite
 from ..mastering_config import SimpleMasteringConfig
@@ -28,90 +28,19 @@ if TYPE_CHECKING:
     from ..simple_mastering import SimpleMasteringPipeline
 
 
-# Inter-stage peak clipping prevention threshold (matches offline Stage 1: -0.5 dBFS)
-# Applied after high-gain stage groups to prevent intermediate clipping from
-# compounding before the final normalization (#6875).
-INTER_STAGE_PEAK_THRESHOLD_DB: float = -0.5
-
-
-def _check_and_reduce_peak(
-    audio: np.ndarray,
-    threshold_db: float = INTER_STAGE_PEAK_THRESHOLD_DB,
-) -> np.ndarray:
-    """
-    Check peak level and apply soft-clipping if above threshold.
-
-    Mirrors offline Stage 1 peak reduction (`mastering_process_chunk.py:53-63`).
-    Only activates when peak exceeds threshold, preserving dynamics below it.
-
-    Args:
-        audio: Input audio array
-        threshold_db: Peak threshold in dBFS (default -0.5 dBFS)
-
-    Returns:
-        Audio with peaks reduced if they exceeded threshold
-    """
-    # Quick peak check - if already below threshold, return copy (matching no_op contract)
-    peak_abs = float(np.max(np.abs(audio)))
-    if peak_abs <= 0.0:
-        return audio.copy()
-
-    peak_db = float(20 * np.log10(peak_abs))
-    if peak_db <= threshold_db:
-        return audio.copy()
-
-    # Apply soft-clipping to reduce peak
-    threshold_linear = db_to_amplitude(threshold_db)
-    processed = soft_clip(audio, threshold=threshold_linear, ceiling=min(0.99, threshold_linear * 1.05))
-    return processed
-
 
 class ContinuousMasteringBranch:
-    """
-    Apply one continuous signal path without classifying the source.
+    """Apply the same stage sequence to every source after the safety pre-stage.
 
-    Processing steps:
-    1. Calculate adaptive makeup gain
-    2. Apply makeup gain
-    3. Bass enhancement
-    4. Sub-bass control
-    5. Mid warmth
-    6. Presence + air enhancements
-    7. Adaptive soft clipping (multi-dimensional awareness)
-    8. Stereo width expansion
-    9. Peak normalize to target LUFS
-
-    The strength of each stage is derived from numeric fingerprint measurements.
-    No whole-track label chooses a branch or prevents processing.
-
-    This is the only processing branch: ``SimpleMasteringPipeline._process()``
-    performs the safety pre-stage, then calls ``apply()`` for every source. An
-    abstract ``ProcessingBranch`` base used to sit above it with this as its sole
-    implementation (#5806); its constructor and finite-audio guard live here now.
+    Numeric fingerprint measurements set each stage's strength. The pipeline
+    supplies the enhancement methods and the final output guard.
     """
 
     def __init__(self, pipeline: "SimpleMasteringPipeline"):
-        """
-        Args:
-            pipeline: SimpleMasteringPipeline instance for enhancement method delegation
-        """
         self.pipeline = pipeline
 
     def _assert_finite(self, audio: np.ndarray, stage: str) -> np.ndarray:
-        """Inter-stage NaN/Inf spot-check (#4099).
-
-        The pipeline validates only at entry and (with repair) at exit, so a
-        non-finite value produced by any one of the ~10 intermediate stages
-        propagates silently to the end, where ``sanitize_audio`` zeros the whole
-        output — erasing which stage was at fault. Calling this at stage-group
-        boundaries with ``repair=False`` raises immediately, naming the group,
-        so the root-cause stage is localized. The all-finite fast path is two
-        cheap array scans. The final ``sanitize_audio`` boundary is unchanged,
-        preserving production resilience.
-
-        Returns ``audio`` unchanged (for inline use:
-        ``processed = self._assert_finite(processed, "...")``).
-        """
+        """Fail at the first non-finite stage group so exit repair cannot hide its origin."""
         return validate_audio_finite(audio, context=f"SimpleMastering {stage}", repair=False)
 
     def apply(
@@ -161,7 +90,7 @@ class ContinuousMasteringBranch:
 
         # Inter-stage peak check: prevent makeup gain + bass boost from causing clipping
         # that would compound in downstream stages (#6875).
-        processed = _check_and_reduce_peak(processed)
+        processed = limit_interstage_peak(processed)
 
         # Sub-bass control - tighten rumble (with HP for bursty rumble)
         processed, sub_bass_info = self.pipeline._apply_sub_bass_control(
@@ -241,7 +170,7 @@ class ContinuousMasteringBranch:
 
         # Inter-stage peak check: prevent exciter + clarity + presence + air
         # from causing clipping that would compound in downstream stages (#6875).
-        processed = _check_and_reduce_peak(processed)
+        processed = limit_interstage_peak(processed)
 
         processed = self._assert_finite(processed, "continuous path after spectral")
 

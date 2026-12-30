@@ -2,9 +2,7 @@
 Auralis Audio Player
 ~~~~~~~~~~~~~~~~~~~~
 
-Real-time audio player with advanced DSP processing and library integration
-
-Refactored from monolithic design into 5 focused components:
+EnhancedAudioPlayer delegates to five components:
 - PlaybackController: State machine (PLAYING, PAUSED, STOPPED, etc.)
 - AudioFileManager: File I/O and audio data access
 - QueueController: Queue and playlist management

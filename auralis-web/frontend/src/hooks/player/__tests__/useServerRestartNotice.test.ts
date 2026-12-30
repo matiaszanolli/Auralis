@@ -32,7 +32,7 @@ function snapshot(instanceId: string | undefined, loaded: 'track' | 'queue' | 'n
     data: {
       server_instance_id: instanceId,
       current_track: loaded === 'track' ? TRACK : null,
-      queue: loaded === 'queue' ? [TRACK] : [],
+      queue_size: loaded === 'queue' ? 1 : 0,
     },
   };
 }

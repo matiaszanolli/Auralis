@@ -12,6 +12,21 @@ Uses hyperbolic tangent (tanh) for smooth, musical peak control
 
 import numpy as np
 
+from ..utils.conversion import db_to_amplitude
+
+
+def limit_interstage_peak(audio: np.ndarray) -> np.ndarray:
+    """Limit boosts above -0.5 dBFS between stages (#6874, #6875).
+
+    Keep unchanged buffers identifiable by the loudness journal. Leave
+    non-finite samples visible to stage validation instead of saturating them.
+    """
+    threshold = db_to_amplitude(-0.5)
+    peak = np.max(np.abs(audio))
+    if not np.isfinite(peak) or peak <= threshold:
+        return audio
+    return soft_clip(audio, threshold=threshold, ceiling=min(0.99, threshold * 1.05))
+
 
 def soft_clip(audio: np.ndarray, threshold: float = 0.9, ceiling: float = 0.99) -> np.ndarray:
     """

@@ -898,26 +898,26 @@ describe('usePlayEnhanced – fingerprint_progress', () => {
 
     act(() => {
       handlers['fingerprint_progress']?.({
-        data: { status: 'analyzing', message: 'Computing fingerprint…' },
+        data: { status: 'queued', message: 'Computing fingerprint…' },
       });
     });
 
-    expect(result.current.fingerprintStatus).toBe('analyzing');
+    expect(result.current.fingerprintStatus).toBe('queued');
     expect(result.current.fingerprintMessage).toBe('Computing fingerprint…');
   });
 
-  it('auto-clears status and message after 2 seconds on "complete"', async () => {
+  it('auto-clears a cached fingerprint after 2 seconds', async () => {
     const { result } = renderHook(() => usePlayEnhanced(), {
       wrapper: makeWrapper(store),
     });
 
     act(() => {
       handlers['fingerprint_progress']?.({
-        data: { status: 'complete', message: 'Done!' },
+        data: { status: 'cached', message: 'Done!' },
       });
     });
 
-    expect(result.current.fingerprintStatus).toBe('complete');
+    expect(result.current.fingerprintStatus).toBe('cached');
 
     act(() => {
       vi.advanceTimersByTime(2001);
@@ -927,7 +927,7 @@ describe('usePlayEnhanced – fingerprint_progress', () => {
     expect(result.current.fingerprintMessage).toBeNull();
   });
 
-  it('does NOT auto-clear for non-complete status', async () => {
+  it('shows a failure before clearing it after two seconds', async () => {
     const { result } = renderHook(() => usePlayEnhanced(), {
       wrapper: makeWrapper(store),
     });
@@ -938,12 +938,11 @@ describe('usePlayEnhanced – fingerprint_progress', () => {
       });
     });
 
-    act(() => {
-      vi.advanceTimersByTime(5000);
-    });
-
     expect(result.current.fingerprintStatus).toBe('failed');
     expect(result.current.fingerprintMessage).toBe('Analysis failed');
+    act(() => { vi.advanceTimersByTime(2001); });
+    expect(result.current.fingerprintStatus).toBe('idle');
+    expect(result.current.fingerprintMessage).toBeNull();
   });
 
   it('handles missing data fields gracefully', async () => {

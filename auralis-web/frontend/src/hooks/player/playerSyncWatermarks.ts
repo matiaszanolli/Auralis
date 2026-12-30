@@ -21,17 +21,18 @@ export type Watermark = MutableRefObject<number>;
 
 /**
  * Accept `seq` unless it is strictly older than the watermark, and advance the watermark to it.
- * The backend always sends a numeric `seq`; non-numeric input is ignored as a safety net.
+ * Older unsequenced messages can apply without changing the numeric watermark.
  */
-export function acceptSeq(watermark: Watermark, seq: number): boolean {
+export function acceptSeq(watermark: Watermark, seq: unknown): boolean {
+  if (typeof seq !== 'number' || !Number.isFinite(seq)) return true;
   if (seq < watermark.current) return false;
   watermark.current = seq;
   return true;
 }
 
 /** True when `seq` is strictly older than the watermark. Does not advance it. */
-export function isStaleSeq(watermark: Watermark, seq: number): boolean {
-  return seq < watermark.current;
+export function isStaleSeq(watermark: Watermark, seq: unknown): boolean {
+  return typeof seq === 'number' && Number.isFinite(seq) && seq < watermark.current;
 }
 
 export function useSyncWatermarks() {

@@ -128,7 +128,7 @@ async def test_clear_empties_player_state_queue():
 
 @pytest.mark.regression
 @pytest.mark.asyncio
-async def test_an_unrelated_broadcast_after_an_edit_carries_the_edited_queue():
+async def test_an_unrelated_broadcast_after_an_edit_reports_the_edited_queue_size():
     """The issue's integration case: edit, then a volume change broadcasts player_state."""
     service, controller, state, ws = await _service()
     await service.add_track_to_queue(9)
@@ -138,5 +138,7 @@ async def test_an_unrelated_broadcast_after_an_edit_carries_the_edited_queue():
 
     player_states = [c.args[0] for c in ws.broadcast.call_args_list if c.args[0].get("type") == "player_state"]
     assert player_states, "set_volume must broadcast a player_state"
-    queue = player_states[-1]["data"]["queue"]
-    assert [t["id"] for t in queue] == _engine_ids(controller) == IDS + [9]
+    data = player_states[-1]["data"]
+    assert "queue" not in data  # Full queues travel separately (#5960).
+    assert data["queue_size"] == len(IDS) + 1
+    assert _state_ids(state) == _engine_ids(controller) == IDS + [9]

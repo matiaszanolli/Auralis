@@ -58,16 +58,13 @@ def static_dir():
         yield tmp
 
 
-def test_unregistered_ws_path_raises_without_catchall(static_dir):
-    """Reproduces the bug: without the catch-all, an unregistered /ws* path
-    falls through to the StaticFiles Mount and blows up with an
-    AssertionError instead of a clean close."""
-    app = _build_app(static_dir, with_catchall=False)
-    client = TestClient(app, raise_server_exceptions=True)
-
-    with pytest.raises(AssertionError):
+def test_unregistered_ws_path_without_catchall_uses_default_close(static_dir):
+    """Current Starlette closes unmatched sockets normally without our policy code."""
+    client = TestClient(_build_app(static_dir, with_catchall=False))
+    with pytest.raises(WebSocketDisconnect) as exc_info:
         with client.websocket_connect("/ws/nope"):
             pass
+    assert exc_info.value.code == status.WS_1000_NORMAL_CLOSURE
 
 
 def test_unregistered_ws_path_closes_cleanly_with_catchall(static_dir):

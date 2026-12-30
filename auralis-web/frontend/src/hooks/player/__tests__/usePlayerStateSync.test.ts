@@ -20,6 +20,7 @@ import { UNKNOWN_ALBUM_LABEL } from '@/utils/unknownLabels';
 import { renderHook, act } from '@testing-library/react';
 import { ReactNode, createElement } from 'react';
 import { Provider } from 'react-redux';
+import { useQueueSubscription } from '../useQueueSubscription';
 import { usePlayerStateSync } from '../usePlayerStateSync';
 import { setCurrentTrack, setIsPlaying, setMuted, setVolume } from '@/store/slices/playerSlice';
 import { setQueue, setCurrentIndex } from '@/store/slices/queueSlice';
@@ -105,8 +106,13 @@ function setupWebSocketMock() {
 /** Fire an arbitrary subscribed message type (#4144 discrete events). */
 function fire(type: string, data: Record<string, any>) {
   act(() => {
-    handlers[type]!({ data });
+    handlers[type]!({ type, data });
   });
+}
+
+function usePlayerAndQueueSync() {
+  usePlayerStateSync();
+  useQueueSubscription();
 }
 
 function firePlayerState(data: Record<string, any>) {
@@ -498,7 +504,7 @@ describe('usePlayerStateSync – queue', () => {
   beforeEach(() => {
     setupWebSocketMock();
     store = createTestStore();
-    renderHook(() => usePlayerStateSync(), { wrapper: makeWrapper(store) });
+    renderHook(usePlayerAndQueueSync, { wrapper: makeWrapper(store) });
   });
 
   afterEach(() => {
@@ -511,7 +517,7 @@ describe('usePlayerStateSync – queue', () => {
   ];
 
   it('maps queue tracks to Redux Track shape', () => {
-    firePlayerState({ queue: backendQueueTracks });
+    fire('queue_changed', { tracks: backendQueueTracks });
 
     const { tracks } = store.getState().queue;
     expect(tracks).toHaveLength(2);
@@ -526,7 +532,7 @@ describe('usePlayerStateSync – queue', () => {
   });
 
   it('maps artwork_url to artworkUrl for each queue track', () => {
-    firePlayerState({ queue: backendQueueTracks });
+    fire('queue_changed', { tracks: backendQueueTracks });
 
     const { tracks } = store.getState().queue;
     expect(tracks[0].artworkUrl).toBe('https://example.com/1.jpg');
@@ -535,23 +541,23 @@ describe('usePlayerStateSync – queue', () => {
 
   it('labels a missing album "Unknown Album" for queue tracks (#6508)', () => {
     const noAlbumTracks = [{ id: 5, title: 'T', artist: 'A', duration: 100, artwork_url: null }];
-    firePlayerState({ queue: noAlbumTracks });
+    fire('queue_changed', { tracks: noAlbumTracks });
 
     expect(store.getState().queue.tracks[0].album).toBe(UNKNOWN_ALBUM_LABEL);
   });
 
   it('defaults duration to 0 for queue tracks when missing', () => {
     const noDurationTracks = [{ id: 6, title: 'T', artist: 'A', album: 'X', artwork_url: null }];
-    firePlayerState({ queue: noDurationTracks });
+    fire('queue_changed', { tracks: noDurationTracks });
 
     expect(store.getState().queue.tracks[0].duration).toBe(0);
   });
 
   it('dispatches setQueue with empty array to clear queue', () => {
-    firePlayerState({ queue: backendQueueTracks });
+    fire('queue_changed', { tracks: backendQueueTracks });
     expect(store.getState().queue.tracks).toHaveLength(2);
 
-    firePlayerState({ queue: [] });
+    fire('queue_changed', { tracks: [] });
     expect(store.getState().queue.tracks).toHaveLength(0);
   });
 
@@ -576,13 +582,14 @@ describe('usePlayerStateSync – queue_index', () => {
   beforeEach(() => {
     setupWebSocketMock();
     store = createTestStore();
-    renderHook(() => usePlayerStateSync(), { wrapper: makeWrapper(store) });
+    renderHook(usePlayerAndQueueSync, { wrapper: makeWrapper(store) });
 
     // Seed queue so setCurrentIndex bounds check passes (index must be < length)
     act(() => {
-      playerStateHandler!({
+      handlers.queue_changed!({
+        type: 'queue_changed',
         data: {
-          queue: [
+          tracks: [
             { id: 1, title: 'T1', artist: 'A', album: '', duration: 100, artwork_url: null },
             { id: 2, title: 'T2', artist: 'A', album: '', duration: 100, artwork_url: null },
             { id: 3, title: 'T3', artist: 'A', album: '', duration: 100, artwork_url: null },
@@ -688,14 +695,15 @@ describe('usePlayerStateSync – complete player_state message', () => {
   beforeEach(() => {
     setupWebSocketMock();
     store = createTestStore();
-    renderHook(() => usePlayerStateSync(), { wrapper: makeWrapper(store) });
+    renderHook(usePlayerAndQueueSync, { wrapper: makeWrapper(store) });
   });
 
   afterEach(() => {
     vi.clearAllMocks();
   });
 
-  it('syncs all 9 fields from a single message', () => {
+  it('combines a player snapshot with the separately delivered queue', () => {
+    fire('queue_changed', { tracks: [backendTrack] });
     firePlayerState({
       current_track: backendTrack,
       is_playing: true,
@@ -704,7 +712,7 @@ describe('usePlayerStateSync – complete player_state message', () => {
       volume: 75,
       is_muted: false,
       current_preset: 'adaptive', // only valid preset (#4861 follow-up)
-      queue: [backendTrack],
+      queue_size: 1,
       queue_index: 0,
     });
 
@@ -1024,9 +1032,9 @@ describe('usePlayerStateSync – track_changed (#4144)', () => {
   beforeEach(() => {
     setupWebSocketMock();
     store = createTestStore();
-    renderHook(() => usePlayerStateSync(), { wrapper: makeWrapper(store) });
+    renderHook(usePlayerAndQueueSync, { wrapper: makeWrapper(store) });
     // Seed the synced queue so track_changed can resolve track_index → track.
-    firePlayerState({ queue: queueTracks, queue_index: 0 });
+    fire('queue_changed', { tracks: queueTracks, current_index: 0 });
   });
 
   afterEach(() => {
@@ -1084,8 +1092,8 @@ describe('usePlayerStateSync – track_changed seq guard (#4582)', () => {
   beforeEach(() => {
     setupWebSocketMock();
     store = createTestStore();
-    renderHook(() => usePlayerStateSync(), { wrapper: makeWrapper(store) });
-    firePlayerState({ queue: queueTracks, queue_index: 0 });
+    renderHook(usePlayerAndQueueSync, { wrapper: makeWrapper(store) });
+    fire('queue_changed', { tracks: queueTracks, current_index: 0 });
   });
 
   afterEach(() => {
@@ -1155,15 +1163,17 @@ describe('usePlayerStateSync – track_changed seq reset on reconnect (#4582/#43
     });
     vi.mocked(WebSocketContextModule.useWebSocketContext).mockImplementation(() => mockContext);
 
-    renderHook(() => usePlayerStateSync(), { wrapper: makeWrapper(store) });
-    firePlayerState({ server_instance_id: 'proc-A', queue: queueTracks, queue_index: 0 });
+    renderHook(usePlayerAndQueueSync, { wrapper: makeWrapper(store) });
+    fire('queue_changed', { tracks: queueTracks, current_index: 0 });
+    firePlayerState({ server_instance_id: 'proc-A', queue_index: 0 });
 
     fire('track_changed', { action: 'next', track_index: 3, seq: 50 });
     expect(store.getState().queue.currentIndex).toBe(3);
 
     // Backend restarts: NavigationService's module-level counter (a fresh
     // process) restarts from 1, announced by the new process's snapshot.
-    firePlayerState({ server_instance_id: 'proc-B', queue: queueTracks, queue_index: 0 });
+    fire('queue_changed', { tracks: queueTracks, current_index: 0 });
+    firePlayerState({ server_instance_id: 'proc-B', queue_index: 0 });
 
     fire('track_changed', { action: 'next', track_index: 1, seq: 1 });
     expect(store.getState().queue.currentIndex).toBe(1);
@@ -1378,13 +1388,13 @@ describe('usePlayerStateSync - duration/queue divergence (#4580)', () => {
     expect(store.getState().player.duration).toBe(200);
   });
 
-  it('still lets an explicit queue array win', () => {
+  it('applies a later queue_changed after a duration correction', () => {
     seedQueue();
-    renderHook(() => usePlayerStateSync(), { wrapper: makeWrapper(store) });
+    renderHook(usePlayerAndQueueSync, { wrapper: makeWrapper(store) });
 
-    firePlayerState({
-      duration: 180,
-      queue: [
+    firePlayerState({ duration: 180 });
+    fire('queue_changed', {
+      tracks: [
         { id: 1, title: 'A', artist: 'X', album: 'Al', duration: 175, artwork_url: null },
       ],
     });

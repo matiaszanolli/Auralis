@@ -470,7 +470,7 @@ class TestPlayerEndpoints:
         """Test loading a track (security: requires database-backed track_id)"""
         mock_player = Mock()
         mock_player.add_to_queue = Mock()
-        mock_player.load_current_track.return_value = True
+        mock_player.load_track_from_library.return_value = True
 
         # Mock library manager to return a valid track
         mock_track = Mock()
@@ -484,7 +484,8 @@ class TestPlayerEndpoints:
             response = client.post("/api/player/load", json={"track_id": 1})
 
             assert response.status_code == 200
-            mock_player.add_to_queue.assert_called_once()
+            mock_player.load_track_from_library.assert_called_once_with(1)
+            mock_player.add_to_queue.assert_not_called()
             mock_library.tracks.get_by_id.assert_called_once_with(1)
 
     def test_seek_audio(self, client):

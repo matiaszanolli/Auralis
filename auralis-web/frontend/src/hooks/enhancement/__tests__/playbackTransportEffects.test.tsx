@@ -96,7 +96,9 @@ describe('useEnginePlayingSync', () => {
   });
 
   it('does nothing without an engine', () => {
-    renderHook(() => useEnginePlayingSync(false, false, engineRef(null)));
+    const ref = engineRef(null);
+    renderHook(() => useEnginePlayingSync(false, false, ref));
+    expect(ref.current).toBeNull();
   });
 });
 

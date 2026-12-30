@@ -55,19 +55,10 @@ class SpectrumGainsMixin:
         return adaptive_gains
 
     def _calculate_target_gains(self, target_curve: np.ndarray) -> np.ndarray:
-        """Calculate target gains for each band.
+        """Weight relative dB boosts and cuts independently of frame levels.
 
-        ``target_curve`` contains *relative* dB gains (boost/cut) per band,
-        NOT absolute magnitude levels.  The previous formula
-        ``target_level - current_level`` treated them as absolute targets,
-        producing nonsensical gains (e.g. 3 - 40 = -37) that were silently
-        clipped to -12 dB, causing a systematic ~3 dB excess cut (#3428).
-
-        The gain is the curve times the band's perceptual weight, independent
-        of the frame's content. A former "masking" test halved it whenever a
-        band's mean level sat below its own peak minus 20 dB — that measures
-        tonality, not masking, and flipped the EQ amount frame to frame on
-        mixed material (#5703).
+        Subtracting the spectrum would treat gains as absolute targets (#3428).
+        Content-dependent masking here would vary EQ between frames (#5703).
         """
         target_gains = np.zeros(len(self.critical_bands))
 
