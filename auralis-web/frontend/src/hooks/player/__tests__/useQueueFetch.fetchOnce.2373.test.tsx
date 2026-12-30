@@ -21,7 +21,7 @@ const QUEUE = {
     { id: 1, title: 'One', artist: 'A', album: 'X', duration: 100 },
     { id: 2, title: 'Two', artist: 'B', album: 'Y', duration: 200 },
   ],
-  current_index: 0,
+  current_index: 0, track_count: 2,
   shuffle_enabled: false,
   repeat_mode: 'off',
 };

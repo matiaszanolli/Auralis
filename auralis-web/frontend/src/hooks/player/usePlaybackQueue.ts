@@ -15,7 +15,7 @@
  *   setQueue,
  *   addTrack,
  *   removeTrack,
- *   reorderTracks,
+ *   reorderQueue,
  *   toggleShuffle,
  *   setRepeatMode,
  *   clearQueue,
@@ -48,7 +48,7 @@ import {
 } from '@/store/slices/queueSlice';
 import { selectCurrentQueueTrack } from '@/store/selectors';
 import type { QueueTrack, RepeatMode, Track } from '@/types/domain';
-import type { ApiError } from '@/types/api';
+import type { QueueMutations } from '@/hooks/player/queueMutationTypes';
 
 /**
  * Queue state and metadata
@@ -73,7 +73,7 @@ export interface QueueState {
 /**
  * Return type for usePlaybackQueue hook
  */
-export interface PlaybackQueueActions {
+export interface PlaybackQueueActions extends QueueMutations {
   /** Queue state and metadata */
   state: QueueState;
 
@@ -91,39 +91,6 @@ export interface PlaybackQueueActions {
 
   /** Current repeat mode */
   repeatMode: RepeatMode;
-
-  /** Set entire queue and optional start position */
-  setQueue: (tracks: Track[], startIndex?: number) => Promise<void>;
-
-  /** Add single track to queue */
-  addTrack: (track: Track, position?: number) => Promise<void>;
-
-  /** Remove track at index */
-  removeTrack: (index: number) => Promise<void>;
-
-  /** Reorder track from one position to another */
-  reorderTrack: (fromIndex: number, toIndex: number) => Promise<void>;
-
-  /** Reorder entire queue by track IDs */
-  reorderQueue: (newOrder: number[]) => Promise<void>;
-
-  /** Toggle shuffle mode */
-  toggleShuffle: () => Promise<void>;
-
-  /** Set repeat mode */
-  setRepeatMode: (mode: RepeatMode) => Promise<void>;
-
-  /** Clear entire queue */
-  clearQueue: () => Promise<void>;
-
-  /** True while a command is executing */
-  isLoading: boolean;
-
-  /** Last error from a command */
-  error: ApiError | null;
-
-  /** Clear error state */
-  clearError: () => void;
 }
 
 /**

@@ -15,5 +15,7 @@ export interface QueueState {
   currentIndex: number;
   isShuffled: boolean;
   repeatMode: RepeatMode;
+  /** Monotonic order/selection generation, independent of wall clock and server revision. */
+  orderVersion?: number;
   lastUpdated: number;
 }

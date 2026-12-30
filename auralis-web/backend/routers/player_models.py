@@ -162,7 +162,7 @@ class QueueInfoResponse(BaseModel):
     # before returning, so the schema is real rather than `Any`.
     tracks: list[TrackInfo]
     current_index: int
-    track_count: int | None = None
+    track_count: int | None
     current_track: TrackInfo | None = None
     has_next: bool | None = None
     has_previous: bool | None = None

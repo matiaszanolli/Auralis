@@ -27,6 +27,7 @@ function asGuard<T extends (value: unknown) => boolean>(mock: Mock<T>): T {
 import { apiRequest, get, APIRequestError } from '../apiRequest';
 import {
   isQueueResponseShape,
+  isEditableQueue,
   isTracksListShape,
   isAlbumsListShape,
   isArtistsListShape,
@@ -140,16 +141,25 @@ describe('responseGuards (#4607)', () => {
   });
 
   it('isQueueResponseShape accepts a boolean shuffle_enabled (#4787)', () => {
-    expect(isQueueResponseShape({ tracks: [], shuffle_enabled: true })).toBe(true);
-    expect(isQueueResponseShape({ tracks: [], shuffle_enabled: false })).toBe(true);
+    expect(isQueueResponseShape({ tracks: [], current_index: 0, track_count: 0, shuffle_enabled: true })).toBe(true);
+    expect(isQueueResponseShape({ tracks: [], current_index: 0, track_count: 0, shuffle_enabled: false })).toBe(true);
   });
 
   it('isQueueResponseShape rejects a wrong-typed shuffle_enabled (#4787)', () => {
-    expect(isQueueResponseShape({ tracks: [], shuffle_enabled: 'yes' })).toBe(false);
+    expect(isQueueResponseShape({ tracks: [], current_index: 0, track_count: 0, shuffle_enabled: 'yes' })).toBe(false);
   });
 
   it('isQueueResponseShape accepts a missing shuffle_enabled (field is optional)', () => {
-    expect(isQueueResponseShape({ tracks: [] })).toBe(true);
+    const snapshot = { tracks: [], current_index: 0, track_count: null };
+    expect(isQueueResponseShape(snapshot)).toBe(true);
+    expect(isQueueResponseShape({ ...snapshot, shuffle_enabled: null, repeat_mode: null })).toBe(true);
+    expect(isQueueResponseShape({ tracks: [], current_index: 0 })).toBe(false);
+    expect(isQueueResponseShape({ tracks: [], track_count: 0 })).toBe(false);
+    expect(isQueueResponseShape({ ...snapshot, track_count: 'zero' })).toBe(false);
+    expect(isEditableQueue(snapshot)).toBe(false);
+    expect(isEditableQueue({ ...snapshot, revision: 'v1' })).toBe(true);
+    expect(isEditableQueue({ ...snapshot, revision: 1 })).toBe(false);
+    expect(isEditableQueue({ ...snapshot, revision: '' })).toBe(false);
   });
 
   it('isTracksListShape accepts the named key and rejects the generic items key', () => {
@@ -204,6 +214,7 @@ describe('responseGuards (#4607)', () => {
   it('guards reject null and primitives rather than throwing', () => {
     for (const guard of [
       isQueueResponseShape,
+  isEditableQueue,
       isTracksListShape,
       isAlbumsListShape,
       isArtistsListShape,

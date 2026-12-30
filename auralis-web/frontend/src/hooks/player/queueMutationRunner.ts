@@ -25,7 +25,7 @@ export interface MutationSpec {
 
 export function useQueueMutationRunner() {
   const guards = useQueueMutationGuards();
-  const { beginInFlight, endInFlight, beginMutation, isNewestMutation } = guards;
+  const { beginInFlight, endInFlight, beginMutation, isNewestMutation, snapshot } = guards;
   const [error, setError] = useState<ApiError | null>(null);
 
   /**
@@ -42,10 +42,12 @@ export function useQueueMutationRunner() {
       const restore = capture();
       const generation = beginMutation(field);
       apply();
+      const applied = snapshot().orderVersion;
       try {
         await request();
       } catch (err) {
-        if (isNewestMutation(field, generation)) restore();
+        const stillCurrent = field !== 'queue' || snapshot().orderVersion === applied;
+        if (stillCurrent && isNewestMutation(field, generation)) restore();
         const apiError = ApiErrorHandler.parseWithCode(err, errorCode);
         setError(apiError);
         throw apiError;
@@ -53,7 +55,7 @@ export function useQueueMutationRunner() {
         endInFlight();
       }
     },
-    [beginInFlight, endInFlight, beginMutation, isNewestMutation]
+    [beginInFlight, endInFlight, beginMutation, isNewestMutation, snapshot]
   );
 
   const clearError = useCallback(() => setError(null), []);

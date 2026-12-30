@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { DropResult } from '@hello-pangea/dnd';
 
 import { get, post, put } from '@/utils/apiRequest';
+import { isEditableQueue } from '@/api/responseGuards';
 import { failureMessage } from '@/utils/errorGuards';
 
 /**
@@ -132,7 +133,7 @@ async function handleReorderQueue(
   toIndex: number,
   info: ToastNotifier
 ) {
-  const queue = await get<{ revision: string; tracks: { id: number }[] }>('/api/player/queue');
+  const queue = await get('/api/player/queue', { validate: isEditableQueue });
   if (!queue.revision || queue.tracks[fromIndex]?.id !== trackId) {
     throw new Error('Queue changed. Refresh before editing.');
   }

@@ -44,7 +44,7 @@ import type { CreatePlaylistResponse, PlaylistWire, PlaylistsResponse } from '@/
 import type { QueueResponse } from '@/services/queueService';
 import type { UserSettings } from '@/services/settingsService';
 import type { CacheStats } from '@/types/api';
-import type { LibraryStats } from '@/types/domain';
+import { isRepeatMode, type LibraryStats } from '@/types/domain';
 
 /** Narrow an unknown value to an indexable object. */
 function asObject(v: unknown): Record<string, unknown> | null {
@@ -120,15 +120,19 @@ export function isArtistsListShape(v: unknown): v is ArtistsApiResponse {
  */
 export function isQueueResponseShape(v: unknown): v is QueueResponse {
   const o = asObject(v);
-  if (!o) return false;
-  if (!isItemArray(o.tracks)) return false;
-  if (o.current_index !== undefined && typeof o.current_index !== 'number') return false;
-  if (o.track_count !== undefined && typeof o.track_count !== 'number') return false;
-  // #4787: shuffle_enabled is the one true field name QueueManager emits — a
-  // wrong-typed value here is the same class of drift that let useQueueFetch
-  // silently read a phantom is_shuffled/isShuffled key for months.
-  if (o.shuffle_enabled !== undefined && typeof o.shuffle_enabled !== 'boolean') return false;
-  return true;
+  if (!o || !isItemArray(o.tracks) || !Number.isInteger(o.current_index)) return false;
+  if (o.track_count !== null && !Number.isInteger(o.track_count)) return false;
+  if (o.current_track != null && !isItemArray([o.current_track])) return false;
+  for (const flag of [o.shuffle_enabled, o.has_next, o.has_previous]) {
+    if (flag != null && typeof flag !== 'boolean') return false;
+  }
+  if (o.repeat_mode != null && !isRepeatMode(o.repeat_mode)) return false;
+  return o.revision == null || typeof o.revision === 'string';
+}
+
+export function isEditableQueue(v: unknown): v is QueueResponse & { revision: string } {
+  return isQueueResponseShape(v) && typeof v.revision === 'string'
+    && v.revision.trim().length > 0 && v.revision.length <= 64;
 }
 
 /** `GET /api/artists/{id}/tracks` — consumers read `tracks` and `name`. */

@@ -20,6 +20,8 @@ import type { QueueTrack, RepeatMode, Track } from '@/types/domain';
 import type { RootState } from '@/store';
 
 export interface RollbackState {
+  orderVersion: number;
+  playingId?: number;
   tracks: (Track | QueueTrack)[];
   currentIndex: number;
   isShuffled: boolean;
@@ -55,6 +57,8 @@ export function useQueueMutationGuards() {
   const snapshot = useCallback((): RollbackState => {
     const state = store.getState();
     return {
+      orderVersion: state.queue.orderVersion ?? 0,
+      playingId: state.player?.currentTrack?.id,
       tracks: selectQueueTracks(state),
       currentIndex: selectCurrentIndex(state),
       isShuffled: selectIsShuffled(state),

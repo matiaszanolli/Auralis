@@ -123,6 +123,16 @@ describe('reorderQueue route (the sibling that was already correct)', () => {
     vi.clearAllMocks();
   });
 
+  it('uses positions for nonconsecutive track IDs and keeps the selected track', async () => {
+    const { result } = setup();
+    const tracks = [track(13), track(56), track(98)];
+    act(() => { store.dispatch(reduxSetQueue(tracks)); });
+    get.mockResolvedValue({ tracks, track_count: 3, current_index: 0, revision: 'v2' });
+    await act(async () => { await result.current.reorderQueue([2, 0, 1]); });
+    expect(ids()).toEqual([98, 13, 56]);
+    expect((store.getState() as { queue: { currentIndex: number } }).queue.currentIndex).toBe(1);
+  });
+
   it('sends a full permutation to /queue/reorder', async () => {
     const { result } = setup();
 
@@ -146,14 +156,14 @@ describe('reorderQueue route (the sibling that was already correct)', () => {
     expect(route).not.toBe('/api/player/queue/move');
   });
 
-  it('rolls back without sending a move when the server order differs', async () => {
+  it('reconciles without sending a move when the server order differs', async () => {
     const { result } = setup();
-    get.mockResolvedValue({ revision: 'changed', tracks: [track(3), track(1), track(2)] });
+    get.mockResolvedValue({ revision: 'changed', current_index: 1, track_count: 3, tracks: [track(3), track(1), track(2)] });
     await act(async () => {
       await expect(result.current.reorderTrack(0, 1)).rejects.toBeDefined();
     });
     expect(put).not.toHaveBeenCalled();
-    expect(ids()).toEqual([1, 2, 3]);
+    expect(ids()).toEqual([3, 1, 2]);
   });
 
   it('the two mutations use different routes', async () => {

@@ -39,12 +39,12 @@ let store: ReturnType<typeof configureStore>;
 
 type RequestFn = (...args: unknown[]) => Promise<unknown>;
 
-const setup = (rest: Partial<Record<'post' | 'put' | 'delete', RequestFn>>) => {
+const setup = (rest: Partial<Record<'get' | 'post' | 'put' | 'delete', RequestFn>>) => {
   store = configureStore({ reducer: { queue: queueReducer } });
   store.dispatch(reduxSetQueue(seed));
 
   vi.spyOn(useRestAPIModule, 'useRestAPI').mockReturnValue({
-    get: vi.fn().mockResolvedValue({ revision: 'v1', tracks: seed }),
+    get: rest.get ?? vi.fn().mockResolvedValue({ revision: 'v1', tracks: seed, current_index: 0, track_count: seed.length }),
     post: vi.fn().mockImplementation(rest.post ?? (() => Promise.resolve({}))),
     put: vi.fn().mockImplementation(rest.put ?? (() => Promise.resolve({}))),
     patch: vi.fn(),
@@ -65,6 +65,20 @@ beforeEach(() => {
 });
 
 describe('useQueueMutations optimistic updates (#4583)', () => {
+  it.each(['remove', 'move', 'permute'])('keeps a broadcast during a failed %s', async kind => {
+    const rest = { get: vi.fn().mockRejectedValue(new Error('preflight failed')), put: vi.fn(), delete: vi.fn() };
+    const { result } = setup(rest);
+    await act(async () => {
+      const mutation = kind === 'remove' ? result.current.removeTrack(0)
+        : kind === 'move' ? result.current.reorderTrack(0, 2) : result.current.reorderQueue([1, 0, 2]);
+      store.dispatch(reduxSetQueue([...seed, track(7)]));
+      await expect(mutation).rejects.toBeDefined();
+    });
+    expect(rest.put).not.toHaveBeenCalled();
+    expect(rest.delete).not.toHaveBeenCalled();
+    expect(ids()).toEqual([1, 2, 3, 7]);
+  });
+
   describe('reorderTrack', () => {
     it('applies the new order before the PUT resolves', async () => {
       const { result } = setup({ put: pending });

@@ -7,6 +7,10 @@
 
 import { useCallback, useMemo } from 'react';
 import { useDispatch } from 'react-redux';
+import { isEditableQueue } from '@/api/responseGuards';
+import { isApiError } from '@/types/api';
+import { mapTrackInfoToTrack } from '@/hooks/player/trackInfoMapper';
+import { reconcileQueueIndex } from '@/hooks/player/queueIndexReconciliation';
 import { useRestAPI } from '@/hooks/api/useRestAPI';
 import {
   setQueue as reduxSetQueue,
@@ -70,15 +74,34 @@ export function useQueueEditMutations({ runMutation, snapshot }: QueueMutationRu
     (apply: () => void, send: (revision: string) => Promise<unknown>, code: string) => {
       const expected = snapshot().tracks;
       return runEdit(apply, async () => {
-        const current = await get<{ revision: string; tracks: { id: number }[] }>('/api/player/queue');
-        if (!current.revision || current.tracks.length !== expected.length ||
+        const applied = snapshot().orderVersion;
+        const read = () => get('/api/player/queue', { validate: isEditableQueue });
+        const reconcile = (current: Awaited<ReturnType<typeof read>>) => {
+          const live = snapshot();
+          if (live.orderVersion !== applied) return;
+          const tracks = current.tracks.map(mapTrackInfoToTrack);
+          const index = reconcileQueueIndex(tracks, current.current_index, live.playingId);
+          dispatch(reduxSetQueue(tracks));
+          if (index !== null) dispatch(reduxSetCurrentIndex(index));
+        };
+        const current = await read();
+        if (snapshot().orderVersion !== applied) throw new Error('Queue changed during edit.');
+        if (current.tracks.length !== expected.length ||
             expected.some((track, index) => track.id !== current.tracks[index].id)) {
+          reconcile(current);
           throw new Error('Queue changed. Refresh before editing.');
         }
-        return send(current.revision);
+        try {
+          return await send(current.revision);
+        } catch (err) {
+          if (isApiError(err) && err.status === 409 && snapshot().orderVersion === applied) {
+            reconcile(await read());
+          }
+          throw err;
+        }
       }, code);
     },
-    [get, runEdit, snapshot]
+    [get, runEdit, snapshot, dispatch]
   );
 
   const removeTrack = useCallback(

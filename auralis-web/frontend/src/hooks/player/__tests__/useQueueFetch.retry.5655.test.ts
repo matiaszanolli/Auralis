@@ -27,7 +27,7 @@ describe('useQueueFetch retry (#5655)', () => {
   it('seeds the queue after a transient failure instead of keeping the empty default', async () => {
     const queue = {
       tracks: [{ id: 1, title: 'A', artist: 'X', album: 'Al', duration: 180 }],
-      current_index: 0, shuffle_enabled: false, repeat_mode: 'off',
+      current_index: 0, track_count: 1, shuffle_enabled: false, repeat_mode: 'off',
     };
     const get = vi.fn()
       .mockRejectedValueOnce(new APIRequestError('Network error: backend starting', 0))

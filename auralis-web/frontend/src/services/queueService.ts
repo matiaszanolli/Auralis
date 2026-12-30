@@ -25,6 +25,7 @@ export interface QueueResponse {
   // (player_state.py's TrackInfo: artist/album always present, filepath
   // Field(exclude=True) so it's never actually sent). Using the canonical
   // TrackInfo means a caller doesn't inherit a landmine.
+  revision?: string | null;
   tracks: TrackInfo[];
   current_index: number;
   track_count: number | null;

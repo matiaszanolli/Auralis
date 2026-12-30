@@ -10,7 +10,7 @@
  */
 
 import { useEffect } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
+import { useDispatch, useStore } from 'react-redux';
 import { useRestAPI } from '@/hooks/api/useRestAPI';
 import { isQueueResponseShape } from '@/api/responseGuards';
 import {
@@ -44,10 +44,11 @@ import type { QueueResponse } from '@/services/queueService';
 export function useQueueFetch(): void {
   const { get } = useRestAPI();
   const dispatch = useDispatch<AppDispatch>();
-  const queueTracks = useSelector((state: RootState) => state.queue.tracks);
-  const playingTrackId = useSelector((state: RootState) => state.player?.currentTrack?.id) ?? null;
+  const store = useStore<RootState>();
 
   useEffect(() => {
+    const initial = store.getState().queue;
+    if (initial.tracks.length) return;
     let isActive = true;
 
     const fetchInitialQueue = async () => {
@@ -64,7 +65,9 @@ export function useQueueFetch(): void {
         if (response && isActive) {
           // If the WS subscription already populated the queue, don't
           // overwrite it with the GET's potentially-stale snapshot (#6396).
-          if (queueTracks.length > 0) return;
+          const live = store.getState();
+          if (live.queue.orderVersion !== initial.orderVersion || live.queue.tracks.length) return;
+          const playingTrackId = live.player?.currentTrack?.id;
 
           // Backend sends snake_case (#5009: mapped via the same helper
           // usePlayerStateSync uses, not a raw cast — the resulting Redux
@@ -104,5 +107,5 @@ export function useQueueFetch(): void {
     return () => {
       isActive = false;
     };
-  }, [get, dispatch]);
+  }, [get, dispatch, store]);
 }

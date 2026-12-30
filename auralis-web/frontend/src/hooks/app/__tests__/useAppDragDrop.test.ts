@@ -18,7 +18,7 @@ describe('useAppDragDrop', () => {
     // Set up MSW handlers for drag-drop endpoints
     server.use(
       http.get('/api/player/queue', () => HttpResponse.json({
-        revision: 'v1', tracks: [2, 1, 3, 4].map(id => ({ id })),
+        revision: 'v1', track_count: 4, current_index: 0, tracks: [2, 1, 3, 4].map(id => ({ id })),
       })),
       http.get('/api/playlists/:id', () => HttpResponse.json({
         revision: 'order-v1', tracks: [1, 2, 3].map(id => ({ id })),

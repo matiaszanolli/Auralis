@@ -53,6 +53,7 @@ const queueSlice = createSlice({
         } else {
           state.tracks.push(action.payload);
         }
+        state.orderVersion = (state.orderVersion ?? 0) + 1;
         state.lastUpdated = action.meta.timestamp;
       },
       prepare(track: Track, position?: number) {
@@ -66,6 +67,7 @@ const queueSlice = createSlice({
     addTracks: {
       reducer(state, action: PayloadAction<Track[], string, { timestamp: number }>) {
         state.tracks.push(...action.payload);
+        state.orderVersion = (state.orderVersion ?? 0) + 1;
         state.lastUpdated = action.meta.timestamp;
       },
       prepare(tracks: Track[]) {
@@ -87,6 +89,7 @@ const queueSlice = createSlice({
           } else if (index === state.currentIndex && state.currentIndex >= state.tracks.length) {
             state.currentIndex = Math.max(0, state.currentIndex - 1);
           }
+          state.orderVersion = (state.orderVersion ?? 0) + 1;
           state.lastUpdated = action.meta.timestamp;
         }
       },
@@ -128,6 +131,7 @@ const queueSlice = createSlice({
           state.currentIndex = Math.min(state.tracks.length - 1, state.currentIndex + 1);
         }
 
+        state.orderVersion = (state.orderVersion ?? 0) + 1;
         state.lastUpdated = action.meta.timestamp;
       },
       prepare(payload: { fromIndex: number; toIndex: number }) {
@@ -142,6 +146,7 @@ const queueSlice = createSlice({
       reducer(state, action: PayloadAction<void, string, { timestamp: number }>) {
         state.tracks = [];
         state.currentIndex = 0;
+        state.orderVersion = (state.orderVersion ?? 0) + 1;
         state.lastUpdated = action.meta.timestamp;
       },
       prepare() {
@@ -156,6 +161,7 @@ const queueSlice = createSlice({
       reducer(state, action: PayloadAction<Track[], string, { timestamp: number }>) {
         state.tracks = action.payload;
         state.currentIndex = Math.max(0, Math.min(state.currentIndex, state.tracks.length - 1));
+        state.orderVersion = (state.orderVersion ?? 0) + 1;
         state.lastUpdated = action.meta.timestamp;
       },
       prepare(tracks: Track[]) {
@@ -194,6 +200,7 @@ const queueSlice = createSlice({
           }
         }
         if (patched) {
+          state.orderVersion = (state.orderVersion ?? 0) + 1;
           state.lastUpdated = action.meta.timestamp;
         }
       },
@@ -210,6 +217,7 @@ const queueSlice = createSlice({
         const index = action.payload;
         if (index >= 0 && index < state.tracks.length) {
           state.currentIndex = index;
+          state.orderVersion = (state.orderVersion ?? 0) + 1;
           state.lastUpdated = action.meta.timestamp;
         }
       },
@@ -246,16 +254,8 @@ const queueSlice = createSlice({
       },
     },
 
-    /**
-     * Reset queue state
-     *
-     * No production dispatch sites (#4921) — kept as an idiomatic
-     * Redux action. Live sync uses field-level dispatches; see the note on
-     * resetPlayer in playerSlice.ts for why the bulk-update siblings were
-     * deleted rather than documented.
-     */
     resetQueue(state) {
-      Object.assign(state, initialState);
+      Object.assign(state, initialState, { orderVersion: (state.orderVersion ?? 0) + 1 });
     },
   },
 });
