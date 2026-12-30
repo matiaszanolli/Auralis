@@ -135,7 +135,7 @@ jobs:
       # was pinned nowhere at all. requirements-lock.txt is what CI and the
       # release build actually install, so making it agree with the manifest is
       # what turns these pins from documentation into a constraint.
-      - name: Verify requirements-lock.txt installs exactly what requirements.txt pins
+      - name: Verify requirements-lock.txt matches requirements.txt, uv.lock and hashes
         run: python .github/scripts/check_lock_matches_manifest.py
 
   pinned-parser-dependencies:

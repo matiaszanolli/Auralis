@@ -103,7 +103,8 @@ def amplitude_to_db_array(x: "np.ndarray | float") -> "np.ndarray":
     """20*log10(x + AMPLITUDE_EPS) over an array — the guarded array form of
     to_db() (#5785 unified the scalar half; #6230 the array half). Returns
     float64 for float32 input, like any log-scale conversion."""
-    return 20 * np.log10(np.asarray(x, dtype=float) + AMPLITUDE_EPS)
+    result: np.ndarray = 20 * np.log10(np.asarray(x, dtype=float) + AMPLITUDE_EPS)
+    return result
 
 #: RMS/std level below which a channel counts as digital silence for the
 #: stereo-correlation guard (#6230) — shared by dsp/utils/stereo.py and

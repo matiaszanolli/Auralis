@@ -18,7 +18,7 @@ tests (#4104, #4237, #4503, #5108) do directly.
 
 from auralis.dsp.utils.conversion import amplitude_to_db, db_to_amplitude
 from collections.abc import Callable
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 
@@ -73,7 +73,7 @@ class ContinuousDSPOpsMixin:
         content_profile = {'fingerprint': self.last_fingerprint}
 
         # Apply EQ
-        audio = eq_processor.apply_psychoacoustic_eq(audio, targets, content_profile)
+        audio = cast(np.ndarray, eq_processor.apply_psychoacoustic_eq(audio, targets, content_profile))
 
         debug(f"[EQ] Applied curve with blend {params.eq_blend:.2f}: "
               f"bass {eq_curve['low_shelf_gain']:+.1f} dB, "

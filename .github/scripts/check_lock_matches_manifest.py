@@ -20,7 +20,8 @@ Checks, in order of what they catch:
    Catches a package added to the manifest but never locked, which would then
    be resolved freely at install time — the exact hole `--require-hashes` is
    supposed to close.
-3. The lock hash-locks every entry.
+3. The lock resolves every package to the same version as ``uv.lock`` (#6898).
+4. The lock hash-locks every entry.
    A lock line with no ``--hash`` silently downgrades `--require-hashes` for
    that package (pip rejects the *file* only if NO line has hashes).
 
@@ -34,11 +35,13 @@ from __future__ import annotations
 
 import re
 import sys
+import tomllib
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = REPO_ROOT / "requirements.txt"
 LOCK = REPO_ROOT / "requirements-lock.txt"
+UV_LOCK = REPO_ROOT / "uv.lock"
 
 # `name==version`, tolerating extras (`uvicorn[standard]==0.52.1`), a trailing
 # line continuation, and an environment marker (`uvloop==0.22.1 ; sys_platform
@@ -88,14 +91,48 @@ def lock_pins(path: Path) -> tuple[dict[str, str], set[str]]:
     return pins, hashed
 
 
+def uv_lock_pins(path: Path) -> dict[str, str]:
+    """Return name -> version for every package resolved in uv.lock."""
+    data = tomllib.loads(path.read_text())
+    pins: dict[str, str] = {}
+    for package in data.get("package", []):
+        name = package.get("name")
+        version = package.get("version")
+        if isinstance(name, str) and isinstance(version, str):
+            pins[normalize(name)] = version
+    return pins
+
+
+def resolution_differences(
+    uv_pins: dict[str, str], runtime_pins: dict[str, str]
+) -> list[str]:
+    """Compare the runtime lock against uv.lock for every package in it (#6898)."""
+    differences: list[str] = []
+    for name in sorted(runtime_pins):
+        version = runtime_pins[name]
+        uv_version = uv_pins.get(name)
+        if uv_version is None:
+            differences.append(
+                f"{name}: requirements-lock.txt installs =={version} but it is "
+                f"ABSENT from uv.lock"
+            )
+        elif uv_version != version:
+            differences.append(
+                f"{name}: requirements-lock.txt installs =={version} but "
+                f"uv.lock resolves =={uv_version}"
+            )
+    return differences
+
+
 def main() -> int:
-    for path in (MANIFEST, LOCK):
+    for path in (MANIFEST, LOCK, UV_LOCK):
         if not path.exists():
             print(f"::error::Missing manifest: {path}")
             return 1
 
     manifest = manifest_pins(MANIFEST)
     lock, hashed = lock_pins(LOCK)
+    uv_pins = uv_lock_pins(UV_LOCK)
     failures: list[str] = []
 
     for name, want in sorted(manifest.items()):
@@ -112,21 +149,27 @@ def main() -> int:
         elif name not in hashed:
             failures.append(f"{name}: present in the lock but carries no --hash entry")
 
+    failures.extend(resolution_differences(uv_pins, lock))
+
     if failures:
-        print("::error::requirements-lock.txt does not match requirements.txt (#4871)")
+        print(
+            "::error::requirements-lock.txt does not match requirements.txt "
+            "or uv.lock (#4871, #6898)"
+        )
         for line in failures:
             print(f"  {line}")
         print()
-        print("The lock is what CI and the release build actually install, so a")
-        print("mismatch means the manifest describes a stack nothing runs.")
-        print("Regenerate it (--universal is required — see requirements.txt's header):")
+        print("The runtime lock is what CI and the release build install, while")
+        print("local dev (`uv sync`) uses uv.lock; both must resolve the same stack.")
+        print("Update requirements.txt and both locks together, then regenerate:")
         print("  uv pip compile requirements.txt --generate-hashes --universal \\")
         print("    --python-version 3.14 -o requirements-lock.txt")
         return 1
 
     print(
         f"OK: all {len(manifest)} manifest pins are present, version-identical "
-        f"and hash-locked in requirements-lock.txt."
+        f"and hash-locked in requirements-lock.txt, and all {len(lock)} locked "
+        f"packages match uv.lock."
     )
     return 0
 

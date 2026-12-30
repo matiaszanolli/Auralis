@@ -9,7 +9,7 @@ ORM model for audio tracks (#4511 split of `models/core.py`).
 """
 
 from datetime import datetime
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 if TYPE_CHECKING:
     from .album import Album
@@ -103,7 +103,7 @@ class Track(Base, TimestampMixin):
             'idx_tracks_favorite_title', favorite, collate(title, 'NOCASE'),
             sqlite_where=(favorite == True),  # noqa: E712 — SQL filter clause
         ),
-        Index('idx_tracks_last_played', desc(last_played)),
+        Index('idx_tracks_last_played', cast(Any, desc(last_played))),
         Index('idx_tracks_album_id', album_id),
         Index('idx_tracks_year', year),
     )

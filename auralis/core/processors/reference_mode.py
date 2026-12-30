@@ -44,13 +44,13 @@ def apply_reference_matching(target_audio: np.ndarray,
         gain_factor = 1.0
 
     # Apply gain
-    matched_audio = target_audio * gain_factor
+    matched_audio: np.ndarray = target_audio * gain_factor
 
     # Only normalize if clipping would occur
     peak_level = np.max(np.abs(matched_audio))
     if peak_level > 0.98:
         # Gentle normalization that preserves RMS ratio as much as possible
         normalization_factor = 0.98 / peak_level
-        matched_audio = matched_audio * normalization_factor
+        matched_audio = np.asarray(matched_audio * normalization_factor)
 
     return matched_audio

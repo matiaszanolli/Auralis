@@ -93,8 +93,8 @@ class HybridMode:
         adaptive_processed = self.adaptive_processor.process(target_audio, eq_processor)
 
         # Blend the two results
-        blended_audio = (reference_matched * (1 - adaptation_strength) +
-                        adaptive_processed * adaptation_strength)
+        blended_audio: np.ndarray = (reference_matched * (1 - adaptation_strength) +
+                                     adaptive_processed * adaptation_strength)
 
         # Catch NaN/Inf before normalization — normalize() would propagate
         # them silently into the output (#3429). The repair is bounded

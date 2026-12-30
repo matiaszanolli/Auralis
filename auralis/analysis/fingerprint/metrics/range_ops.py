@@ -102,7 +102,8 @@ def percentile_based_normalization(
     ref_value: float = float(np.percentile(values, percentile))
 
     if ref_value <= SafeOperations.EPSILON:
-        return np.ones_like(values, dtype=float) * 0.5
+        ones: np.ndarray = np.ones_like(values, dtype=float) * 0.5
+        return ones
 
     normalized: np.ndarray = values / ref_value
 

@@ -15,9 +15,9 @@ instead of a per-repository sweep.
 
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
-from typing import Any, TypeVar
+from typing import Any, TypeVar, cast
 
-from sqlalchemy import ColumnElement, ScalarSelect, Select, String, collate, func, select, text
+from sqlalchemy import ColumnElement, ScalarSelect, String, collate, func, select, text
 from sqlalchemy.orm import Session
 
 from ...utils.logging import error
@@ -206,7 +206,7 @@ class BaseRepository:
         scope = self._write_session_scope() if write else self._session_scope()
         return _GuardedScope(scope, failure_message)
 
-    def _first_detached(self, session: Session, stmt: Select[tuple[_T]]) -> _T | None:
+    def _first_detached(self, session: Session, stmt: Any) -> _T | None:
         """First row of *stmt* (or None), detached together with everything
         eager-loaded under it.
 
@@ -216,14 +216,14 @@ class BaseRepository:
         """
         row = session.execute(stmt).scalars().unique().first()
         session.expunge_all()
-        return row
+        return cast(_T | None, row)
 
-    def _all_detached(self, session: Session, stmt: Select[tuple[_T]]) -> list[_T]:
+    def _all_detached(self, session: Session, stmt: Any) -> list[_T]:
         """All rows of *stmt*, detached together with their eager-loaded
         relatives. The list twin of :meth:`_first_detached`."""
         rows = list(session.execute(stmt).scalars().unique().all())
         session.expunge_all()
-        return rows
+        return cast(list[_T], rows)
 
 
 class _GuardedScope:

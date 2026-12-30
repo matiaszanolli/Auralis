@@ -65,11 +65,11 @@ class EnvelopeFollower:
             release_ms: Release time in milliseconds
         """
         self.sample_rate = sample_rate
-        self.envelope = 0.0
+        self.envelope: float = 0.0
 
         # Convert time constants to coefficients
-        self.attack_coeff = np.exp(-1.0 / (attack_ms * 0.001 * sample_rate))
-        self.release_coeff = np.exp(-1.0 / (release_ms * 0.001 * sample_rate))
+        self.attack_coeff: float = float(np.exp(-1.0 / (attack_ms * 0.001 * sample_rate)))
+        self.release_coeff: float = float(np.exp(-1.0 / (release_ms * 0.001 * sample_rate)))
 
     def process(self, input_level: float) -> float:
         """Process input level and return envelope"""

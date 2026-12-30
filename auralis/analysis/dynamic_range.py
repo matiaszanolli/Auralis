@@ -283,7 +283,7 @@ class DynamicRangeAnalyzer(DynamicsMetricsMixin, DRValueMixin):
             }
 
         keys = ['rms_range_db', 'rms_variance', 'rms_stability']
-        avg = {}
+        avg: dict[str, Any] = {}
         for key in keys:
             avg[key] = float(np.mean([v[key] for v in variations]))
 
@@ -309,7 +309,7 @@ class DynamicRangeAnalyzer(DynamicsMetricsMixin, DRValueMixin):
             }
 
         keys = ['peak_count', 'peak_density', 'average_peak_level_db', 'peak_level_variance', 'max_peak_level_db']
-        avg = {}
+        avg: dict[str, Any] = {}
         for key in keys:
             values = [d.get(key, 0.0 if key != 'max_peak_level_db' and key != 'average_peak_level_db' else -np.inf) for d in distributions]
             avg[key] = float(np.mean(values))
@@ -333,7 +333,7 @@ class DynamicRangeAnalyzer(DynamicsMetricsMixin, DRValueMixin):
             'envelope_range_db', 'envelope_variance', 'average_attack_rate',
             'average_release_rate', 'envelope_smoothness'
         ]
-        avg = {}
+        avg: dict[str, Any] = {}
         for key in single_keys:
             avg[key] = float(np.mean([e[key] for e in envelope_stats_list]))
 

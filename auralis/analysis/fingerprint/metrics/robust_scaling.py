@@ -77,7 +77,7 @@ def normalize_with_zscore(
         return np.zeros_like(values, dtype=float)
 
     # Z-score normalization
-    normalized = (values - mean) / std
+    normalized: np.ndarray = (values - mean) / std
 
     return normalized
 
@@ -133,7 +133,7 @@ def robust_scale(
         return np.zeros_like(values, dtype=float)
 
     # Robust scaling
-    scaled = (values - q2) / iqr
+    scaled: np.ndarray = (values - q2) / iqr
 
     return scaled
 
@@ -232,6 +232,6 @@ def mad_scaling(
         return np.zeros_like(values, dtype=float)
 
     # Scale using MAD
-    scaled = (values - median) / (mad * scale_factor)
+    scaled: np.ndarray = (values - median) / (mad * scale_factor)
 
     return scaled

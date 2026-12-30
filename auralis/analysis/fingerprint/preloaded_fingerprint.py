@@ -12,7 +12,7 @@ queue cannot exceed the ~3.4 GB cap together (#6364).
 """
 
 import numpy as np
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 
 from .analysis_budget import analysis_budget, AnalysisCancelled
@@ -27,7 +27,7 @@ def _maybe_reserve(
     *,
     interactive: bool = False,
     should_stop: Callable[[], bool] | None = None,
-):
+) -> Iterator[None]:
     """Context manager that reserves from analysis_budget if minutes > 0."""
     if minutes > 0:
         with analysis_budget.reserve(minutes, interactive=interactive, should_stop=should_stop):

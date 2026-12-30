@@ -160,7 +160,7 @@ class CompressionStrategies:
         # term is added a block at a time so it never exists whole. soft_clip's
         # result is never written in place, so this stays correct if it ever
         # hands back its input unchanged.
-        blended = compressed * amount
+        blended: np.ndarray = compressed * amount
         del compressed
         dry = 1.0 - amount
         for start in range(0, len(audio), _BLEND_BLOCK):

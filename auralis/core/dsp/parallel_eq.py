@@ -86,7 +86,8 @@ class ParallelEQUtilities:
         # gets ADDED. A Python float never promotes an array's dtype (NEP 50),
         # so the add stays audio.dtype.
         boost_diff = db_to_amplitude(boost_db) - 1.0
-        return (audio + band * boost_diff).astype(audio.dtype)
+        result: np.ndarray = (audio + band * boost_diff).astype(audio.dtype)
+        return result
 
     @staticmethod
     def apply_low_shelf_boost(

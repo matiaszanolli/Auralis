@@ -109,7 +109,7 @@ class AlbumRepository(AlbumArtworkMixin):
         """
         with self._session_scope() as session:
             total = session.execute(select(func.count()).select_from(Album)).scalar_one()
-            albums = self._all_detached(
+            albums: list[Album] = self._all_detached(
                 session,
                 select(Album)
                 .options(*_ALBUM_LIST_OPTIONS)
@@ -149,7 +149,7 @@ class AlbumRepository(AlbumArtworkMixin):
                 .where(search_filter)
             ).scalar_one_or_none() or 0
 
-            results = self._all_detached(
+            results: list[Album] = self._all_detached(
                 session,
                 select(Album)
                 .join(Album.artist, isouter=True)

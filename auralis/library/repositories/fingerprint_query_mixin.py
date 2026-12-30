@@ -55,7 +55,8 @@ class FingerprintQueryMixin(BaseRepository):
             ).all()
             for album_id, fingerprint in rows:
                 session.expunge(fingerprint)
-                by_album.setdefault(album_id, []).append(fingerprint)
+                if album_id is not None:
+                    by_album.setdefault(album_id, []).append(fingerprint)
         return by_album
 
     def get_by_track_id(self, track_id: int) -> TrackFingerprint | None:
@@ -168,8 +169,8 @@ class FingerprintQueryMixin(BaseRepository):
             fingerprints = []
             for fp, play_count, favorite in session.execute(stmt).all():
                 session.expunge(fp)
-                fp.play_count = play_count or 0
-                fp.favorite = bool(favorite)
+                setattr(fp, "play_count", play_count or 0)
+                setattr(fp, "favorite", bool(favorite))
                 fingerprints.append(fp)
             return fingerprints
 

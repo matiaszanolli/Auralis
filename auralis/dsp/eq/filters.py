@@ -33,7 +33,7 @@ def _clamp_and_log_gains(gains: np.ndarray) -> np.ndarray:
         # Log the clamping event for debugging
         original_min = float(np.min(gains))
         original_max = float(np.max(gains))
-        clamped_gains = np.clip(gains, -MAX_EQ_GAIN_DB, MAX_EQ_GAIN_DB)
+        clamped_gains: np.ndarray = np.clip(gains, -MAX_EQ_GAIN_DB, MAX_EQ_GAIN_DB)
         from ...utils.logging import debug
         debug(
             f"EQ gains clamped to ±{MAX_EQ_GAIN_DB} dB: "

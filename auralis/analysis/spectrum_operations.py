@@ -138,8 +138,8 @@ class SpectrumOperations(WeightingMixin):
         if previous_spectrum is None:
             return current_spectrum
 
-        return (smoothing_factor * previous_spectrum +
-                (1 - smoothing_factor) * current_spectrum)
+        return np.asarray(smoothing_factor * previous_spectrum +
+                          (1 - smoothing_factor) * current_spectrum)
 
     @staticmethod
     def calculate_spectral_centroid(frequency_bins: np.ndarray,
