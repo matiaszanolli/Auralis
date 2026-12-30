@@ -14,6 +14,7 @@ with centralized defaults and lazy evaluation.
 from auralis.dsp.constants import SPECTRAL_CENTROID_HZ_DEFAULT
 from dataclasses import dataclass
 
+from ...analysis.fingerprint.audio_fingerprint_analyzer import require_finite
 from ...analysis.fingerprint.schema import DIMENSION_NAMES
 from ...dsp.utils.loudness_targets import DEFAULT_TARGET_LUFS
 
@@ -95,6 +96,10 @@ class FingerprintUnpacker:
     """
 
     _fp: dict[str, float]
+
+    def __post_init__(self) -> None:
+        # Partial fingerprints keep their defaults. Ignore unrelated metadata.
+        require_finite(self.as_dict(), "mastering")
 
     def _get(self, key: str) -> float:
         return self._fp.get(key, FINGERPRINT_DEFAULTS[key])
