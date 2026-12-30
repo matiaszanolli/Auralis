@@ -22,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent / "auralis-web" / "ba
 
 from core.level_constants import GAIN_RAMP_SECONDS, LEVEL_SMOOTHING_GATE_DB, MAX_GAIN_CORRECTION_DB
 from core.level_manager import LevelManager
+from core.level_peak_guard import PEAK_CEILING  # noqa: E402
 
 
 SR = 44100
@@ -164,8 +165,12 @@ def test_ramps_back_to_unity_after_held_adjustment():
     first = float(out[0, 0])
     held = float(out[ramp_len + 100, 0])
 
-    # First sample starts at the previous held gain, not unity.
-    assert first == pytest.approx(float(next_chunk[0, 0]) * held_gain, rel=1e-3)
+    # #6817: the ramp-back gain is capped against the current chunk's headroom,
+    # so a held boost isn't applied to a chunk that already peaks near the ceiling.
+    max_safe_gain = PEAK_CEILING / float(np.max(np.abs(next_chunk)))
+    effective_held_gain = min(held_gain, max_safe_gain)
+    # First sample starts at the (capped) held gain, not unity.
+    assert first == pytest.approx(float(next_chunk[0, 0]) * effective_held_gain, rel=1e-3)
     # By the end of the ramp window it has settled at unity (raw sample).
     assert held == pytest.approx(float(next_chunk[ramp_len + 100, 0]), rel=1e-3)
 

@@ -147,6 +147,10 @@ class LevelTransitionMixin:
             # continuous instead of stepping by the full adjustment (#3831).
             # Clamped (#4729) in case history already holds an unclamped legacy value.
             prev_gain_db = _clamp_gain_db(self.gain_history[-1] if self.gain_history else 0.0)
+            # Cap prev_gain against the current chunk so a boost sized for the
+            # previous (quiet) chunk's headroom isn't applied to a loud onset
+            # that already peaks at the limiter ceiling (#6817).
+            prev_gain_db = peak_safe_gain_db(prev_gain_db, chunk)
             prev_gain = db_to_amplitude(prev_gain_db)
 
             env = self._gain_envelope(
@@ -194,6 +198,9 @@ class LevelTransitionMixin:
             # Clamped (#4729) in case history already holds an unclamped legacy value.
             prev_gain_db = _clamp_gain_db(self.gain_history[-1] if self.gain_history else 0.0)
             if apply_adjustment and prev_gain_db != 0.0:
+                # Cap prev_gain against the current chunk so a held boost isn't
+                # applied to a loud onset that already peaks at the ceiling (#6817).
+                prev_gain_db = peak_safe_gain_db(prev_gain_db, chunk)
                 prev_gain = db_to_amplitude(prev_gain_db)
                 env = self._gain_envelope(
                     n_samples=len(chunk),
