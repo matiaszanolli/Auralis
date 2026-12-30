@@ -334,3 +334,19 @@ class TestBothReadSitesAreBounded:
             "reads should use the same CHUNK_PROCESS_TIMEOUT constant as every "
             "sibling streaming path, not a local literal"
         )
+
+
+@pytest.mark.asyncio
+async def test_stalled_header_releases_permit():
+    release = threading.Event()
+    controller = _make_controller()
+    controller._send_error = AsyncMock()
+    permits = controller._stream_semaphore._value
+    try:
+        with patch.object(_BlockingSoundFile, "__enter__", side_effect=lambda: release.wait(3)):
+            await asyncio.wait_for(_run_stream(controller, _make_websocket([]), release, []), 2)
+        assert "Storage timeout" in controller._send_error.await_args.args[2]
+        assert controller._send_error.await_args.kwargs["stream_continues"] is False
+        assert controller._stream_semaphore._value == permits
+    finally:
+        release.set()

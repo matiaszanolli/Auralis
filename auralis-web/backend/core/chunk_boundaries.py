@@ -149,6 +149,7 @@ def chunk_for_position(
     if (
         index < total_chunks - 1
         and emitted_chunk_length(index) - offset < min_remainder
+        and (total_duration is None or emitted_chunk_start(index + 1) <= duration - min_remainder)
     ):
         index += 1
         offset = 0.0
