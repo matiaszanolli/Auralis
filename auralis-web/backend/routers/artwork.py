@@ -37,20 +37,6 @@ from .artwork_manage import (
 logger = logging.getLogger(__name__)
 
 
-# NOTE: GET /api/albums/{album_id}/artwork has no response_model on purpose —
-# it returns raw image bytes (FileResponse/Response), not JSON. Same for the
-# other binary routes in this codebase; only the JSON routes below are typed.
-
-
-# ============================================================================
-# DEPENDENCY WIRING (#4670)
-#
-# create_artwork_router() used to be a 330-line closure: every handler below
-# was nested inside it purely to reach connection_manager/get_repository_factory
-# via closure capture, which made a handler impossible to import or call
-# without first building the whole router. Handlers are now module level; they
-# reach the same callables through FastAPI Depends() instead.
-#
 # Factory calls can coexist in one process (the live app plus throwaway test
 # apps), so each router publishes its own deps through a request ContextVar.
 # The module-level holder is only the fallback for direct handler calls where

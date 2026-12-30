@@ -143,8 +143,7 @@ async def stream_normal_audio(
         from .chunk_boundaries import normal_stream_plan
         plan = normal_stream_plan(total_frames, sample_rate, start_position)
         duration = plan.duration
-        # Report playback position to the cache manager so the streamlined
-        # cache worker can prefetch chunks for this track (#5959).
+        # Publishing the normal preset suspends processed prefetch.
         await streamlined_cache_manager.update_position(
             track_id=track_id,
             position=plan.effective_position,

@@ -181,3 +181,25 @@ class TestSeekStreamErrorCode:
         errors = _error_frames(sent)
         assert errors, "Expected an audio_stream_error message"
         assert errors[0]["data"]["code"] != "SEEK_ERROR"
+
+
+@pytest.mark.asyncio
+async def test_cache_sees_resolved_seek_before_stream_start():
+    from cache import streamlined_cache_manager
+
+    controller, ws = _wire_controller(_make_processor(), [])
+    observed = []
+
+    async def start(_ws, **kwargs):
+        observed.append((kwargs["seek_position"], await streamlined_cache_manager.get_playback_snapshot()))
+        return False
+
+    with patch("pathlib.Path.exists", return_value=True), \
+         patch.object(controller, "_check_or_queue_fingerprint", new=AsyncMock()), \
+         patch.object(controller, "_send_stream_start", side_effect=start):
+        await controller.stream_enhanced_audio_from_position(
+            track_id=TRACK_ID, preset=PRESET, intensity=INTENSITY, websocket=ws, start_position=94.9
+        )
+    position, snapshot = observed[0]
+    assert position == snapshot.position == 95.0
+    assert snapshot.chunk_idx == 9

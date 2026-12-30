@@ -7,8 +7,6 @@ Simple background worker that builds two-tier caches:
 - Priority 2: Full track cache (Tier 2) - enables instant seeking
 - Priority 3: Previous track - enables instant back button
 
-Replaces complex multi-tier worker (373 lines) with simple predictive logic (~150 lines).
-
 This module is the public facade (#5037): it owns the worker lifecycle and the
 per-chunk processing entry point, and composes three siblings: the processor
 cache (``core/streamlined_processor_cache.py``), its render leases and close

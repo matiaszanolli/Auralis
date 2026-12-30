@@ -5,15 +5,12 @@ Seekable Audio Probe
 Decides whether libsndfile can read a track in place (`can_seek_natively`), so
 `SeekableSource` converts only the files that genuinely need it.
 
-Trigger on capability, not on extension (#4737): libsndfile 1.2.x opens MP3, OGG
-and FLAC natively although `FFMPEG_FORMATS` lists MP3 and OGG, so converting on
-suffix would ADD a full decode for `.mp3`, the dominant library format. The
-decision is made by actually trying to open the file.
+Prefer native access when the two decoders agree on the timeline.
 
 Opening is not the same as reading all of it (#6314). For an MP3 with no Xing
 header libsndfile opens fine but sizes the file wrongly and silently stops
 short. For the FFmpeg formats, `can_seek_natively` therefore also requires
-libsndfile's length to match ffprobe's; only a disagreement pays the decode.
+libsndfile's length and frame rate to match ffprobe's.
 
 :copyright: (C) 2024 Auralis Team
 :license: AGPL-3.0-or-later (dual-licensed, see LICENSE / COMMERCIAL_LICENSE.md)

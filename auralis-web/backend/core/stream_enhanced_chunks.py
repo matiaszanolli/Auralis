@@ -17,12 +17,7 @@ the pause gate likewise, and the enhanced copy never sent a
 ``recovery_position`` on a chunk DSP timeout at all (#5761). There is one loop
 now, so a fix lands once.
 
-The split point is deliberate. #5032's own proposed fix says to leave the
-semaphore/cancel/finally skeleton in the handler, because that is where the
-#3493/#4999/#5074 fix history lives — so the permit, the cancel event and the
-processor teardown all stay there, and only the loop between them moves. What
-that buys is a unit boundary: chunk production and delivery can now be read
-and changed without the setup and teardown wrapped around them.
+The handler owns the permit, cancellation event and processor teardown.
 
 The loop itself is the shared one in stream_pump.py, which the normal
 stream runs too (#6627); this module is the enhanced flavour of it.

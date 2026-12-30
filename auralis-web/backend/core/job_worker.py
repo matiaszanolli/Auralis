@@ -5,9 +5,7 @@ Job worker loop for the ProcessingEngine
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Owns the job queue, concurrency semaphore, per-job task registry, and the
-dispatch loop. Extracted from processing_engine.py (#4250); the slot lifecycle,
-fire-and-forget dispatch, and cancellation/stop semantics are unchanged
-(preserves #2332, #2299, #2459, #3531/BE-NEW-73, #2217, #3512/BE-NEW-54, #2746).
+dispatch loop. Shutdown drains terminal jobs and interrupts unfinished work.
 
 The worker holds a back-reference to the engine only to reach the job-lifecycle
 surface it must drive: process_job(), cleanup_old_jobs(), the jobs registry, and
