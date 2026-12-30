@@ -1,9 +1,5 @@
 """
-Continuous Space Processing Mode
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-Processing mode using continuous parameter space instead of discrete presets.
-Generates optimal parameters from audio fingerprints.
+Build continuous processing parameters from fingerprints or fixed targets.
 
 :copyright: (C) 2024 Auralis Team
 :license: AGPL-3.0-or-later (dual-licensed, see LICENSE / COMMERCIAL_LICENSE.md)

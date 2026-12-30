@@ -70,23 +70,11 @@ class PlayerStateManager(PositionTickerMixin):
         await self._broadcast_state(state)
 
     async def update_state(self, **kwargs: Any) -> None:
-        """
-        Update player state and broadcast changes.
+        """Update PlayerState fields and broadcast the resulting snapshot.
 
-        #3723 held the broadcast inside `_lock` so concurrent update_state()
-        calls could not reorder their outgoing WebSocket messages — but that
-        meant a single slow WS client (full TCP receive buffer, backgrounded
-        Electron client) stalled every other update_state() call for the
-        duration of its send (#3732). Fixed via a monotonic `seq` counter
-        instead: mutation + snapshot happen under the lock, the lock is
-        released, and the broadcast (which can now race with other
-        broadcasts) runs outside it. The frontend
-        (usePlayerStateSync.ts) drops any snapshot with `seq` less than the
-        highest it has already applied, so out-of-order delivery can no
-        longer regress observers to a stale state.
-
-        Args:
-            **kwargs: Fields to update in PlayerState
+        Assign seq under the mutation lock, then send outside it so a slow
+        socket cannot block updates. usePlayerStateSync drops older snapshots
+        when concurrent broadcasts arrive out of order (#3732).
         """
         state_snapshot = await self._mutate_state(**kwargs)
 

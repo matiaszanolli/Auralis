@@ -1,7 +1,5 @@
 """
-Engine and file-permission bootstrap for LibraryDatabase (split from
-database.py, #5837): the pieces of ``__init__`` that touch the filesystem and
-SQLite configuration but know nothing about repositories.
+Bootstrap SQLite and library file permissions for LibraryDatabase.
 
 :copyright: (C) 2024 Auralis Team
 :license: AGPL-3.0-or-later (dual-licensed, see LICENSE / COMMERCIAL_LICENSE.md)

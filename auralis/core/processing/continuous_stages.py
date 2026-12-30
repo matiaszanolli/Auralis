@@ -68,7 +68,6 @@ def _check_and_reduce_peak(
     """
     Check peak level and apply soft-clipping if above threshold.
 
-    Mirrors offline Stage 1 peak reduction (`mastering_process_chunk.py:53-63`).
     Only activates when peak exceeds threshold, preserving dynamics below it.
 
     Args:

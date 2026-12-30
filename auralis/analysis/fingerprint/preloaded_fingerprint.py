@@ -15,10 +15,10 @@ import numpy as np
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 
-from .analysis_budget import analysis_budget, AnalysisCancelled
+from .analysis_budget import analysis_budget
 from .windowed_compute import _apply_probe_correction
 from .windowed_loading import crop_preloaded_windows
-from .windows import analyses_whole_track, FINGERPRINT_FULL_TRACK_MAX_S
+from .windows import analyses_whole_track
 
 
 @contextmanager

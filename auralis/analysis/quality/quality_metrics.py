@@ -257,16 +257,7 @@ class QualityMetrics:
         return issues
 
     def compare_quality(self, audio1: np.ndarray, audio2: np.ndarray) -> dict[str, Any]:
-        """
-        Compare quality between two audio files
-
-        Args:
-            audio1: First audio sample
-            audio2: Second audio sample
-
-        Returns:
-            Comparison dictionary with scores and differences
-        """
+        """Compare two audio samples and return their quality scores and differences."""
         scores1 = self.assess_quality(audio1)
         scores2 = self.assess_quality(audio2)
 

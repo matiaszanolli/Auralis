@@ -1,10 +1,6 @@
 /**
- * The one-job effects usePlaybackTransport composes (#6703).
- *
- * Each hook owns exactly one effect concern, so a dependency-array fix in one
- * (#3624, #4668, #5621 were all in this territory) cannot reorder or re-fire
- * another. usePlaybackTransport calls them in the order the effects used to be
- * declared, which keeps the effect run order identical.
+ * Each transport effect owns its dependencies. Keep the call order in
+ * usePlaybackTransport stable when changing one of them (#6703).
  *
  * @module hooks/enhancement/playbackTransportEffects
  */

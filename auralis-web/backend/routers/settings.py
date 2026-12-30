@@ -97,11 +97,7 @@ async def update_settings(
     """
     Update user settings.
 
-    Accepts a partial, typed set of settings fields. Unknown field names are
-    rejected with HTTP 422 (``extra='forbid'``) instead of silently no-op'ing
-    through the SettingsRepository whitelist (#3837 / BE-SCH-2). Only fields the
-    client actually sent are applied (``exclude_unset``), preserving partial-update
-    semantics.
+    Apply only supplied fields. Unknown names return HTTP 422 (#3837).
 
     ``scan_folders`` is the same column POST /api/settings/scan-folders writes,
     so it gets the identical path validation and allowlist-registration
@@ -115,13 +111,8 @@ async def update_settings(
             payload['scan_folders'] = await asyncio.to_thread(
                 validate_directory_list, payload['scan_folders']
             )
-        except PathValidationError as exc:
-            # str(e) used to be reflected verbatim -- validate_file_path's
-            # variant of this exception names every allowed directory,
-            # i.e. the user's entire configured library layout (#4807).
-            # validate_directory_list's own validator already logs the
-            # rejection once (_logs_rejections); the client gets a fixed,
-            # generic detail regardless of which check failed.
+        except PathValidationError:
+            # The validator logs details. Keep configured paths out of the response (#4807).
             raise BadRequestError("One or more scan folders failed validation")
 
     # The repository returns the list stored just before this write, read

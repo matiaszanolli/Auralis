@@ -96,17 +96,6 @@ async def load_track(
     if not track:
         raise NotFoundError("Track", detail=f"Track {request.track_id} not found in library")
 
-    # Add to queue with track info dict (using validated filepath from database).
-    # The queue entry is what the gapless engine reads on next_track; loading
-    # the audio file itself is done by load_track_from_library() below
-    # (fixes #3491 — the previous `audio_player.load_current_track()` call
-    # invoked a method that does not exist on AudioPlayer, so the
-    # hasattr() check always returned False and the endpoint reported success
-    # while never actually loading the file).
-    track_info = {
-        'filepath': track.filepath,  # Security: Use validated path from database
-        'id': track.id,
-    }
     # Load once — do not also call add_to_queue(), which loads the track again
     # when nothing is already loaded (double decode, double record_play) and
     # appends to the queue as a side effect (#6826).

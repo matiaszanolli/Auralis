@@ -1,11 +1,6 @@
 """
-FFmpeg input-path guard
-~~~~~~~~~~~~~~~~~~~~~~~
+Shared local input guard for ffmpeg and ffprobe (#5733).
 
-Keeps a caller-supplied path from being parsed by libavformat as a protocol
-(``pipe:``, ``concat:``, ``http://`` ...). Shared by the ffmpeg and ffprobe
-call sites (#4834, #5733); split out of ffmpeg_probe.py to keep it under its
-size ceiling.
 
 :copyright: (C) 2024 Auralis Team
 :license: AGPL-3.0-or-later (dual-licensed, see LICENSE / COMMERCIAL_LICENSE.md)
@@ -33,15 +28,10 @@ def reject_protocol_path(file_path_str: str) -> None:
 
 
 def ffmpeg_input_path(file_path_str: str) -> str:
-    """The argv-safe form of an input path, for ffmpeg and ffprobe (#5733).
+    """Anchor regular local names such as Live: Concert.mp3 with ./.
 
-    libavformat parses a ``scheme:`` prefix only at the START of the argument, so a relative regular file
-    such as ``Live: Concert.mp3`` is anchored as ``./Live: Concert.mp3``; a real protocol still raises.
-
-    Symlinks with protocol-shaped names are rejected to prevent path traversal (#6873):
-    a symlink named ``concat:/etc/passwd|shadow`` pointing to a real file would pass
-    the ``isfile()`` check (which follows symlinks) and get anchored as ``./concat:...``,
-    which FFmpeg would then open as a plain file (since ``./`` disables protocol parsing).
+    Reject protocol inputs and protocol-shaped symlinks before anchoring,
+    since libavformat only recognizes schemes at the start of an argument.
     """
     if (
         _SCHEME_LIKE_RE.match(file_path_str)

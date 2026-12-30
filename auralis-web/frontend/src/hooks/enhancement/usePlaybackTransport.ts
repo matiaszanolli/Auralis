@@ -1,13 +1,9 @@
 /**
  * Playback transport + position tracking for useAudioStreamingCore.
  *
- * stop/pause/resume/volume, plus the effects in playbackTransportEffects.ts
- * (engine gain, the 10 Hz current-time poll, the Redux isPlaying watch, the
- * resume-position getter registration and the disconnect keepalive), out of
- * useAudioStreamingCore.ts (#5478, #6703). This is the
- * "position tracking / transport" piece of the buffering/watchdog/position
- * split that issue asks for; buffering arithmetic lives in audioChunkIngest,
- * the watchdog in useStreamStartWatchdog.
+ * Compose transport commands with engine gain, position polling, Redux
+ * playback sync, resume position registration and disconnect keepalive.
+ * Buffering and the startup watchdog have independent lifecycles.
  *
  * Effect/callback ORDER is behavior: the parent must call this hook exactly
  * where the moved sections used to sit (after the message handlers).

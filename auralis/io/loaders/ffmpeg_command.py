@@ -29,14 +29,8 @@ def build_ffmpeg_cmd(
     (e.g. ``-map 0:a:0`` for the first audio stream) to ensure the probe and decode
     target the same stream in multi-audio files (#6888).
     """
-    # #3672: `-ac 2` lets FFmpeg apply its proper surround downmix matrix (center
-    # at -3 dB into L+R, surrounds distributed); `-ac {source_channels}` plus a
-    # `[:, :2]` truncation in soundfile_loader silently dropped the center channel.
-    #
-    # #4611/#4597: gated on decoded_channel_count() (> 2 sources only); applying it
-    # to mono *up*-mixed it into fake stereo, so get_audio_info() (true ffprobe
-    # count) and load_audio() (a 2-D array) disagreed. soundfile_loader likewise
-    # downmixes only when `shape[1] > 2`.
+    # FFmpeg's surround matrix retains the center channel. Force stereo only
+    # for multichannel sources so native mono stays mono (#3672, #4611).
     needs_downmix = decoded_channel_count(source_channels) != source_channels
     # -nostdin: the child must never read the backend's terminal; -hide_banner and
     # -loglevel error keep stderr to the failure reason (#5731).
@@ -90,14 +84,7 @@ def check_truncation_frames(
     offset: float | None,
     duration: float | None,
 ) -> None:
-    """Validate the decoded length against the source metadata.
-
-    #5110: with a bounded decode the output is deliberately shorter than the
-    source, so comparing against the *file's* duration would flag every
-    windowed read as severely truncated. Compare against the span that was
-    actually requested instead — the check still catches a decode that
-    returned far less than asked for, which is what it is for.
-    """
+    """Check for truncation against the requested span, including bounded reads (#5110)."""
     effective_expected = expected_duration
     if effective_expected is not None and (offset is not None or duration is not None):
         remaining = max(0.0, effective_expected - (offset or 0.0))

@@ -72,24 +72,10 @@ class LevelTransitionMixin:
         apply_adjustment: bool = True,
         sample_rate: int = DEFAULT_SAMPLE_RATE,
     ) -> tuple[np.ndarray, float, bool]:
-        """
-        Smooth level transitions between chunks.
+        """Limit audible level jumps between chunks.
 
-        Limits maximum level changes to prevent audible volume jumps.
-        Applies gain adjustment if needed, or returns chunk unchanged if acceptable.
-
-        Args:
-            chunk: Processed audio chunk
-            chunk_index: Index of this chunk
-            apply_adjustment: Whether to apply gain adjustment (default: True)
-            sample_rate: Sample rate of the chunk, used to size the gain ramp
-                window (default: 44100)
-
-        Returns:
-            Tuple of (chunk, gain_adjustment_db, was_adjusted)
-            - chunk: Original or gain-adjusted audio
-            - gain_adjustment_db: Gain adjustment applied (dB)
-            - was_adjusted: Whether adjustment was applied
+        The sample rate sets the ramp duration. Return the original or adjusted
+        chunk, the adjustment in dB and whether it was applied.
         """
         # First chunk or no history: establish baseline
         if chunk_index == 0 or len(self.rms_history) == 0:

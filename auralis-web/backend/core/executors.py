@@ -4,61 +4,20 @@
 Thread-pool executors
 ~~~~~~~~~~~~~~~~~~~~~
 
-Five explicit pools, installed at lifespan startup, replacing the single
-implicit CPython default `ThreadPoolExecutor` that every `asyncio.to_thread`
-call site shared (#5086 / #4810).
+Lifespan startup installs five lazy thread pools (#5086). Keep latency-sensitive
+work separate from database calls and from jobs that can outlive cancellation.
 
-**Why separate pools.** Nothing called `loop.set_default_executor(...)`, so all
-~207 `to_thread` sites (at #5086) across the backend competed for one pool sized
-`min(32, os.cpu_count() + 4)` — 6-8 workers on a typical 2-4 core desktop.
-`MAX_CONCURRENT_STREAMS` (10) admits up to 2 executor submissions per stream
-(per-chunk DSP + look-ahead disk read), so streaming alone could submit ~20.
-Past the pool's size, `to_thread` work queues FIFO and undifferentiated: a
-latency-critical chunk-DSP call ends up behind an unrelated `tracks.get_all()`
-or the multi-minute library scan's work, and `CHUNK_PROCESS_TIMEOUT` (30s,
-#3852) then fires on *queueing* delay rather than a genuine DSP hang —
-misattributing the failure and stalling audio.
+- STREAM_EXECUTOR reserves two submissions per active stream (minimum four)
+  for chunk DSP and look-ahead reads.
+- IO_EXECUTOR is the loop default. Repository calls, scans and one-off stream
+  setup and teardown share its database-sized budget.
+- TRANSPORT_EXECUTOR runs play, pause, stop and seek while the playback lock
+  is held, keeping WebSocket flow control responsive during scans.
+- JOB_EXECUTOR isolates full-track mastering. Cancelling the asyncio wrapper
+  cannot stop a hung DSP thread.
+- STREAM_INIT_EXECUTOR bounds processor construction and uncached fingerprint
+  analysis, including abandoned initializations (#6824).
 
-A single flat cap cannot fix both halves of this. #4810 asked for 8 workers to
-protect the 10-connection SQLAlchemy pool (`pool_size=5 + max_overflow=5`);
-that number is right for DB-bound work but would make streaming strictly worse
-than the status quo. Splitting resolves both without compromise:
-
-- `STREAM_EXECUTOR` — sized to streaming demand (`2 x MAX_CONCURRENT_STREAMS`,
-  floor 4), used *only* by the per-chunk hot path, so DSP and chunk reads
-  never queue behind repository or scan work.
-- `IO_EXECUTOR` — installed as the loop's default, so it absorbs every other
-  `to_thread` site (repository calls in routers, PIL thumbnailing, the
-  shielded library scan) at a size that cannot starve the DB pool.
-
-A small `TRANSPORT_EXECUTOR` runs the audio engine's play/pause/stop/seek calls
-while the playback lock is held (#6093): on the I/O pool those queued behind a
-library scan, and every WS transport handler waiting on that lock in its receive
-loop stalled behind them (flow control, pongs).
-
-A small `JOB_EXECUTOR` runs full-track mastering-job DSP (#5335). A job
-DSP call is bounded by `asyncio.wait_for`, but that cancels only the asyncio
-wrapper — the OS thread keeps running the hung call. On the default pool each
-such timeout pinned one of the 8 DB-sized workers, so a handful of pathological
-files could stall every repository call in the process. On its own pool a hung
-job can only delay other jobs.
-
-A small `STREAM_INIT_EXECUTOR` runs stream initialization and Tier-3 fingerprint
-analysis (#6824): processor construction for a new stream runs whole-track
-analysis when no fingerprint is cached, which can take seconds and can outlive
-a cancelled await. A dedicated pool caps abandoned inits so they cannot occupy
-the DB-sized IO pool and starve repository calls, track lookups and other
-`to_thread` work.
-
-Deliberately NOT routed to `STREAM_EXECUTOR`: per-stream setup and teardown —
-track lookup, path validation, temp-WAV conversion, `rmtree`, prefetch,
-fingerprint existence checks. Those run once per stream, not once per chunk,
-and several are repository calls that belong on the DB-sized pool. Only work
-that repeats per chunk is latency-critical enough to warrant the reservation.
-
-Thread reservation is a ceiling, not an allocation: `ThreadPoolExecutor`
-spawns workers lazily, so an idle app holds zero threads and a typical
-single-stream desktop session holds about two.
 
 :copyright: (C) 2024 Auralis Team
 :license: AGPL-3.0-or-later (dual-licensed, see LICENSE / COMMERCIAL_LICENSE.md)

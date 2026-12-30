@@ -12,7 +12,6 @@ from typing import Any, cast
 
 import numpy as np
 
-from ...dsp.basic import normalize
 from ...dsp.utils.conversion import db_to_amplitude
 from ...dsp.utils.adaptive import MAX_NORMALIZATION_GAIN_DB
 from ...utils.audio_validation import MAX_IN_STAGE_REPAIR_FRACTION, validate_audio_finite

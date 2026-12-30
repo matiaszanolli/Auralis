@@ -132,24 +132,11 @@ class MasteringTargetService:
         file_signature: str | None = None,
         should_stop: Callable[[], bool] | None = None,
     ) -> tuple[Any, dict[str, Any] | None] | None:
-        """
-        Load fingerprint using 3-tier hierarchy.
+        """Return fingerprint and mastering targets, or None on a miss.
 
-        1. Database (fastest)
-        2. .25d file
-        3. Extract from audio (if extract_if_missing=True)
-
-        Args:
-            track_id: Track ID for database lookup
-            filepath: Path to audio file
-            extract_if_missing: If True, extract from audio if not cached
-            save_extracted: If True, save extracted fingerprint to .25d file
-            file_signature: The file's FileSignatureService signature, when
-                the caller already computed it; generated here otherwise.
-            should_stop: Abandons a tier-3 wait on the analysis gate (#6336).
-
-        Returns:
-            Tuple of (fingerprint, mastering_targets) or None if not found
+        Check the database, then the .25d sidecar, then optionally extract and
+        save a new fingerprint. Supply file_signature to reuse an existing
+        signature and should_stop to abandon a wait on the analysis gate.
         """
         cache_key = self._get_cache_key(track_id, filepath, file_signature)
         cached = self.cached(cache_key)

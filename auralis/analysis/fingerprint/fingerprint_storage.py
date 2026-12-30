@@ -234,18 +234,5 @@ class FingerprintStorage:
 
     @staticmethod
     def is_valid(audio_path: Path, strategy: str = "sampling") -> bool:
-        """
-        Check if cached fingerprint exists and is valid for this audio file.
-
-        Args:
-            audio_path: Path to source audio file
-            strategy: Fingerprint strategy ("sampling" or "full-track")
-
-        Returns:
-            True if valid cache exists, False otherwise
-
-        Example:
-            >>> if FingerprintStorage.is_valid(Path("track.flac")):
-            ...     print("Cached fingerprint available")
-        """
+        """Check whether the cached fingerprint matches this audio file and strategy."""
         return FingerprintStorage.load(audio_path, strategy) is not None
