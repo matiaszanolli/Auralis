@@ -4,6 +4,8 @@ Complete testing infrastructure for the Auralis web frontend using Vitest and Re
 
 ## Quick Start
 
+Run these commands from `auralis-web/frontend/`.
+
 ```bash
 # Run all tests in watch mode
 pnpm test
@@ -29,185 +31,143 @@ pnpm test -t "player"
 
 ## Test Structure
 
-```
-src/
-├── test/
-│   ├── setup.ts              # Global test setup (mocks, polyfills)
-│   ├── test-utils.tsx        # Custom render with providers
-│   ├── mocks/
-│   │   ├── mockData.ts      # THE fixture source (tracks, albums, player state…)
-│   │   ├── handlers.ts      # MSW request handlers built on mockData
-│   │   ├── server.ts        # MSW server, started globally in setup.ts
-│   │   └── websocket.ts     # WebSocket mock utilities
-│   └── README.md            # This file
-├── components/
-│   ├── __tests__/           # Component tests
-│   │   ├── Sidebar.test.tsx
-│   │   └── BottomPlayerBar.test.tsx
-│   └── ...
-├── hooks/
-│   ├── __tests__/           # Hook tests
-│   │   └── usePlayerAPI.test.ts
-│   └── ...
-└── shared/
-    ├── __tests__/           # Shared component tests
-    │   └── GradientButton.test.tsx
-    └── ...
+The test support files live under `src/test/`. The directories below contain the shared setup, fixtures, and tests of the helpers themselves.
+
+```text
+src/test/
+├── README.md
+├── __tests__/
+│   └── mswUnhandled.5681.test.ts
+├── a11y.ts
+├── contrast.ts
+├── mocks/
+│   ├── __tests__/
+│   │   ├── fixtureSource.test.ts
+│   │   └── websocket.test.ts
+│   ├── handlers.ts
+│   ├── mockData.ts
+│   ├── server.ts
+│   └── websocket.ts
+├── setup.ts
+├── test-utils.tsx
+├── unhandledRequests.ts
+└── utils/
+    ├── TestProviders.tsx
+    └── test-helpers.ts
 ```
 
+Look next to the code under test for examples of a [component](../components/__tests__/Sidebar.test.tsx), a [hook](../hooks/api/__tests__/useRestAPI.test.ts), and a [shared component](../components/shared/__tests__/ConnectionStatusIndicator.test.tsx).
+
 ## Writing Tests
+
+Each example can run in its own `.test.tsx` file under `src/test/__tests__/`.
+Import rendering and query helpers from `@/test/test-utils`. It re-exports
+React Testing Library and wraps `render` with the app providers.
 
 ### Basic Component Test
 
 ```tsx
-import { describe, it, expect } from 'vitest'
+import { expect, it } from 'vitest'
 import { render, screen } from '@/test/test-utils'
-import MyComponent from '../MyComponent'
 
-describe('MyComponent', () => {
-  it('renders correctly', () => {
-    render(<MyComponent />)
-    expect(screen.getByText('Hello')).toBeInTheDocument()
-  })
+it('announces an empty queue', () => {
+  render(<p role="status">Queue empty</p>)
+  expect(screen.getByRole('status')).toHaveTextContent('Queue empty')
 })
 ```
 
 ### Testing with User Interactions
 
 ```tsx
-import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@/test/test-utils'
+import { expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
-import Button from '../Button'
+import { render, screen } from '@/test/test-utils'
 
-describe('Button', () => {
-  it('calls onClick when clicked', async () => {
-    const user = userEvent.setup()
-    const handleClick = vi.fn()
-    render(<Button onClick={handleClick}>Click Me</Button>)
+it('starts playback once per click', async () => {
+  const user = userEvent.setup()
+  const handleClick = vi.fn()
+  render(<button onClick={handleClick}>Play</button>)
 
-    await user.click(screen.getByText('Click Me'))
-    expect(handleClick).toHaveBeenCalledTimes(1)
-  })
+  await user.click(screen.getByRole('button', { name: 'Play' }))
+  expect(handleClick).toHaveBeenCalledTimes(1)
 })
 ```
 
 ### Testing Async Behavior
 
 ```tsx
-import { describe, it, expect, waitFor } from 'vitest'
-import { render, screen } from '@/test/test-utils'
-import AsyncComponent from '../AsyncComponent'
+import { useEffect, useState } from 'react'
+import { expect, it } from 'vitest'
+import { render, screen, waitFor } from '@/test/test-utils'
 
-describe('AsyncComponent', () => {
-  it('loads data asynchronously', async () => {
-    render(<AsyncComponent />)
+function LibraryStatus() {
+  const [status, setStatus] = useState('Loading')
+  useEffect(() => {
+    const timer = setTimeout(() => setStatus('Ready'), 10)
+    return () => clearTimeout(timer)
+  }, [])
+  return <p role="status">{status}</p>
+}
 
-    expect(screen.getByText('Loading...')).toBeInTheDocument()
-
-    await waitFor(() => {
-      expect(screen.getByText('Data loaded')).toBeInTheDocument()
-    })
-  })
+it('announces when the library is ready', async () => {
+  render(<LibraryStatus />)
+  expect(screen.getByRole('status')).toHaveTextContent('Loading')
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Ready'))
 })
 ```
 
 ### Testing Hooks
 
 ```tsx
-import { describe, it, expect } from 'vitest'
-import { renderHook, waitFor } from '@testing-library/react'
-import { useMyHook } from '../useMyHook'
+import { useState } from 'react'
+import { expect, it } from 'vitest'
+import { act, renderHook } from '@/test/test-utils'
 
-describe('useMyHook', () => {
-  it('returns initial value', () => {
-    const { result } = renderHook(() => useMyHook())
-    expect(result.current.value).toBe(0)
-  })
-
-  it('updates value', async () => {
-    const { result } = renderHook(() => useMyHook())
-
-    result.current.increment()
-
-    await waitFor(() => {
-      expect(result.current.value).toBe(1)
-    })
-  })
+it('updates the volume', () => {
+  const { result } = renderHook(() => useState(50))
+  const [, setVolume] = result.current
+  act(() => setVolume(75))
+  expect(result.current[0]).toBe(75)
 })
 ```
 
 ### Mocking API Calls
 
-API calls are mocked with [MSW](https://mswjs.io/). `src/test/setup.ts` starts
-the server for **every** test and resets handlers between them, so the default
-handlers in `mocks/handlers.ts` — backed by the fixtures in `mocks/mockData.ts` —
-are already in effect. Do not assign to `global.fetch`: that bypasses MSW for
-the rest of the file and is never restored.
-
-Override a single endpoint for one test with `server.use()`:
+`src/test/setup.ts` starts [MSW](https://mswjs.io/) and resets handlers between tests.
+The default handlers in `mocks/handlers.ts` use fixtures from `mocks/mockData.ts`.
+Use `server.use()` to override an endpoint for one test. Replacing `global.fetch`
+would bypass MSW.
 
 ```tsx
-import { describe, it, expect } from 'vitest'
+import { expect, it } from 'vitest'
 import { http, HttpResponse } from 'msw'
-import { render, screen, waitFor } from '@/test/test-utils'
 import { server } from '@/test/mocks/server'
-import { mockTracks } from '@/test/mocks/mockData'
-import TrackList from '../TrackList'
 
-describe('TrackList', () => {
-  it('fetches and displays tracks', async () => {
-    render(<TrackList />)
-
-    await waitFor(() => {
-      expect(screen.getByText(mockTracks[0].title)).toBeInTheDocument()
-    })
-  })
-
-  it('shows an error when the request fails', async () => {
-    server.use(
-      http.get('http://localhost:8765/api/library/tracks', () =>
-        HttpResponse.json({ error: 'Server error' }, { status: 500 })
-      )
-    )
-
-    render(<TrackList />)
-
-    await waitFor(() => {
-      expect(screen.getByText(/error/i)).toBeInTheDocument()
-    })
-  })
+it('simulates a library outage', async () => {
+  const url = 'http://localhost:8765/api/library/tracks'
+  server.use(http.get(url, () => HttpResponse.json({ error: 'Offline' }, { status: 503 })))
+  const response = await fetch(url)
+  expect(response.status).toBe(503)
+  expect(await response.json()).toEqual({ error: 'Offline' })
 })
 ```
 
 ### Mocking WebSocket
 
 ```tsx
-import { describe, it, expect, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@/test/test-utils'
-import { mockWebSocket, mockWSMessages } from '@/test/mocks/websocket'
-import PlayerStatus from '../PlayerStatus'
+import { expect, it } from 'vitest'
+import { MockWebSocket, OPEN } from '@/test/mocks/websocket'
+import { waitFor } from '@/test/test-utils'
 
-describe('PlayerStatus', () => {
-  let mockWS: any
-
-  beforeEach(() => {
-    mockWS = mockWebSocket()
-  })
-
-  it('receives player state updates', async () => {
-    render(<PlayerStatus />)
-
-    // Simulate WebSocket message
-    mockWS.simulateMessage(mockWSMessages.playerState({
-      isPlaying: true,
-      currentTrack: { title: 'Now Playing' }
-    }))
-
-    await waitFor(() => {
-      expect(screen.getByText('Now Playing')).toBeInTheDocument()
-    })
-  })
+it('receives a player update', async () => {
+  const socket = new MockWebSocket('ws://localhost/ws')
+  const messages: string[] = []
+  socket.onmessage = event => messages.push(event.data)
+  await waitFor(() => expect(socket.readyState).toBe(OPEN))
+  const update = { type: 'player_state', data: { isPlaying: true } }
+  socket.simulateMessage(update)
+  expect(messages).toEqual([JSON.stringify(update)])
+  socket.close()
 })
 ```
 
@@ -233,7 +193,8 @@ describe('PlayerStatus', () => {
 
 ## Coverage Goals
 
-Target coverage levels:
+These targets are aspirational. Vitest does not enforce coverage thresholds.
+
 - **Components**: 80%+ coverage
 - **Hooks**: 90%+ coverage
 - **Utils**: 95%+ coverage
@@ -256,52 +217,9 @@ Critical paths that must be tested:
 
 ## Common Patterns
 
-### Testing Form Submission
-
-```tsx
-it('submits form with correct data', async () => {
-  const user = userEvent.setup()
-  const onSubmit = vi.fn()
-  render(<Form onSubmit={onSubmit} />)
-
-  const input = screen.getByLabelText('Name')
-  await user.type(input, 'John')
-
-  const submitButton = screen.getByRole('button', { name: /submit/i })
-  await user.click(submitButton)
-
-  await waitFor(() => {
-    expect(onSubmit).toHaveBeenCalledWith({ name: 'John' })
-  })
-})
-```
-
-### Testing Conditional Rendering
-
-```tsx
-it('shows error message when error occurs', () => {
-  render(<Component error="Something went wrong" />)
-  expect(screen.getByText('Something went wrong')).toBeInTheDocument()
-})
-
-it('hides error message when no error', () => {
-  render(<Component error={null} />)
-  expect(screen.queryByText('Something went wrong')).not.toBeInTheDocument()
-})
-```
-
-### Testing List Rendering
-
-```tsx
-it('renders list of items', () => {
-  const items = ['Item 1', 'Item 2', 'Item 3']
-  render(<List items={items} />)
-
-  items.forEach(item => {
-    expect(screen.getByText(item)).toBeInTheDocument()
-  })
-})
-```
+- For forms, fill fields with `user.type`, click the submit button, and check the submitted data.
+- For conditional rendering, use `queryByRole` to check that an alert is absent after recovery.
+- For lists, check both the item count and the accessible names in display order.
 
 ## Debugging Tests
 
@@ -336,7 +254,7 @@ gate (`pnpm run test:weak`). See `docs/frontend/testing/TESTING_COMMANDS.md`.
 - [Testing Library Queries](https://testing-library.com/docs/queries/about)
 - [Common Testing Mistakes](https://kentcdodds.com/blog/common-mistakes-with-react-testing-library)
 
-## Next Steps
+## Suggested Next Steps
 
 1. **Add more component tests** - Aim for 80%+ component coverage
 2. **Test integration flows** - Multi-component interactions
