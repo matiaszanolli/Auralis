@@ -589,6 +589,8 @@ jobs:
           test "${#flatpaks[@]}" -eq 1
 
           cd artifacts
+          # Keep the filename in the manifest identical to the GitHub asset name.
+          mv "Auralis Setup ${RELEASE_VERSION}.exe" "Auralis-Setup-${RELEASE_VERSION}.exe"
           sha256sum -- *.AppImage *.deb *.flatpak *.exe *.dmg > SHA256SUMS.txt
           cat SHA256SUMS.txt
 

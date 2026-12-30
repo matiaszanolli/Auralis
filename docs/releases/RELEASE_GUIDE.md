@@ -19,7 +19,7 @@ Version rules and the metadata registry are in [VERSIONING_STRATEGY.md](VERSIONI
   hash-locked tooling, signed checksums, draft review), and the update manifests are what
   installed apps trust (#6529, #4905). The workflow does not upload `latest*.yml` today.
 - Artifacts per release: `Auralis-X.Y.Z.AppImage`, `auralis-desktop_X.Y.Z_amd64.deb`, one
-  `.flatpak`, `Auralis Setup X.Y.Z.exe`, `Auralis-X.Y.Z-arm64.dmg`, and `SHA256SUMS.txt`
+  `.flatpak`, `Auralis-Setup-X.Y.Z.exe`, `Auralis-X.Y.Z-arm64.dmg`, and `SHA256SUMS.txt`
   (plus `SHA256SUMS.txt.asc` when the GPG key is configured). The workflow fails when any is
   missing.
 - JavaScript workspaces use pnpm; npm is not a supported release workflow.

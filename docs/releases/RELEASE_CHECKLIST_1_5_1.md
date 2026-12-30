@@ -1,10 +1,15 @@
 # v1.5.1 Release Checklist
 
-**State:** Prepared, blocked. Product blockers REC-02 to REC-04 and startup from source and
-packaged candidates are verified. The end-to-end working-state run, repeated-run gates, and
-final artifact validation remain open.
+**Release decision for 1.5.1.** The maintainer approved publication of unsigned
+packages after successful platform builds, with the incomplete checks disclosed
+in the release notes. Unchecked items below remain outstanding. This exception
+applies only to 1.5.1.
 
-**Rule:** Do not create or push `v1.5.1` until every release gate below is checked.
+**Linux validation, 2026-12-30.** A local build of the application at
+`153e3a1cd` started under Xvfb, including the extracted AppImage. The backend
+returned HTTP 200 from `/api/ready` and served the expected frontend. The local
+Flatpak backend also passed those checks in the 25.08 runtime. This evidence
+covers local builds, not installation of the final CI artifacts.
 
 ## Preparation
 
@@ -13,7 +18,7 @@ final artifact validation remain open.
   frontend, desktop, and packaging metadata aligned.
 - [x] Canonical changelog updated.
 - [x] Release notes written.
-- [x] Working-state audit linked from the README and documentation hub.
+- [x] Working-state audit linked from the documentation hub.
 - [x] Version consistency regression added.
 - [x] Cross-platform packaging workflow requires Linux AppImage, Flatpak, and `.deb`, Windows
   x64, and macOS Apple Silicon artifacts.
@@ -150,9 +155,10 @@ installed artifacts on their target systems.
   pnpm run build
   ```
 
-- [ ] Targeted Python library, mono, playback-selection, startup, and prior high-risk regression
-  slices pass.
-- [ ] Python↔Rust boundary tests and the Rust library gate pass (`rust-audit.yml` covers advisories
+- [x] Targeted Python library, mono, playback-selection, startup, and prior high-risk regression
+  slices pass. Local runs passed 91 Python, 14 playback-selection and 76 Rust tests.
+  The isolated release environment passed dependency checks with NumPy 2.4.6.
+- [x] Python↔Rust boundary tests and the Rust library gate pass (`rust-audit.yml` covers advisories
   only; run `cargo test` in `vendor/auralis-dsp` and the boundary tests locally).
 - [ ] The eleven-point
   [definition of “working”](../audits/AUDIT_RECOVERY_2026-07-24.md#definition-of-working)
@@ -172,7 +178,7 @@ installed artifacts on their target systems.
 - [ ] The macOS app's `Contents/Info.plist` carries `LSMinimumSystemVersion` 13.0 or higher
   (`build.mac.minimumSystemVersion`; Electron 44 dropped macOS 12), and the README, user guide,
   and release notes state the same floor.
-- [ ] Signing status is stated for each platform. Authenticode, Developer ID, and notarization
+- [x] Signing status is stated for each platform. Authenticode, Developer ID, and notarization
   are not configured (#4905), and `verifyUpdateCodeSignature`, `hardenedRuntime`, and
   `gatekeeperAssess` stay disabled in `desktop/package.json` until they are.
 - [ ] SHA-256 checksums are generated and verified for every published artifact. The workflow
@@ -185,7 +191,7 @@ installed artifacts on their target systems.
 
 ## Tag and publish
 
-Only after all prior sections are green:
+For this version, apply the release decision above.
 
 ```bash
 python sync_version.py 1.5.1
@@ -203,7 +209,7 @@ Review and smoke-test the attached artifacts before publishing the draft.
 ## Post-release
 
 - [ ] Publish only the tested draft.
-- [ ] Update the README download table from v1.2.0-beta.2 to v1.5.1.
+- [x] Update the README download table from v1.2.0-beta.2 to v1.5.1.
 - [ ] Mark the changelog entry with the actual release date.
 - [ ] Record checksums and platform test results.
-- [ ] Open the next `[Unreleased]` changelog section.
+- [x] Open the next `[Unreleased]` changelog section.

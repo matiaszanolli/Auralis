@@ -20,7 +20,7 @@ Point-in-time material (plans, analyses, fix write-ups, superseded guides) lives
 | Understand the system at a glance | [architecture/overview.md](architecture/overview.md) |
 | Follow a play request end to end | [architecture/data-flow.md](architecture/data-flow.md) |
 | Find where code lives | [architecture/module-map.md](architecture/module-map.md) |
-| Know what blocks the v1.5.1 release | [release checklist](releases/RELEASE_CHECKLIST_1_5_1.md) · [release notes](releases/RELEASE_NOTES_1_5_1.md) |
+| Review v1.5.1 changes and validation | [release checklist](releases/RELEASE_CHECKLIST_1_5_1.md) · [release notes](releases/RELEASE_NOTES_1_5_1.md) |
 | See what is planned | [MASTER_ROADMAP.md](MASTER_ROADMAP.md) · [product requirements](prd/README.md) |
 
 ---
@@ -96,9 +96,8 @@ Each one ends with a "where to start reading" list.
   [AUDIT_RECOVERY_2026-07-24.md](audits/AUDIT_RECOVERY_2026-07-24.md) defines the v1.5.1
   recovery scope.
 
-The source tree identifies as **v1.5.1**, an unreleased recovery milestone; no v1.5.1 tag or
-binaries exist. The latest tagged source version is `v1.2.1-beta.1`, and the latest release with
-binaries is `v1.2.0-beta.2`.
+See the [v1.5.1 downloads](../README.md#download) for package formats, system
+requirements, signing limitations and checksum instructions.
 
 ## Also at the repo root
 

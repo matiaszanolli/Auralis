@@ -9,9 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-**Target:** 1.5.1
+## [1.5.1]
 
-Database schema 16 → 35 and fingerprint algorithm 4 → 18 relative to the 1.5.0 source milestone.
+Database schema 16 → 35 and fingerprint algorithm 4 → 19 relative to the 1.5.0 source milestone.
 An existing library migrates on first start (a pre-migration backup is kept) and its stored
 fingerprints are recomputed in the background; see *Changed* below.
 
@@ -53,7 +53,7 @@ fingerprints are recomputed in the background; see *Changed* below.
   surfaces, and tested player leaf controls to the runtime semantic palette.
 - Deprecated standalone browser/PWA use. The React application remains the Electron renderer
   and a browser-accessible development preview, but it is no longer an official platform.
-- Advanced the source tree to v1.5.1 as an **unreleased recovery milestone**.
+- Queue replacement requires `track_ids` and preserves duplicate entries (#6792).
 - Reworked the README, documentation hub, roadmap, versioning strategy, and release guide to
   distinguish a prepared source version from a tagged, tested, published release.
 - Updated the version synchronizer to work from any current directory and propagate the
@@ -68,7 +68,8 @@ fingerprints are recomputed in the background; see *Changed* below.
   and reserved before decode (#6336, #6338). Algorithm versions 5–18 corrected individual
   dimensions: tempo octaves (#5742), partial trailing frames (#6322, #6341), band shares read
   from the whole track, silent seconds excluded from the variation dimensions (#6112, #6113),
-  and air band measuring full 8-20 kHz range at 48 kHz (#6721).
+  and air band measuring full 8-20 kHz range at 48 kHz (#6721). Version 19 uses a single native-rate spectrum for band
+  shares, bass/mid ratio, centroid and rolloff (#6928).
 - **Enhancement presets narrowed to `adaptive`.** The gentle, warm, bright, punchy, and live
   presets are gone from the engine, API, frontend, and settings; stored preset values are
   normalized by migration (#5824).
@@ -189,18 +190,11 @@ fingerprints are recomputed in the background; see *Changed* below.
   GPG-signed when the repository key is configured (#4905, part); signing certificates are not
   yet configured.
 
-### Known release blockers
+### Validation limitations
 
-The three product blockers from the recovery audit (fresh fingerprint persistence, mono
-enhancement, rapid selection) are fixed and re-verified (#6678). The source launcher is
-implemented and covered by the collected startup smoke. What still blocks a tag:
-
-- Validation of the installed Linux, Windows, and macOS artifacts, including the default Electron
-  sandbox configuration.
-- The audit's eleven-point definition of “working” against a fresh home, the repeated-run gates,
-  and a clean release commit.
-- Windows Authenticode and macOS Developer ID signing and notarization (#4905), and a published
-  GPG key fingerprint.
+Windows and macOS signing and notarization remain open (#4905). Full
+installed-platform smoke tests and repeated end-to-end playback checks are
+incomplete. The release notes describe these limitations.
 
 See [RELEASE_NOTES_1_5_1.md](RELEASE_NOTES_1_5_1.md),
 [RELEASE_CHECKLIST_1_5_1.md](RELEASE_CHECKLIST_1_5_1.md), and the

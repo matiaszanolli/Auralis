@@ -6,7 +6,7 @@ repository. This is the single hand-maintained source of truth; `AGENTS.md`
 is a thin stub that points here rather than an independent copy (#5027).
 
 **Project**: Auralis — Music player with real-time audio enhancement
-**Version**: 1.5.1 recovery milestone (`auralis/version.py` is source of truth; not tagged)
+**Version**: 1.5.1 (source of truth in `auralis/version.py`)
 **Python**: 3.14+ | **Node**: 24+ | **Rust**: Required (PyO3 DSP module)
 **License**: AGPL-3.0 (dual-licensed, see COMMERCIAL_LICENSE.md)
 

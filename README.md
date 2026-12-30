@@ -1,106 +1,81 @@
 # Auralis
 
-**A local music player that masters your music as it plays.**
+**Play your local music library with optional, per-track mastering.**
 
-Auralis plays the music files on your computer and can apply automatic mastering in real time:
-it analyses each track once, works out a mastering plan for it, and renders that plan while you
-listen. One switch turns it on. Your files are never uploaded, and enhancement never changes them.
+Auralis analyzes each song on your computer and uses its loudness, dynamics,
+frequency balance, and stereo image to guide playback. Switch **Auto-Mastering**
+on or off while listening to compare the two versions from the same position.
+Your original audio stays on disk unchanged.
 
-[![License](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/badge/release-v1.5.1-blue.svg)](https://github.com/matiaszanolli/Auralis/releases/tag/v1.5.1)
 [![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20%7C%20macOS-lightgrey.svg)](#download)
-[![Release](https://img.shields.io/badge/next%20release-v1.5.1%20(unreleased)-orange.svg)](docs/releases/RELEASE_NOTES_1_5_1.md)
-[![Python](https://img.shields.io/badge/python-3.14%2B-blue.svg)](FIRST_TIME_SETUP.md)
-[![Node](https://img.shields.io/badge/node-24%2B-blue.svg)](FIRST_TIME_SETUP.md)
+[![License](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
 
-![Albums grid](docs/images/screenshots/albums-grid.png)
+[Download](#download) · [User guide](docs/getting-started/USER_GUIDE.md) · [Run from source](#run-from-source) · [Release notes](docs/releases/RELEASE_NOTES_1_5_1.md)
 
----
-
-## Status: v1.5.1 is not released yet
-
-`master` identifies as **v1.5.1**, an unreleased recovery milestone. It has not been tagged,
-and no v1.5.1 binaries exist. The version number names the workstream; it is not a claim that
-the release is ready.
-
-The [recovery audit](docs/audits/AUDIT_RECOVERY_2026-07-24.md) found release-blocking defects
-in startup and in three core flows. Where that stands:
-
-- **Fixed and covered by regression tests:** fingerprint persistence on a fresh library
-  (#5530), mono enhancement (#5550, #6118), and rapid track selection (#4426).
-- **Fixed:** the source launcher. `pnpm run dev` and `launch-auralis-web.py` supervise one
-  backend, wait for `GET /api/ready`, and stop only what they started. The packaged Electron
-  app verifies its backend's launch ID and digest.
-- **Still blocking a tag:** an end-to-end run of the audit's definition of "working" against a
-  fresh home directory, smoke tests of every installed artifact on its platform, and code
-  signing (#4905).
-
-The [release checklist](docs/releases/RELEASE_CHECKLIST_1_5_1.md) is the gate, and the
-[release notes](docs/releases/RELEASE_NOTES_1_5_1.md) summarise what changed.
-
----
-
-## What it does
-
-- **Plays your library.** WAV, FLAC, AIFF and AU through libsndfile; MP3, M4A, AAC, OGG, WMA
-  and Opus through FFmpeg. The authoritative list is `SUPPORTED_FORMATS` in
-  `auralis/io/formats.py`.
-- **Auto-Mastering.** Each track gets a 25-dimension acoustic fingerprint, analysed once over
-  the whole track. Auralis derives one mastering plan per track from it and renders that plan
-  chunk by chunk during playback, so the treatment is consistent from start to finish.
-  Turning the switch on or off mid-track switches the audio from the current position.
-  **Settings → Enhancement** sets the intensity.
-- **Library.** Add folders by dropping them on the empty library or from
-  **Settings → Library**, and optionally rescan on a schedule. Browse Songs, Albums, Artists,
-  Favourites and Playlists, search as you type, and queue, shuffle and repeat.
-- **Track character.** A side panel draws each track's sonic character (energy, mood, waveform)
-  from its fingerprint.
-- **Find Similar Tracks.** Every track's menu lists the tracks in your library that sound most
-  like it.
-- **Metadata editing.** Edit a track's tags from its menu. These edits *are* written to the
-  file.
-- **Local and private.** The backend listens on `127.0.0.1` only, and there is no account.
-  Auralis uses the network only to check for updates on installed builds and when you ask it to
-  download album art.
-
-The [user guide](docs/getting-started/USER_GUIDE.md) walks through every screen and setting.
-
----
+![Auralis album grid with cover art and playback controls](docs/images/screenshots/albums-grid.png)
 
 ## Download
 
-> **No v1.5.1 binaries exist.** The last release with downloadable binaries is
-> **v1.2.0-beta.2** (December 2025), many months behind `master`. Do not publish or distribute
-> a v1.5.1 build until the [release checklist](docs/releases/RELEASE_CHECKLIST_1_5_1.md) is
-> green.
+Choose your package from the [Auralis v1.5.1 release](https://github.com/matiaszanolli/Auralis/releases/tag/v1.5.1).
+The desktop packages include the renderer, Python backend, and Rust fingerprint engine.
+Install FFmpeg for formats such as MP3 and AAC.
 
-| Platform | Download (v1.2.0-beta.2) | Notes |
-|----------|--------------------------|-------|
-| Linux | [AppImage](https://github.com/matiaszanolli/Auralis/releases/tag/v1.2.0-beta.2) | `chmod +x` it and run |
-| Linux | [.deb](https://github.com/matiaszanolli/Auralis/releases/tag/v1.2.0-beta.2) | `sudo dpkg -i <file>` |
-| Windows | [.exe](https://github.com/matiaszanolli/Auralis/releases/tag/v1.2.0-beta.2) | Run the installer |
-| macOS | [.dmg](https://github.com/matiaszanolli/Auralis/releases/tag/v1.2.0-beta.2) | Drag to Applications; first launch with right-click → Open |
+| Platform | Package | Getting started |
+|---|---|---|
+| Linux x86-64 | AppImage | Run `chmod +x Auralis-1.5.1.AppImage`, then `./Auralis-1.5.1.AppImage`. |
+| Linux x86-64 | Debian package | Run `sudo apt install ./auralis-desktop_1.5.1_amd64.deb`. |
+| Linux x86-64 | Flatpak | Run `flatpak install --user ./Auralis-1.5.1-x86_64.flatpak`. |
+| Windows x64 | EXE | Open the installer. Windows may warn about an unknown publisher. |
+| macOS 13+ on Apple Silicon | DMG | Drag Auralis to Applications. Gatekeeper may block launch. |
 
-**macOS requirements.** v1.5.1 and later need **macOS 13 (Ventura) or later on Apple Silicon**,
-because Electron 44 dropped macOS 12. The v1.2.0-beta.2 `.dmg` linked above predates that bump and
-is the build to use on older macOS versions.
+> **Unsigned release.** Windows builds lack Authenticode signing. The macOS app
+> lacks Developer ID signing and notarization. The installers have not completed
+> the full installed-platform test matrix or repeated playback checks.
+> See the [validation record](docs/releases/RELEASE_CHECKLIST_1_5_1.md) for details.
 
-### Verifying a download
+### Verify a download
 
-Release binaries are **not code-signed** (#4905). No Windows Authenticode or Apple Developer ID
-certificate is wired into the build. macOS hardened runtime and Gatekeeper assessment are off,
-and `electron-updater`'s Windows publisher check (`verifyUpdateCodeSignature`) is disabled.
-Until certificates exist, a download is verified only by its checksum.
+Download `SHA256SUMS.txt` from the same release and compare the entry for your file.
+On Linux, run `sha256sum -c SHA256SUMS.txt --ignore-missing` in your download folder.
+On macOS, use `shasum -a 256` with the DMG filename. On Windows, use
+`Get-FileHash -Algorithm SHA256` with the installer filename in PowerShell.
+A matching checksum detects a damaged download. It cannot independently prove
+who published the file. No trusted signing-key fingerprint is published for this release.
 
-Each release publishes `SHA256SUMS.txt`. CI signs it as `SHA256SUMS.txt.asc` only when the
-release signing key is provisioned, and that key's fingerprint is **not published yet**. Treat a
-release without a valid `SHA256SUMS.txt.asc` as unverified.
+## First listen
 
-```bash
-gpg --verify SHA256SUMS.txt.asc SHA256SUMS.txt   # once a key fingerprint is published
-sha256sum -c SHA256SUMS.txt
-```
+1. Drop a music folder onto the empty library or add it in **Settings → Library**.
+2. Play a track and switch on **Auto-Mastering**. Adjust the intensity in **Settings → Enhancement**.
+3. Open the track menu and choose **Find Similar Tracks** to explore your own collection.
 
----
+## What's new in 1.5.1
+
+- **Playback** handles mono tracks and rapid track changes more reliably. Seeking retains
+  enhancement settings, and changing tracks discards stale playback updates.
+- **Queue and playlists** preserve duplicate entries and reject edits made against an
+  outdated order. Play an entire collection even when only part of it is visible.
+- **Analysis** measures frequency bands at the source sample rate. Tracks up to 15 minutes
+  are analyzed in full. Longer tracks use a central window and two additional samples.
+- **Startup** waits for the local library and engine to be ready before opening the player.
+
+**Upgrading an existing library?** Auralis keeps a backup before a database migration.
+This version uses schema 35 and fingerprint algorithm 19. Older fingerprints are
+recomputed in the background, so the first scan can take longer and use more CPU.
+See the [changelog](docs/releases/CHANGELOG.md) for details.
+
+## Library and playback
+
+- Browse songs, albums, artists, favorites, and playlists. Search, queue, shuffle,
+  repeat, and schedule library rescans.
+- Inspect a track's waveform and sonic character. A 25-dimensional fingerprint
+  drives similarity search and a consistent mastering plan across playback chunks.
+- Play WAV, FLAC, AIFF, and AU through libsndfile. MP3, M4A, AAC, OGG, WMA, and
+  Opus use FFmpeg. See the [format registry](auralis/io/formats.py).
+- Edit tags from the track menu. **Tag edits write to the file** even though
+  playback enhancement leaves it untouched.
+- Listen without an account. Playback and analysis run locally. Update checks
+  and album-art downloads can use the network.
 
 ## Run from source
 
@@ -166,9 +141,9 @@ Read [CONTRIBUTING.md](docs/CONTRIBUTING.md) first. In short:
 
 ```bash
 python -m pytest -q -m "not slow" tests/auralis/dsp       # scope to a domain or a file
-cd auralis-web/frontend && pnpm run test:memory           # frontend (needs the 2 GB heap)
+pnpm --dir auralis-web/frontend run test:memory           # frontend (needs the 2 GB heap)
 mypy auralis/ auralis-web/backend/ --ignore-missing-imports
-cd auralis-web/frontend && pnpm run type-check
+pnpm --dir auralis-web/frontend run type-check
 ```
 
 CI judges every run against checked-in failure baselines. All three (backend, nightly slow suite,
@@ -181,13 +156,8 @@ earn their place.
 
 ## Roadmap
 
-The [master roadmap](docs/MASTER_ROADMAP.md) is the source of truth. Next up:
-
-- **v1.5.1:** finish the release gate above (installed-artifact validation, a fresh-home
-  working run, signing).
-- **Later:** exporting enhanced audio to a file (enhancement is real-time only today), a richer
-  "find songs like this" experience on top of the similarity graph, and per-album mastering
-  consistency (#3481).
+The [roadmap](docs/MASTER_ROADMAP.md) tracks platform signing, installed-app
+validation, enhanced audio export, similarity search, and album-level mastering.
 
 ---
 
@@ -207,7 +177,7 @@ Enhancement never does; it is applied during playback only. Editing a track's me
 the new tags to the file.
 
 **Can I export the enhanced version?**
-Not yet. It is on the [roadmap](docs/MASTER_ROADMAP.md).
+The desktop player applies enhancement during playback. File export from the player is on the [roadmap](docs/MASTER_ROADMAP.md).
 
 **How is this different from an EQ?**
 An EQ applies the curve you set. Auralis measures each track (loudness, dynamics, spectral balance,

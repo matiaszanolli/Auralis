@@ -1,6 +1,6 @@
 # Auralis Master Roadmap
 
-**Current version:** 1.5.1, unreleased recovery milestone (source of truth:
+**Current version:** 1.5.1 (source of truth:
 [`auralis/version.py`](../auralis/version.py))
 
 > **How to read this.** This roadmap records what is built, the course-corrections made along
@@ -15,19 +15,15 @@
 
 | Fact | Value | Source |
 |------|-------|--------|
-| Version | 1.5.1 (unreleased recovery milestone) | [`auralis/version.py`](../auralis/version.py) |
-| Latest tagged source release | `v1.2.1-beta.1` | `git tag` |
-| Latest documented binary release | `v1.2.0-beta.2` (2025-12-27) | [releases/CHANGELOG.md](releases/CHANGELOG.md) |
+| Version | 1.5.1 | [`auralis/version.py`](../auralis/version.py) |
+| Releases | [GitHub releases](https://github.com/matiaszanolli/Auralis/releases) | [Changelog](releases/CHANGELOG.md) |
 | Toolchain | Python 3.14+, Node 24+, pnpm 10, Rust pinned in `rust-toolchain.toml` | [`vendor/auralis-dsp/rust-toolchain.toml`](../vendor/auralis-dsp/rust-toolchain.toml) |
 | DB schema | independent of the product version | [`auralis/__version__.py`](../auralis/__version__.py) |
 | Fingerprint algorithm | independent; whole-track analysis since v13 | [`auralis/__version__.py`](../auralis/__version__.py) |
 | Default mastering engine | Continuous space (`ContinuousMode`), one `adaptive` preset | [`continuous_mode.py`](../auralis/core/processing/continuous_mode.py) |
 | Fingerprint analysis | Whole track up to 900 s; longer tracks use a body window plus probes | [subsystems/fingerprinting.md](subsystems/fingerprinting.md) |
 | CI failure baselines | Backend, nightly slow suite, and frontend baselines list no known failures | [`pytest-baseline.json`](../pytest-baseline.json) · [`pytest-slow-baseline.json`](../pytest-slow-baseline.json) · [`test-baseline.json`](../auralis-web/frontend/test-baseline.json) |
-| Release state | Prepared, blocked on installed-artifact validation and signing | [releases/RELEASE_CHECKLIST_1_5_1.md](releases/RELEASE_CHECKLIST_1_5_1.md) |
-
-Tagged lines to date: `1.0.0-beta.*` → `1.1.0-beta.*` → `1.2.0-beta.*` →
-`v1.2.1-beta.1`. Versions 1.5.0 and 1.5.1 are source milestones only; neither has a local tag.
+| Release validation | Unsigned builds, incomplete installed-platform testing | [releases/RELEASE_CHECKLIST_1_5_1.md](releases/RELEASE_CHECKLIST_1_5_1.md) |
 
 ---
 
@@ -84,18 +80,15 @@ code:
 
 ## 4. Active / near-term
 
-The active target is **v1.5.1 recovery**. The
-[recovery audit](audits/AUDIT_RECOVERY_2026-07-24.md) records the original findings, the
-[release checklist](releases/RELEASE_CHECKLIST_1_5_1.md) is the tag gate, and the
-[release notes](releases/RELEASE_NOTES_1_5_1.md) summarize its status.
+The [recovery audit](audits/AUDIT_RECOVERY_2026-07-24.md) records the original
+findings. The [release notes](releases/RELEASE_NOTES_1_5_1.md) cover 1.5.1.
 
 - **Done:** the three product blockers (fresh fingerprint persistence #5530, mono enhancement
   #5550/#6118, rapid track selection #4426); the supervised source launcher and `/api/ready`
   readiness, covered by a collected startup smoke; Electron supervision of the packaged backend.
-- **Remaining before a tag:** the packaged-Electron launch in its default sandbox configuration
-  and every installed artifact on its target platform; the audit's eleven-point definition of
-  "working" against a fresh home and the repeated-run gates; Windows and macOS signing and
-  notarization, and a published checksum-signing key fingerprint (#4905).
+- **Remaining validation work** includes full installed-app and repeated playback
+  testing on each platform, Windows and macOS signing, notarization, and a published
+  checksum-signing key fingerprint (#4905).
 
 The [PRD index](prd/README.md) holds the acceptance criteria for the two recovery slices.
 
