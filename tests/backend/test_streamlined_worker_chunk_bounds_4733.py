@@ -109,3 +109,61 @@ class TestImmediateProcessingReportsActualOutcome:
         )
 
         assert result is True
+
+
+class TestProcessPrioritiesNoStatus:
+    """#5959: process_priorities must not issue a per-second get_by_id DB
+    query when track_status is empty for the current track."""
+
+    def _worker_no_status(self):
+        """Worker with current_track_id set but no track_status entry."""
+        cache_manager = Mock()
+        cache_manager.current_track_id = 7
+        cache_manager.get_playback_snapshot = AsyncMock(
+            return_value=PlaybackSnapshot(
+                track_id=7,
+                position=0.0,
+                chunk_idx=0,
+                preset="adaptive",
+                intensity=1.0,
+            )
+        )
+        # No track_status entry — get_track_cache_status returns None
+        cache_manager.get_track_cache_status = Mock(return_value=None)
+
+        library_database = Mock()
+        library_database.tracks.get_by_id = Mock(return_value=Mock())
+
+        return StreamlinedCacheWorker(cache_manager, library_database)
+
+    @pytest.mark.asyncio
+    async def test_no_db_call_when_track_status_is_empty(self):
+        """With current_track_id set but no track_status, process_priorities
+        returns early after the snapshot without calling get_by_id."""
+        worker = self._worker_no_status()
+
+        await worker._process_priorities()
+
+        # get_playback_snapshot was called (returns a snapshot since
+        # current_track_id is set), but get_by_id was NOT called because
+        # track_status is None → early return before the DB query.
+        worker.cache_manager.get_track_cache_status.assert_called_once_with(7)
+        worker.library_database.tracks.get_by_id.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_no_db_call_when_no_track_playing(self):
+        """When current_track_id is None, get_playback_snapshot returns None
+        and process_priorities returns immediately — no DB call at all."""
+        cache_manager = Mock()
+        cache_manager.current_track_id = None
+        cache_manager.get_playback_snapshot = AsyncMock(return_value=None)
+
+        library_database = Mock()
+        library_database.tracks.get_by_id = Mock(return_value=Mock())
+
+        worker = StreamlinedCacheWorker(cache_manager, library_database)
+
+        await worker._process_priorities()
+
+        worker.library_database.tracks.get_by_id.assert_not_called()
+        worker.cache_manager.get_track_cache_status.assert_not_called()

@@ -30,6 +30,7 @@ from .converted_wav_registry import ConversionKey, acquire_conversion, converted
 from .stream_normal_chunks import pump_normal_chunks
 from .stream_permit import acquire_stream_permit, report_stream_failure
 from .stream_track_resolution import resolve_and_validate_track
+from cache import streamlined_cache_manager
 from security.path_security import validate_file_path
 
 logger = logging.getLogger(__name__)
@@ -135,6 +136,15 @@ async def stream_normal_audio(
         from .chunk_boundaries import normal_stream_plan
         plan = normal_stream_plan(total_frames, sample_rate, start_position)
         duration = plan.duration
+        # Report playback position to the cache manager so the streamlined
+        # cache worker can prefetch chunks for this track (#5959).
+        await streamlined_cache_manager.update_position(
+            track_id=track_id,
+            position=plan.effective_position,
+            preset="none",
+            intensity=1.0,
+            track_duration=duration,
+        )
         chunk_duration = plan.chunk_duration
         chunk_samples = plan.chunk_samples
         interval_samples = plan.interval_samples
@@ -250,3 +260,7 @@ async def stream_normal_audio(
                 await asyncio.to_thread(converted_wavs.release, conversion_key)
             except Exception as cleanup_error:
                 logger.warning(f"Temp stream release failed: {cleanup_error}")
+        # Clear cache-manager playback state so the streamlined cache worker
+        # stops targeting this track after the stream ends (#5959).
+        if streamlined_cache_manager.current_track_id == track_id:
+            await streamlined_cache_manager.clear_position()

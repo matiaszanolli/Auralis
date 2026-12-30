@@ -704,5 +704,54 @@ class TestCacheMemoryManagement:
         assert len(cache_manager.tier1_cache) == 2
 
 
+class TestClearPosition:
+    """Test clear_position() for issue #5959 — the streamlined cache worker
+    must stop targeting a track when its stream ends."""
+
+    @pytest.fixture
+    def cache_manager(self, tmp_path):
+        """A fresh cache manager whose on-disk sweep stays in a scratch directory."""
+        manager = StreamlinedCacheManager()
+        manager.chunk_dir = tmp_path / "chunk_cache"
+        return manager
+
+    @pytest.mark.asyncio
+    async def test_clear_position_clears_current_track_id(self, cache_manager):
+        """After clear_position(), current_track_id is None so the worker's
+        process_priorities returns early without a DB query."""
+        await cache_manager.update_position(1, 0.0, "adaptive", 1.0, 60.0)
+        assert cache_manager.current_track_id == 1
+        assert 1 in cache_manager.track_status
+
+        await cache_manager.clear_position()
+
+        assert cache_manager.current_track_id is None
+
+    @pytest.mark.asyncio
+    async def test_clear_position_does_not_clear_other_track(self, cache_manager):
+        """clear_position() clears current_track_id even when track_status
+        still holds data for the old track."""
+        await cache_manager.update_position(1, 0.0, "adaptive", 1.0, 60.0)
+        await cache_manager.update_position(2, 0.0, "adaptive", 1.0, 60.0)
+        assert cache_manager.current_track_id == 2
+
+        await cache_manager.clear_position()
+
+        assert cache_manager.current_track_id is None
+
+    @pytest.mark.asyncio
+    async def test_update_position_populates_track_status(self, cache_manager):
+        """update_position() with track_duration creates TrackCacheStatus
+        with total_chunks from content_chunk_count (#5959)."""
+        from core.chunk_boundaries import content_chunk_count
+
+        await cache_manager.update_position(1, 0.0, "adaptive", 1.0, 90.0)
+
+        assert cache_manager.current_track_id == 1
+        assert 1 in cache_manager.track_status
+        assert cache_manager.track_status[1].total_chunks == content_chunk_count(90.0)
+        assert cache_manager.track_status[1].total_duration == 90.0
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

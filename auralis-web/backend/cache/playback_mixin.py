@@ -143,3 +143,14 @@ class CachePlaybackMixin(CacheEvictionMixin):
             if preset_changed and track_id in self.track_status:
                 await self._clear_tier2_processed_chunks(track_id)
                 logger.info(f"Preset changed: {previous_preset} -> {preset}, cleared processed chunks")
+
+    async def clear_position(self) -> None:
+        """Clear the cache manager's playback position so the streamlined
+        cache worker stops targeting this track (#5959).
+
+        Called when a stream ends (completed, stopped, or errored) so the
+        worker's 1 Hz tick returns early instead of issuing a per-second
+        ``get_by_id`` DB query for a track that is no longer playing.
+        """
+        async with self._lock:
+            self.current_track_id = None

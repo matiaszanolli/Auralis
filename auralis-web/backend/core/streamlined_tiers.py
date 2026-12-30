@@ -52,6 +52,15 @@ async def process_priorities(worker: Any) -> None:
     preset = snapshot.preset
     intensity = snapshot.intensity
 
+    # If the track's cache status was never initialized (e.g. update_position
+    # was never called with track_duration), there is nothing to prefetch.
+    # Check this BEFORE the DB round-trip so the 1 Hz tick does not issue a
+    # pointless get_by_id every second (#5959).
+    status = worker.cache_manager.get_track_cache_status(track_id)
+    if status is None:
+        logger.debug(f"Track {track_id} cache status is not initialized; skipping tick")
+        return
+
     # Get track from library (sync DB call — offload to thread)
     track = await asyncio.to_thread(worker.library_database.tracks.get_by_id, track_id)
     if not track:
@@ -66,11 +75,6 @@ async def process_priorities(worker: Any) -> None:
             f"Track changed during priority processing "
             f"({track_id} -> {worker.cache_manager.current_track_id}); skipping tick"
         )
-        return
-
-    status = worker.cache_manager.get_track_cache_status(track_id)
-    if status is None:
-        logger.debug(f"Track {track_id} cache status is not initialized; skipping tick")
         return
 
     # Priority 1: Ensure next chunk is cached (Tier 1)

@@ -29,6 +29,7 @@ from .processor_init_handoff import ProcessorInitHandoff
 from .stream_gates import stream_chunk_cancel_events
 from .stream_permit import acquire_stream_permit, report_stream_failure
 from .stream_track_resolution import resolve_and_validate_track
+from cache import streamlined_cache_manager
 
 if TYPE_CHECKING:
     from .chunked_processor import ChunkedAudioProcessor
@@ -97,6 +98,18 @@ async def run_enhanced_stream(
             return
         _track, validated_filepath = resolved
 
+        # Report playback position to the cache manager so the streamlined
+        # cache worker can prefetch chunks for this track (#5959).
+        track_duration = getattr(_track, 'duration', None)
+        if track_duration:
+            await streamlined_cache_manager.update_position(
+                track_id=track_id,
+                position=0.0,
+                preset=preset,
+                intensity=intensity,
+                track_duration=track_duration,
+            )
+
         try:
             stream.processor = await asyncio.wait_for(
                 asyncio.to_thread(
@@ -145,3 +158,9 @@ async def run_enhanced_stream(
         if stream_chunk_cancel_events.get(ws_key) is stream.chunk_cancel_event:
             stream_chunk_cancel_events.pop(ws_key, None)
         await controller._drain_cancelled_task(stream.buffer_task)
+        # Clear cache-manager playback state so the streamlined cache worker
+        # stops targeting this track after the stream ends (#5959). Only clear
+        # if this stream still owns the position (a newer stream may have
+        # already replaced it).
+        if streamlined_cache_manager.current_track_id == track_id:
+            await streamlined_cache_manager.clear_position()
