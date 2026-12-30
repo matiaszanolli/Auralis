@@ -12,10 +12,37 @@ import threading
 import time
 from collections import defaultdict
 from functools import wraps
+from inspect import signature
 from typing import Any
 from collections.abc import Callable
 
 import numpy as np
+
+from ...utils.audio_validation import validate_audio_finite
+
+
+def _check_audio_output(func: Callable[..., Any], audio_arg: str) -> Callable[..., Any]:
+    """Capture the input contract before a stage can mutate its buffer."""
+    parameters = signature(func)
+
+    @wraps(func)
+    def checked(*args: Any, **kwargs: Any) -> np.ndarray:
+        audio = parameters.bind(*args, **kwargs).arguments[audio_arg]
+        shape, dtype = audio.shape, audio.dtype
+        result = func(*args, **kwargs)
+        if not isinstance(result, np.ndarray):
+            raise TypeError(f"{func.__qualname__} must return an audio array")
+        if result.shape != shape:
+            raise RuntimeError(
+                f"Sample count mismatch after {func.__qualname__}: expected {shape}, got {result.shape}"
+            )
+        if result.dtype != dtype:
+            raise RuntimeError(
+                f"Audio dtype mismatch after {func.__qualname__}: expected {dtype}, got {result.dtype}"
+            )
+        return validate_audio_finite(result, context=func.__qualname__, repair=False)
+
+    return checked
 
 
 class PerformanceProfiler:
@@ -28,15 +55,18 @@ class PerformanceProfiler:
         self.total_time_ms: dict[str, float] = defaultdict(float)
         self.lock = threading.RLock()
 
-    def time_function(self, func_name: str) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
-        """Decorator for timing function execution"""
+    def time_function(
+        self, func_name: str, *, audio_arg: str | None = None
+    ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+        """Time calls. Naming an audio input opts into shape, dtype and finite checks."""
         def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
+            run = _check_audio_output(func, audio_arg) if audio_arg is not None else func
+
             @wraps(func)
             def wrapper(*args: Any, **kwargs: Any) -> Any:
                 start_time = time.perf_counter()
                 try:
-                    result = func(*args, **kwargs)
-                    return result
+                    return run(*args, **kwargs)
                 finally:
                     end_time = time.perf_counter()
                     execution_time = (end_time - start_time) * 1000  # ms
