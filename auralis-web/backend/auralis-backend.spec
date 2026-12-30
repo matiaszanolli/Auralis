@@ -148,9 +148,6 @@ excludes = [
     '_pytest',
     'hypothesis',
     'mock',
-    # Image processing
-    'PIL',
-    'Pillow',
     # Type checking
     'mypy',
     # GUI frameworks
