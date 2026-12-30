@@ -19,9 +19,10 @@ vi.mock('../Details/useArtistDetailsData', () => ({
 // #3940: playback now goes through the leaf-level usePlayTrack hook instead of a
 // drilled onTrackPlay prop. Mock it so we can assert what the view plays.
 const mockPlayTrack = vi.fn();
+const mockPlayCollection = vi.fn();
 vi.mock('@/hooks/player', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/hooks/player')>()),
-  usePlayTrack: () => ({ playTrack: mockPlayTrack }),
+  usePlayTrack: () => ({ playTrack: mockPlayTrack, playCollection: mockPlayCollection }),
 }));
 
 // Mock sub-components to isolate ArtistDetailView logic
@@ -182,23 +183,20 @@ describe('ArtistDetailView', () => {
       expect(onBack).toHaveBeenCalledOnce();
     });
 
-    it('plays the first track on Play All', async () => {
+    it('queues the artist on Play All', async () => {
       const user = userEvent.setup();
       mockUseArtistDetailsData.mockReturnValue({ artist: mockArtist, loading: false, error: null });
       render(<ArtistDetailView artistId={1} />);
       await user.click(screen.getByTestId('play-all-btn'));
-      expect(mockPlayTrack).toHaveBeenCalledWith(mockArtist.tracks[0]);
+      expect(mockPlayCollection).toHaveBeenCalledWith(mockArtist.tracks);
     });
 
-    it('plays a track on Shuffle', async () => {
+    it('shuffles every artist track', async () => {
       const user = userEvent.setup();
       mockUseArtistDetailsData.mockReturnValue({ artist: mockArtist, loading: false, error: null });
       render(<ArtistDetailView artistId={1} />);
       await user.click(screen.getByTestId('shuffle-btn'));
-      expect(mockPlayTrack).toHaveBeenCalledOnce();
-      // The argument should be one of the tracks
-      const calledWith = mockPlayTrack.mock.calls[0][0];
-      expect(mockArtist.tracks).toContainEqual(calledWith);
+      expect(mockPlayCollection).toHaveBeenCalledWith(mockArtist.tracks, true);
     });
 
     it('calls onAlbumClick when album is clicked', async () => {
@@ -225,7 +223,7 @@ describe('ArtistDetailView', () => {
       // Neither action may throw without onBack/onAlbumClick, and each still plays a track.
       await user.click(screen.getByTestId('play-all-btn'));
       await user.click(screen.getByTestId('shuffle-btn'));
-      expect(mockPlayTrack).toHaveBeenCalledTimes(2);
+      expect(mockPlayCollection).toHaveBeenCalledTimes(2);
     });
   });
 });

@@ -43,6 +43,33 @@ beforeEach(() => {
 });
 
 describe('usePlayTrack', () => {
+  it.each([false, true])('installs all tracks then starts exactly once (shuffle %s)', async shuffle => {
+    const { result } = renderHook(() => usePlayTrack());
+    const tracks = [{ id: 17 }, { id: 4 }, { id: 33 }];
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0);
+    try {
+      await result.current.playCollection(tracks, shuffle);
+    } finally {
+      random.mockRestore();
+    }
+    const order = shuffle ? [4, 33, 17] : [17, 4, 33];
+    expect(mockPost).toHaveBeenCalledWith('/api/player/queue',
+      { track_ids: order, start_index: 0 }, expect.anything());
+    expect(mockStartTrack).toHaveBeenCalledTimes(1);
+    expect(mockStartTrack).toHaveBeenCalledWith(order[0]);
+    expect(tracks.map(t => t.id)).toEqual([17, 4, 33]);
+  });
+
+  it('never starts an empty or rejected collection', async () => {
+    const { result } = renderHook(() => usePlayTrack());
+    await result.current.playCollection([]);
+    expect(mockPost).not.toHaveBeenCalled();
+    mockPost.mockRejectedValueOnce(new Error('queue failed'));
+    await result.current.playCollection([track, { id: 7 }]);
+    expect(mockError).toHaveBeenCalledWith('queue failed');
+    expect(mockStartTrack).not.toHaveBeenCalled();
+  });
+
   it('on success: POSTs the queue, then starts through the shared session', async () => {
     const { result } = renderHook(() => usePlayTrack());
     await act(async () => {

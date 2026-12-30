@@ -56,12 +56,21 @@ describe('TracksTab windowing (#6023)', () => {
     expect(after).toBe(85 * 56); // 100 - 15 rows below
   });
 
-  it('renders every row when there is no measurable scroll element', () => {
+  it('bounds rows when there is no measurable scroll element', () => {
     scroller.remove();
 
     render(<TracksTab tracks={tracks} onTrackClick={vi.fn()} />);
 
     expect(screen.getByText('Track 1')).toBeInTheDocument();
+    expect(screen.getByText('Track 24')).toBeInTheDocument();
+    expect(screen.queryByText('Track 25')).not.toBeInTheDocument();
+  });
+
+  it('keeps the last rows reachable with just the upper spacer', () => {
+    Object.assign(windowState, { first: 95, last: 99 });
+    const { container } = render(<TracksTab tracks={tracks} onTrackClick={vi.fn()} />);
     expect(screen.getByText('Track 100')).toBeInTheDocument();
+    expect(container.querySelectorAll('tr[aria-hidden]')).toHaveLength(1);
+    expect(container.querySelector('tr[aria-hidden]')).toHaveStyle({ height: '5320px' });
   });
 });

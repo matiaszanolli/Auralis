@@ -48,7 +48,7 @@ export const AlbumHeaderActions = ({
   artworkGlow,
 }: AlbumHeaderActionsProps) => {
   // Read playback state from Redux directly instead of prop-drilling (#4154).
-  const { currentTrackId, isPlaying } = usePlaybackState();
+  const { currentTrackId, isPlaying, handlePlayPause } = usePlaybackState();
   return (
     <DetailViewHeader
       isPlaying={isPlaying} // Phase 1: Reduce header opacity during playback
@@ -87,10 +87,10 @@ export const AlbumHeaderActions = ({
       }
       actions={
         <AlbumActionButtons
-          isPlaying={isPlaying && currentTrackId === album.tracks?.[0]?.id}
+          isPlaying={isPlaying && currentTrackId != null && currentTrackId === album.tracks?.[0]?.id}
           isFavorite={isFavorite}
           savingFavorite={savingFavorite}
-          firstTrackId={album.tracks?.[0]?.id}
+          onPause={handlePlayPause}
           onPlay={onPlay}
           onToggleFavorite={onToggleFavorite}
         />

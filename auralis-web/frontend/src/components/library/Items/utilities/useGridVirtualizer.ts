@@ -16,6 +16,9 @@ import { RefObject, useEffect, useLayoutEffect, useState } from 'react';
 import { useVirtualizer, Virtualizer } from '@tanstack/react-virtual';
 import { APP_MAIN_SCROLL_ID } from '@/components/core/appScroll';
 
+/** Bound the first commit while the scroll container or its dimensions are unavailable. */
+export const INITIAL_ITEM_LIMIT = 24;
+
 interface UseGridVirtualizerArgs {
   /** Total number of items to display. */
   itemCount: number;

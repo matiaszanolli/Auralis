@@ -39,7 +39,7 @@ export const PlaylistDetailView = ({
   onBack,
 }: PlaylistDetailViewProps) => {
   const { playlist, loading, error } = usePlaylistDetails(playlistId);
-  const { playTrack } = usePlayTrack();
+  const { playTrack, playCollection } = usePlayTrack();
 
   const [similarTracksModalOpen, setSimilarTracksModalOpen] = useState(false);
   const [similarTrackId, setSimilarTrackId] = useState<number | null>(null);
@@ -60,7 +60,7 @@ export const PlaylistDetailView = ({
 
   const handlePlayPlaylist = () => {
     if (playlist?.tracks && playlist.tracks.length > 0) {
-      playTrack(playlist.tracks[0]);
+      playCollection(playlist.tracks);
     }
   };
 
@@ -71,7 +71,6 @@ export const PlaylistDetailView = ({
   }, [playTrack]);
 
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const wasLoadingRef = useRef(loading);
 
   // Focus the playlist heading when the view opens and again when it settles
   // after loading, so screen readers announce the new view (#6407). Never yank
@@ -79,11 +78,9 @@ export const PlaylistDetailView = ({
   useEffect(() => {
     const heading = titleRef.current;
     if (!heading) return;
-    const justSettled = wasLoadingRef.current && !loading;
-    if (document.activeElement === document.body || justSettled) {
+    if (document.activeElement === document.body) {
       heading.focus({ preventScroll: true });
     }
-    wasLoadingRef.current = loading;
   }, [loading]);
 
   if (loading) {
@@ -201,9 +198,7 @@ export const PlaylistDetailView = ({
         onClose={handleCloseSimilarTracksModal}
         onTrackPlay={(trackId) => {
           const track = tracks.find((t: Track) => t.id === trackId);
-          if (track) {
-            playTrack(track);
-          }
+          playTrack(track ?? { id: trackId });
         }}
         limit={20}
       />

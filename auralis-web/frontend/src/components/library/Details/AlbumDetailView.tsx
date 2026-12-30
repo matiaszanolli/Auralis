@@ -43,7 +43,7 @@ export const AlbumDetailView = ({
   onBack,
 }: AlbumDetailViewProps) => {
   const { album, loading, error, isFavorite, savingFavorite, toggleFavorite } = useAlbumDetails(albumId);
-  const { playTrack } = usePlayTrack();
+  const { playTrack, playCollection } = usePlayTrack();
 
   // Fetch album fingerprint for character pane
   const { fingerprint, isLoading: fingerprintLoading } = useAlbumFingerprint(albumId);
@@ -71,7 +71,7 @@ export const AlbumDetailView = ({
 
   const handlePlayAlbum = () => {
     if (album?.tracks && album.tracks.length > 0) {
-      playTrack(album.tracks[0]);
+      playCollection(album.tracks);
     }
   };
 

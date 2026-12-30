@@ -1,7 +1,7 @@
 import { MouseEvent, useCallback, useEffect, useMemo, useRef } from 'react';
 import { Typography } from '@mui/material';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { useAppScrollElement } from '@/components/library/Items/utilities/useGridVirtualizer';
+import { INITIAL_ITEM_LIMIT, useAppScrollElement } from '@/components/library/Items/utilities/useGridVirtualizer';
 import { ContextMenu, ContextMenuAction } from '@/components/shared/ContextMenu';
 import { LoadMoreError } from '@/components/shared/ui/feedback';
 import { ArtistListLoadingIndicator } from './ArtistListLoadingIndicator';
@@ -63,7 +63,7 @@ const ROW_HEIGHT = 84; // ArtistListItem button (minHeight 64) + StyledListItem 
  * Infinite loading is driven off the last rendered virtual row.
  *
  * In environments without measurable layout (jsdom) the virtualizer can't run,
- * so it falls back to rendering every row — preserving correctness in tests.
+ * so it falls back to rendering a bounded preview.
  */
 export const ArtistListContent = ({
   artists,
@@ -159,7 +159,7 @@ export const ArtistListContent = ({
       />
     );
 
-  // jsdom / unmeasurable layout: virtualizer can't position rows — render all.
+  // jsdom / unmeasurable layout: virtualizer can't position rows — bound the initial render.
   const canVirtualize = scrollElement !== null;
 
   return (
@@ -197,7 +197,7 @@ export const ArtistListContent = ({
           </div>
         ) : (
           <div role="list" aria-label="Artists">
-            {rows.map((row) => (
+            {rows.slice(0, INITIAL_ITEM_LIMIT).map((row) => (
               <div key={row.key} {...rowSemantics(row)}>{renderRow(row)}</div>
             ))}
           </div>

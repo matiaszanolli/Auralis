@@ -36,22 +36,10 @@ export const ArtistDetailView = ({
 }: ArtistDetailViewProps) => {
   const { artist, loading, error } = useArtistDetailsData(artistId);
   const [activeTab, setActiveTab] = useState(0);
-  const { playTrack } = usePlayTrack();
+  const { playTrack, playCollection } = usePlayTrack();
 
-  // Handle play all - plays first track
-  const handlePlayAll = () => {
-    if (artist?.tracks && artist.tracks.length > 0) {
-      playTrack(artist.tracks[0]);
-    }
-  };
-
-  // Handle shuffle play - plays random track
-  const handleShufflePlay = () => {
-    if (artist?.tracks && artist.tracks.length > 0) {
-      const randomIndex = Math.floor(Math.random() * artist.tracks.length);
-      playTrack(artist.tracks[randomIndex]);
-    }
-  };
+  const handlePlayAll = () => playCollection(artist?.tracks ?? []);
+  const handleShufflePlay = () => playCollection(artist?.tracks ?? [], true);
 
   // Handle track click - play the selected track. useCallback so ArtistTrackRow's
   // React.memo isn't defeated by a fresh closure each render (#4472).

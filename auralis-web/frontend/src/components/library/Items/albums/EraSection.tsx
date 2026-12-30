@@ -9,7 +9,7 @@
  *
  * #3606: virtualizes the inner album grid via `useGridVirtualizer` so a single
  * era spanning hundreds of albums still keeps DOM `AlbumCard` count bounded.
- * Falls back to mapping every album when layout is unmeasurable (jsdom).
+ * Falls back to a bounded preview when layout is unmeasurable (jsdom).
  */
 
 import { useRef } from 'react';
@@ -20,6 +20,7 @@ import type { AudioFingerprint } from '@/utils/fingerprintToGradient';
 import {
   computeColumnsPerRow,
   useContainerWidth,
+  INITIAL_ITEM_LIMIT,
   useGridVirtualizer,
   useAppScrollElement,
 } from '@/components/library/Items/utilities/useGridVirtualizer';
@@ -186,7 +187,7 @@ export const EraSection = ({
               gap: tokens.spacing.group,
             }}
           >
-            {albums.map((album, index) => renderCard(album, index))}
+            {albums.slice(0, INITIAL_ITEM_LIMIT).map((album, index) => renderCard(album, index))}
           </Box>
         )}
       </Box>

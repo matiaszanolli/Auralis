@@ -19,7 +19,7 @@ interface AlbumActionButtonsProps {
   isPlaying: boolean;
   isFavorite: boolean;
   savingFavorite: boolean;
-  firstTrackId?: number;
+  onPause: () => void;
   onPlay: () => void;
   onToggleFavorite: () => void;
   onAddToQueue?: () => void;
@@ -30,7 +30,7 @@ export const AlbumActionButtons = ({
   isPlaying,
   isFavorite,
   savingFavorite,
-  firstTrackId,
+  onPause,
   onPlay,
   onToggleFavorite,
   onAddToQueue,
@@ -41,11 +41,11 @@ export const AlbumActionButtons = ({
       {/* Primary Play/Pause Button */}
       <Button
         variant="primary"
-        startIcon={isPlaying && firstTrackId ? <Pause /> : <PlayArrow />}
-        onClick={onPlay}
+        startIcon={isPlaying ? <Pause /> : <PlayArrow />}
+        onClick={isPlaying ? onPause : onPlay}
         disabled={savingFavorite}
       >
-        {isPlaying && firstTrackId ? 'Pause' : 'Play Album'}
+        {isPlaying ? 'Pause' : 'Play Album'}
       </Button>
 
       {/* Favorite Button */}

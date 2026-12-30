@@ -17,7 +17,7 @@ const baseProps = {
   isPlaying: false,
   isFavorite: false,
   savingFavorite: false,
-  firstTrackId: 1,
+  onPause: vi.fn(),
   onPlay: vi.fn(),
   onToggleFavorite: vi.fn(),
   onAddToQueue: vi.fn(),

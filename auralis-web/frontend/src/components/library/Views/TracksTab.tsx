@@ -1,8 +1,6 @@
 
-import { useRef, useState, useCallback } from 'react';
 import { Table, TableBody, TableRow, TableCell, Typography } from '@mui/material';
-import { useVirtualizer } from '@tanstack/react-virtual';
-import { useAppScrollElement } from '@/components/library/Items/utilities/useGridVirtualizer';
+import { useVirtualTrackRows } from '@/components/library/Items/utilities/useVirtualTrackRows';
 import { TracksTableContainer } from '@/components/library/Styles/ArtistDetail.styles';
 import { usePlaybackState } from '@/components/library/usePlaybackState';
 import TracksTableHeader from './TracksTableHeader';
@@ -14,10 +12,6 @@ interface TracksTabProps {
   tracks: Track[];
   onTrackClick: (track: Track) => void;
 }
-
-// Seeds the window before a row has been measured; every row is one line of the same height.
-const ESTIMATED_ROW_HEIGHT = 56;
-const OVERSCAN_ROWS = 12;
 
 /**
  * TracksTab - Table of all tracks for artist detail view
@@ -31,7 +25,7 @@ const OVERSCAN_ROWS = 12;
  *
  * Rows are windowed against the shared `#app-main-content-scroll` element with spacer rows above
  * and below, so an artist with thousands of tracks mounts a screenful of rows, not all of them
- * (#6023). Where layout cannot be measured (jsdom) every row renders.
+ * (#6023).
  */
 export const TracksTab = ({
   tracks,
@@ -41,24 +35,8 @@ export const TracksTab = ({
   // Read playback state from Redux directly instead of prop-drilling (#4154).
   const { currentTrackId, isPlaying } = usePlaybackState();
 
-  const containerRef = useRef<HTMLDivElement>(null);
-  const scrollElement = useAppScrollElement();
-  const [rowHeight, setRowHeight] = useState(ESTIMATED_ROW_HEIGHT);
-  const count = tracks?.length ?? 0;
-
-  // One measured row stands for all of them; a spacer error is only a scroll-bar jitter.
-  const measureRow = useCallback((element: HTMLTableRowElement | null) => {
-    const height = element?.getBoundingClientRect().height ?? 0;
-    if (height > 0) setRowHeight((previous) => (Math.abs(previous - height) < 1 ? previous : height));
-  }, []);
-
-  const virtualizer = useVirtualizer({
-    count,
-    getScrollElement: () => scrollElement,
-    estimateSize: () => rowHeight,
-    overscan: OVERSCAN_ROWS,
-    scrollMargin: containerRef.current?.offsetTop ?? 0,
-  });
+  const { containerRef, measureRow, firstIndex, visible, spacerBefore, spacerAfter } =
+    useVirtualTrackRows(tracks ?? []);
 
   if (!tracks || tracks.length === 0) {
     return (
@@ -73,13 +51,6 @@ export const TracksTab = ({
       </TableRow>
     );
   }
-
-  const windowed = scrollElement !== null ? virtualizer.getVirtualItems() : null;
-  const firstIndex = windowed?.[0]?.index ?? 0;
-  const lastIndex = windowed ? (windowed[windowed.length - 1]?.index ?? -1) : count - 1;
-  const visible = tracks.slice(firstIndex, lastIndex + 1);
-  const spacerBefore = windowed ? firstIndex * rowHeight : 0;
-  const spacerAfter = windowed ? Math.max(0, (count - 1 - lastIndex) * rowHeight) : 0;
 
   return (
     <TracksTableContainer ref={containerRef}>

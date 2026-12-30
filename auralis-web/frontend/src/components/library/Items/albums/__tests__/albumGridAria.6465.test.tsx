@@ -16,6 +16,7 @@ const layout = vi.hoisted(() => ({
 }));
 
 vi.mock('@/components/library/Items/utilities/useGridVirtualizer', () => ({
+  INITIAL_ITEM_LIMIT: 24,
   computeColumnsPerRow: () => 3,
   useContainerWidth: () => 900,
   useAppScrollElement: () => layout.scrollElement,

@@ -14,6 +14,13 @@
  */
 
 import { vi } from 'vitest';
+import { Profiler } from 'react';
+import { fireEvent } from '@testing-library/react';
+
+const similar = vi.fn();
+vi.mock('@/components/shared/SimilarTracksModal', () => ({
+  SimilarTracksModal: (props: unknown) => { similar(props); return null; },
+}));
 import { render, screen, waitFor } from '@/test/test-utils';
 import { createTestStore } from '@/test/test-utils';
 import PlaylistDetailView from '../PlaylistDetailView';
@@ -28,9 +35,10 @@ vi.mock('@tanstack/react-virtual', () => ({
 }));
 
 const mockPlayTrack = vi.fn();
+const mockPlayCollection = vi.fn();
 vi.mock('@/hooks/player', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/hooks/player')>()),
-  usePlayTrack: () => ({ playTrack: mockPlayTrack }),
+  usePlayTrack: () => ({ playTrack: mockPlayTrack, playCollection: mockPlayCollection }),
 }));
 
 const mockFetch = vi.fn();
@@ -67,6 +75,36 @@ const mockPlaylist = {
 };
 
 describe('PlaylistDetailView', () => {
+  it('plays the complete playlist from the header', async () => {
+    mockFetch.mockImplementation(() => jsonResponse(mockPlaylist));
+    render(<PlaylistDetailView playlistId={7} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Play' }));
+    expect(mockPlayCollection).toHaveBeenCalledWith([
+      expect.objectContaining({ id: 1 }), expect.objectContaining({ id: 2 }),
+    ]);
+  });
+
+  it.each([1, 91])('plays similar result %i even when outside the playlist', async id => {
+    mockFetch.mockImplementation(() => jsonResponse(mockPlaylist));
+    render(<PlaylistDetailView playlistId={7} />);
+    await screen.findByText('Drive');
+    similar.mock.lastCall![0].onTrackPlay(id);
+    expect(mockPlayTrack).toHaveBeenCalledTimes(1);
+    expect(mockPlayTrack).toHaveBeenCalledWith(expect.objectContaining({ id }));
+  });
+
+  it.each([200, 404])('preserves focus moved during loading (HTTP %i)', async status => {
+    let resolve!: (response: Response | PromiseLike<Response>) => void;
+    mockFetch.mockReturnValueOnce(new Promise<Response>(done => { resolve = done; }));
+    render(<><button>Transport</button><PlaylistDetailView playlistId={7} /></>);
+    expect(screen.getByRole('heading', { name: /Loading playlist/ })).toHaveFocus();
+    const control = screen.getByRole('button', { name: 'Transport' });
+    control.focus();
+    resolve(jsonResponse(mockPlaylist, status));
+    await screen.findByRole('heading', { level: 1, name: status === 200 ? 'Road Trip' : 'Playlist not found' });
+    expect(control).toHaveFocus();
+  });
+
   it('fetches the playlist endpoint, not the library tracks endpoint', async () => {
     mockFetch.mockImplementation(() =>
       jsonResponse(mockPlaylist));
@@ -189,7 +227,10 @@ describe('PlaylistDetailView virtualization (#6405)', () => {
       jsonResponse({ ...mockPlaylist, id: 7, tracks, track_count: 5000 })
     );
 
-    render(<PlaylistDetailView playlistId={7} />);
+    const counts: number[] = [];
+    render(<Profiler id="playlist" onRender={() => {
+      counts.push(document.querySelectorAll('tbody tr[aria-label]').length);
+    }}><PlaylistDetailView playlistId={7} /></Profiler>);
 
     // Wait for tracks to load
     await waitFor(() => {
@@ -200,8 +241,9 @@ describe('PlaylistDetailView virtualization (#6405)', () => {
     const rowCount = screen.getAllByRole('row').filter(
       (row) => row.getAttribute('aria-label')?.startsWith('Play ')
     ).length;
-    expect(rowCount).toBeLessThan(5000);
-    expect(rowCount).toBeGreaterThan(0);
+    expect(rowCount).toBe(20);
+    expect(Math.max(...counts)).toBeLessThanOrEqual(24);
+    expect(counts).toContain(20);
   });
 
   it('still highlights the current track in the windowed rows', async () => {

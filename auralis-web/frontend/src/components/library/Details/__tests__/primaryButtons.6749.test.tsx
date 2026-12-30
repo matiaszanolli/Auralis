@@ -30,6 +30,7 @@ describe('detail-view primary actions (#6749)', () => {
         isFavorite={false}
         savingFavorite={false}
         onPlay={vi.fn()}
+        onPause={vi.fn()}
         onToggleFavorite={vi.fn()}
       />
     );

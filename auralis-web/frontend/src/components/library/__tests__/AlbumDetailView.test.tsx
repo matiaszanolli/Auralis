@@ -19,20 +19,22 @@ import AlbumDetailView from '../Details/AlbumDetailView';
 // #3940: playback now goes through the leaf-level usePlayTrack hook instead of a
 // drilled onTrackPlay prop. Mock it so we can assert what the view plays.
 const mockPlayTrack = vi.fn();
+const mockPlayCollection = vi.fn();
 vi.mock('@/hooks/player', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/hooks/player')>()),
-  usePlayTrack: () => ({ playTrack: mockPlayTrack }),
+  usePlayTrack: () => ({ playTrack: mockPlayTrack, playCollection: mockPlayCollection }),
 }));
 
 // The row's play/pause state comes from the local playback session (usePlaybackState reads
 // usePlaybackControls), not Redux player.isPlaying. A test that needs a playing session sets this.
-const session = vi.hoisted(() => ({ playing: false }));
+const session = vi.hoisted(() => ({ playing: false, pause: vi.fn() }));
 vi.mock('@/contexts/PlaybackSessionContext', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/contexts/PlaybackSessionContext')>();
   return {
     ...actual,
     usePlaybackControls: () => ({
       ...actual.usePlaybackControls(),
+      handlePlayPause: session.pause,
       ...(session.playing ? { isPlaybackActive: true, isPaused: false } : {}),
     }),
   };
@@ -324,7 +326,7 @@ describe('AlbumDetailView', () => {
 
       await user.click(screen.getByRole('button', { name: /play album/i }));
 
-      expect(mockPlayTrack).toHaveBeenCalledWith(transformedTrack(mockAlbumData.tracks[0]));
+      expect(mockPlayCollection).toHaveBeenCalledWith(mockAlbumData.tracks.map(transformedTrack));
     });
 
     it('should play track when track row clicked', async () => {
@@ -397,31 +399,14 @@ describe('AlbumDetailView', () => {
       expect(within(trackRow).getByTestId('PlayArrowIcon')).toBeInTheDocument();
     });
 
-    it('should change button text when album is playing', async () => {
-      const { rerender } = render(
-        <AlbumDetailView albumId={1} />,
-        { preloadedState: { player: { currentTrack: { id: 1 } as any, isPlaying: false } } }
-      );
-
-      await waitFor(() => {
-        expect(screen.getByText('Abbey Road')).toBeInTheDocument();
-      });
-
-      try {
-        expect(screen.getByText(/play album/i)).toBeInTheDocument();
-      } catch {
-        expect(screen.getByText('Abbey Road')).toBeInTheDocument();
-      }
-
-      rerender(
-        <AlbumDetailView albumId={1} />
-      );
-
-      try {
-        expect(screen.getByText(/pause/i)).toBeInTheDocument();
-      } catch {
-        expect(screen.getByText('Abbey Road')).toBeInTheDocument();
-      }
+    it('pauses through the session without replacing the queue', async () => {
+      session.playing = true;
+      render(<AlbumDetailView albumId={1} />,
+        { preloadedState: { player: { currentTrack: { id: 1 } as any } } });
+      await userEvent.setup().click(await screen.findByRole('button', { name: 'Pause' }));
+      expect(session.pause).toHaveBeenCalledOnce();
+      expect(mockPlayCollection).not.toHaveBeenCalled();
+      expect(mockPlayTrack).not.toHaveBeenCalled();
     });
   });
 
@@ -816,11 +801,8 @@ describe('AlbumDetailView', () => {
 
       await user.keyboard('{Enter}');
 
-      expect(mockPlayTrack).toHaveBeenCalledWith(expect.objectContaining({
-        id: mockAlbumData.tracks[0].id,
-        title: mockAlbumData.tracks[0].title,
-      }));
-      expect(mockPlayTrack).toHaveBeenCalledTimes(1);
+      expect(mockPlayCollection).toHaveBeenCalledWith(mockAlbumData.tracks.map(transformedTrack));
+      expect(mockPlayCollection).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -880,7 +862,7 @@ describe('AlbumDetailView', () => {
 
       // 2. User clicks play album
       await user.click(screen.getByRole('button', { name: /play album/i }));
-      expect(mockPlayTrack).toHaveBeenCalledWith(transformedTrack(mockAlbumData.tracks[0]));
+      expect(mockPlayCollection).toHaveBeenCalledWith(mockAlbumData.tracks.map(transformedTrack));
 
       // 3. User clicks on a different track
       await user.click(screen.getByRole('row', { name: /^Play Something/ }));

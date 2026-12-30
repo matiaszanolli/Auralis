@@ -4,6 +4,7 @@ import { TrackCard } from '@/components/track/TrackCard';
 import {
   computeColumnsPerRow,
   useContainerWidth,
+  INITIAL_ITEM_LIMIT,
   useGridVirtualizer,
   useAppScrollElement,
 } from '@/components/library/Items/utilities/useGridVirtualizer';
@@ -37,7 +38,7 @@ export interface TrackGridViewProps {
  * virtualization via `useGridVirtualizer` (fixes #3928) bounds DOM
  * `TrackCard` count to roughly the viewport regardless of library size,
  * matching the pattern already used by AlbumGridContent/CozyAlbumGrid.
- * Falls back to rendering every track when the scroll element / container
+ * Falls back to rendering a bounded preview when the scroll element / container
  * width are unmeasurable (jsdom tests). Infinite-scroll *triggering* is
  * still handled by the parent (TrackListView) via
  * react-infinite-scroll-component — this component only owns rendering.
@@ -140,7 +141,7 @@ export const TrackGridView = ({ tracks, onTrackPlay }: TrackGridViewProps) => {
             gap: tokens.spacing.lg,
           }}
         >
-          {tracks.map((track, index) => renderCard(track, index))}
+          {tracks.slice(0, INITIAL_ITEM_LIMIT).map((track, index) => renderCard(track, index))}
         </div>
       )}
     </div>

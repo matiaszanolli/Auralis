@@ -36,8 +36,16 @@ export const usePlayTrack = () => {
     };
   }, []);
 
-  const playTrack = useCallback(
-    async (track: PlayableTrack): Promise<void> => {
+  const playCollection = useCallback(
+    async (tracks: readonly PlayableTrack[], shuffle = false): Promise<void> => {
+      if (!tracks.length) return;
+      const ids = tracks.map(({ id }) => id);
+      if (shuffle) {
+        for (let i = ids.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [ids[i], ids[j]] = [ids[j], ids[i]];
+        }
+      }
       // #4426: abort the previous invocation before replacing the ref. Without
       // this, two rapid clicks both ran to completion and whichever queue POST
       // *resolved* last started its track last — reverting playback to the
@@ -53,7 +61,7 @@ export const usePlayTrack = () => {
         // #3953: only stream if the queue POST succeeded — it throws otherwise.
         await post(
           ENDPOINTS.QUEUE,
-          { track_ids: [track.id], start_index: 0 },
+          { track_ids: ids, start_index: 0 },
           { signal: controller.signal }
         );
 
@@ -63,7 +71,7 @@ export const usePlayTrack = () => {
         // 2. Start through PlaybackSession so every entry point shares one PCM
         // engine and the current enhancement settings. Do not announce success
         // before the backend confirms the stream (#4829).
-        await startTrack(track.id);
+        await startTrack(ids[0]);
       } catch (err) {
         // Aborted by unmount — not user-facing.
         if (isAbortError(err)) return;
@@ -74,5 +82,6 @@ export const usePlayTrack = () => {
     [startTrack, errorToast]
   );
 
-  return { playTrack };
+  const playTrack = useCallback((track: PlayableTrack) => playCollection([track]), [playCollection]);
+  return { playTrack, playCollection };
 };

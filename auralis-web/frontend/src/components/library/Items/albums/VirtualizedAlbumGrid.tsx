@@ -5,7 +5,7 @@
  * `useGridVirtualizer`, then drives infinite-scroll loading by watching the
  * index of the last visible virtual row. In test environments where the
  * scroll element / container width are unavailable, the renderer falls back
- * to mapping every album so DOM-presence assertions keep working.
+ * to a bounded preview.
  */
 
 import { useEffect, useRef } from 'react';
@@ -14,6 +14,7 @@ import { tokens } from '@/design-system';
 import {
   computeColumnsPerRow,
   useContainerWidth,
+  INITIAL_ITEM_LIMIT,
   useGridVirtualizer,
   useAppScrollElement,
 } from '@/components/library/Items/utilities/useGridVirtualizer';
@@ -140,7 +141,7 @@ export function VirtualizedAlbumGrid({
         </div>
       ) : (
         // Fallback for environments without measurable layout (jsdom tests):
-        // render every album so getByTestId() assertions still resolve.
+        // mount only the first cards until the grid is measured.
         <>
           <div
             style={{
@@ -149,7 +150,7 @@ export function VirtualizedAlbumGrid({
               gap: tokens.spacing.lg,
             }}
           >
-            {albums.map((album, index) => (
+            {albums.slice(0, INITIAL_ITEM_LIMIT).map((album, index) => (
               <div role="listitem" key={album.id} aria-setsize={setSize} aria-posinset={index + 1}>
                 <AlbumCard
                   albumId={album.id}

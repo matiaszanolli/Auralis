@@ -5,7 +5,7 @@
  *
  * #3606: virtualized via `useGridVirtualizer` — only the rows currently in or
  * near the viewport mount, so DOM `AlbumCard` count scales with the viewport
- * rather than the loaded dataset. Falls back to mapping every album when the
+ * rather than the loaded dataset. Falls back to a bounded preview when the
  * scroll element / container width are unmeasurable (jsdom tests).
  */
 
@@ -20,6 +20,7 @@ import GridLoadingState from '@/components/library/Items/utilities/GridLoadingSt
 import {
   computeColumnsPerRow,
   useContainerWidth,
+  INITIAL_ITEM_LIMIT,
   useGridVirtualizer,
 } from '@/components/library/Items/utilities/useGridVirtualizer';
 
@@ -147,7 +148,7 @@ export const AlbumGridContent = ({
             gap: tokens.spacing.lg,
           }}
         >
-          {albums.map(renderCard)}
+          {albums.slice(0, INITIAL_ITEM_LIMIT).map(renderCard)}
         </div>
       )}
 

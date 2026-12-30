@@ -3,7 +3,7 @@
  *
  * Verifies that:
  * 1. The non-virtualized fallback (unmeasurable container, jsdom default)
- *    still renders every track and only stamps the entry-animation style on
+ *    bounds the initial cards and only stamps the entry-animation style on
  *    the first 10 items.
  * 2. Once the scroll container and width are measurable, row-based
  *    virtualization bounds rendered TrackCard count well below the total
@@ -93,6 +93,11 @@ describe('TrackGridView', () => {
     expect((cards[0] as HTMLElement).style.animationDelay).toBe('0s');
     expect((cards[9] as HTMLElement).style.animationDelay).toBe('0.45s');
     expect((cards[10] as HTMLElement).style.animationDelay).toBe('');
+  });
+
+  it('bounds a large grid even before layout', () => {
+    const { container } = render(<TrackGridView tracks={makeTracks(5000)} {...baseProps} />);
+    expect(container.querySelectorAll('.animate-fade-in-up')).toHaveLength(24);
   });
 
   it('passes the grid column width as the artwork size hint (#4901)', () => {

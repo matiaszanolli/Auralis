@@ -6,13 +6,11 @@
  * with play indicators, duration formatting, and click handlers.
  */
 
-import { useCallback, useRef, useState } from 'react';
 import { Table, TableBody, TableContainer, TableRow, Paper, Typography, TableCell } from '@mui/material';
 import { tokens } from '@/design-system';
 import { themeVars } from '@/theme/semanticTheme';
 import { usePlaybackState } from '@/components/library/usePlaybackState';
-import { useVirtualizer } from '@tanstack/react-virtual';
-import { useAppScrollElement } from '@/components/library/Items/utilities/useGridVirtualizer';
+import { useVirtualTrackRows } from '@/components/library/Items/utilities/useVirtualTrackRows';
 import TrackTableHeader from './TrackTableHeader';
 import TrackTableRowItem from './TrackTableRowItem';
 
@@ -28,11 +26,6 @@ interface AlbumTrackTableProps {
    * keep the unwindowed path — their track counts are small by design. */
   virtualized?: boolean;
 }
-
-// Seeds the window before a row has been measured; every row is one line of
-// the same height.
-const ESTIMATED_ROW_HEIGHT = 56;
-const OVERSCAN_ROWS = 12;
 
 export const AlbumTrackTable = ({
   tracks,
@@ -111,23 +104,8 @@ function VirtualizedAlbumTrackTable({
 }) {
   const { currentTrackId, isPlaying } = usePlaybackState();
 
-  const containerRef = useRef<HTMLDivElement>(null);
-  const scrollElement = useAppScrollElement();
-  const [rowHeight, setRowHeight] = useState(ESTIMATED_ROW_HEIGHT);
-  const count = tracks?.length ?? 0;
-
-  const measureRow = useCallback((element: HTMLTableRowElement | null) => {
-    const height = element?.getBoundingClientRect().height ?? 0;
-    if (height > 0) setRowHeight((previous) => (Math.abs(previous - height) < 1 ? previous : height));
-  }, []);
-
-  const virtualizer = useVirtualizer({
-    count,
-    getScrollElement: () => scrollElement,
-    estimateSize: () => rowHeight,
-    overscan: OVERSCAN_ROWS,
-    scrollMargin: containerRef.current?.offsetTop ?? 0,
-  });
+  const { containerRef, measureRow, firstIndex, visible, spacerBefore, spacerAfter } =
+    useVirtualTrackRows(tracks ?? []);
 
   if (!tracks || tracks.length === 0) {
     return (
@@ -140,13 +118,6 @@ function VirtualizedAlbumTrackTable({
       </TableRow>
     );
   }
-
-  const windowed = scrollElement !== null ? virtualizer.getVirtualItems() : null;
-  const firstIndex = windowed?.[0]?.index ?? 0;
-  const lastIndex = windowed ? (windowed[windowed.length - 1]?.index ?? -1) : count - 1;
-  const visible = tracks.slice(firstIndex, lastIndex + 1);
-  const spacerBefore = windowed ? firstIndex * rowHeight : 0;
-  const spacerAfter = windowed ? Math.max(0, (count - 1 - lastIndex) * rowHeight) : 0;
 
   return (
     <TableContainer
