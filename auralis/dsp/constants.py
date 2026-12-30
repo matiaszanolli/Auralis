@@ -9,12 +9,15 @@ core config. Import this instead of retyping the literal (#6229).
 :license: AGPL-3.0-or-later (dual-licensed, see LICENSE / COMMERCIAL_LICENSE.md)
 """
 
-# Canonical processing FFT size. The live value is `UnifiedConfig.fft_size`
-# (its default reads this constant); the settings classes below the config
-# (EQSettings, SpectrumSettings, SpectrumOperations) default to the same
-# constant so a bare construction can never silently disagree with the
-# configured pipeline. The genre classifier's FeatureExtractor keeps its
-# own separate contract constants (see auralis/analysis/ml).
+import math
+
+# Canonical processing FFT size at DEFAULT_SAMPLE_RATE (#6879). The live value
+# is `UnifiedConfig.fft_size`, which scales this with the sample rate via
+# `fft_size_for_sample_rate` so the analysis window stays ~93 ms; the settings
+# classes below the config (EQSettings, SpectrumSettings, SpectrumOperations)
+# use the same constant/helper so a bare construction can never silently
+# disagree with the configured pipeline. The genre classifier's FeatureExtractor
+# keeps its own separate contract constants (see auralis/analysis/ml).
 DEFAULT_FFT_SIZE: int = 4096
 
 #: The sample rate assumed when nothing else is known (#6636): constructor and
@@ -25,6 +28,20 @@ DEFAULT_FFT_SIZE: int = 4096
 #: takes no dsp import); tests/regression/test_default_sample_rate_6636.py holds
 #: them equal.
 DEFAULT_SAMPLE_RATE: int = 44100
+
+
+def fft_size_for_sample_rate(sample_rate: int) -> int:
+    """Power-of-two FFT size keeping the processing window near ~93 ms (#6879).
+
+    Rounds the rate ratio to the nearest octave: 44.1-48 kHz stay at
+    ``DEFAULT_FFT_SIZE`` (4096), 88.2/96 kHz use 8192, and 176.4/192 kHz use
+    16384, so the lowest Bark bands keep enough bins at high sample rates.
+    """
+    if sample_rate <= 0:
+        raise ValueError(f"sample_rate must be positive, got {sample_rate!r}")
+    octaves = max(0, round(math.log2(sample_rate / DEFAULT_SAMPLE_RATE)))
+    return DEFAULT_FFT_SIZE << octaves
+
 
 #: Median share of total spectral energy per fingerprint band, from the
 #: deterministic 512-track corpus sample (July 2026) — the same calibration

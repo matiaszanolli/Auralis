@@ -11,7 +11,7 @@ Main configuration class for audio processing
 import math
 from typing import Any
 
-from ...dsp.constants import DEFAULT_FFT_SIZE
+from ...dsp.constants import fft_size_for_sample_rate
 from ...utils.logging import debug
 from .genre_profiles import create_default_genre_profiles, get_genre_profile
 from .preset_profiles import DEFAULT_PRESET_NAME, PresetProfile, get_preset_profile
@@ -40,7 +40,7 @@ class UnifiedConfig:
         self,
         # Core audio settings
         internal_sample_rate: int = DEFAULT_SAMPLE_RATE,
-        fft_size: int = DEFAULT_FFT_SIZE,
+        fft_size: int | None = None,
 
         # New adaptive settings
         adaptive: AdaptiveConfig | None = None,
@@ -53,6 +53,11 @@ class UnifiedConfig:
         if internal_sample_rate != DEFAULT_SAMPLE_RATE:
             debug(f"Using non-standard sample rate {internal_sample_rate}Hz")
         self.internal_sample_rate = internal_sample_rate
+
+        # Derive the canonical window size from the rate unless the caller
+        # passed an explicit override (#6879).
+        if fft_size is None:
+            fft_size = fft_size_for_sample_rate(internal_sample_rate)
 
         # FFT size must be power of 2
         if not (fft_size > 1 and math.log2(fft_size).is_integer()):

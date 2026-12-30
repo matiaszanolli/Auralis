@@ -9,12 +9,12 @@ Main orchestrator for psychoacoustic EQ processing
 """
 
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, cast
 
 import threading
 import numpy as np
 
-from ...dsp.constants import DEFAULT_FFT_SIZE
+from ...dsp.constants import fft_size_for_sample_rate
 from ...utils.logging import debug
 from .critical_bands import (
     create_critical_bands,
@@ -28,13 +28,13 @@ from auralis.dsp.constants import DEFAULT_SAMPLE_RATE
 class EQSettings:
     """Psychoacoustic EQ settings"""
     sample_rate: int = DEFAULT_SAMPLE_RATE
-    # Shadow default eliminated (#6229): reads the same canonical constant
-    # as UnifiedConfig.fft_size, which the pipeline passes explicitly
-    # (hybrid_setup); a bare construction can no longer disagree with it.
-    fft_size: int = DEFAULT_FFT_SIZE
+    # Derived from sample_rate when omitted, matching UnifiedConfig.fft_size (#6879, #6229).
+    fft_size: int | None = None
     adaptation_speed: float = 0.2
 
     def __post_init__(self) -> None:
+        if self.fft_size is None:
+            self.fft_size = fft_size_for_sample_rate(self.sample_rate)
         # #4985: the Hermitian-mirror step in apply_eq_mono
         # (spectrum[num_bins:] *= gain_curve[1:-1][::-1]) is length-consistent
         # only for an even fft_size — for odd fft_size the two sides of the
@@ -73,7 +73,7 @@ class PsychoacousticEQ(SpectrumGainsMixin):
 
         self.settings = settings
         self.sample_rate = settings.sample_rate
-        self.fft_size = settings.fft_size
+        self.fft_size = cast(int, settings.fft_size)  # EQSettings.__post_init__ always resolves it
         # NOTE: the WOLA hop is fixed at 50% in EQProcessor for COLA-correct
         # reconstruction with a full-Hann synthesis window (#4217); there is
         # no configurable overlap here (the old self.hop_size was never read).
