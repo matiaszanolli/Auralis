@@ -46,7 +46,7 @@ def test_probe_audio_does_not_let_filenotfound_escape():
         result = ffmpeg_loader._probe_audio(Path("track.mp3"))
 
     # Degrades to the empty probe dict instead of raising.
-    assert result == {"duration": None, "sample_rate": None, "channels": None}
+    assert result == {"duration": None, "sample_rate": None, "channels": None, "stream_index": None}
 
 
 def test_load_with_ffmpeg_reports_ffprobe_not_found(tmp_path):

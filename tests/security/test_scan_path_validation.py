@@ -81,50 +81,26 @@ class TestAllowedDirectories:
 @pytest.mark.security
 @pytest.mark.integration
 class TestLibraryScanRequestValidation:
-    """Test schemas LibraryScanRequest validation (library scan endpoint).
+    """The scan handler validates directories off the event loop (#6827)."""
 
-    Fixes #2181: Library scan endpoint bypasses path validation.
-    Fixes #2182: Renamed from ScanRequest to LibraryScanRequest to eliminate
-    naming collision with the (now-removed) files router local class.
-    """
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("directories", [
+        ["../../../etc"], ["../../.."], ["./music/../../../etc"],
+        ["/etc"], ["/root"], ["/var"],
+        [str(Path.home() / "Music"), "../../etc"],
+    ])
+    async def test_invalid_directories_rejected_before_scanning(self, directories):
+        from unittest.mock import Mock
 
-    def test_library_scan_request_rejects_traversal(self):
-        """LibraryScanRequest should reject path traversal attempts."""
-        from pydantic import ValidationError
+        from routers.library_scan import BadRequestError, scan_library
         from schemas import LibraryScanRequest
 
-        traversal_paths = [
-            "../../../etc",
-            "../../..",
-            "./music/../../../etc",
-        ]
-
-        for path in traversal_paths:
-            with pytest.raises(ValidationError) as exc_info:
-                LibraryScanRequest(directories=[path])
-
-            errors = exc_info.value.errors()
-            assert any("traversal" in str(err).lower() for err in errors), \
-                f"Should reject traversal path: {path}"
-
-    def test_library_scan_request_rejects_system_paths(self):
-        """LibraryScanRequest should reject system directories."""
-        from pydantic import ValidationError
-        from schemas import LibraryScanRequest
-
-        for path in ["/etc", "/root", "/var"]:
-            if not Path(path).exists():
-                continue
-            with pytest.raises(ValidationError):
-                LibraryScanRequest(directories=[path])
-
-    def test_library_scan_request_rejects_mixed_paths(self):
-        """One bad path in the list should reject the entire request."""
-        from pydantic import ValidationError
-        from schemas import LibraryScanRequest
-
-        with pytest.raises(ValidationError):
-            LibraryScanRequest(directories=[str(Path.home() / "Music"), "../../etc"])
+        request = LibraryScanRequest(directories=directories)
+        with patch("auralis.library.scanner.LibraryScanner") as scanner:
+            with pytest.raises(BadRequestError) as exc:
+                await scan_library(request, Mock(), Mock(), Mock())
+            assert exc.value.status_code == 400
+            scanner.assert_not_called()
 
     def test_library_scan_request_accepts_valid_paths(self, tmp_path):
         """LibraryScanRequest should accept valid paths."""

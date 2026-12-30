@@ -81,6 +81,9 @@ def test_algorithm_version_was_bumped_for_the_layout_fix() -> None:
 
 def test_stale_sidecar_is_rejected_and_current_one_accepted(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     import json
+    from auralis.library.sidecar_signature import sign_sidecar
+
+    monkeypatch.setenv("AURALIS_DATA_DIR", str(tmp_path))
 
     import core.mastering_target_service as mts
     from auralis.analysis.fingerprint import FingerprintStorage
@@ -108,12 +111,12 @@ def test_stale_sidecar_is_rejected_and_current_one_accepted(monkeypatch: pytest.
 
     def _write_sidecar(fp: dict) -> None:
         key = FingerprintStorage._get_cache_key(wav)
-        (cache / f'{key}.25d').write_text(json.dumps({
+        (cache / f'{key}.25d').write_text(json.dumps(sign_sidecar({
             'version': FingerprintStorage.VERSION,
             'cache_key': key,
             'fingerprint': fp,
             'mastering_targets': {},
-        }))
+        })))
 
     svc = mts.MasteringTargetService()
     for fp, expected_loaded in (

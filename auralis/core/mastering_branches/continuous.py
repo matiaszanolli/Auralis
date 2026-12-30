@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from ...dsp.basic import amplify, normalize
-from ...dsp.dynamics.soft_clipper import soft_clip
+from ...dsp.dynamics.soft_clipper import limit_interstage_peak, soft_clip
 from ...dsp.utils.adaptive_loudness import AdaptiveLoudnessControl
 from ...utils.audio_validation import validate_audio_finite
 from ..mastering_config import SimpleMasteringConfig
@@ -27,31 +27,6 @@ from .soft_clip_params import compute_soft_clip_threshold
 if TYPE_CHECKING:
     from ..simple_mastering import SimpleMasteringPipeline
 
-
-# Inter-stage peak clipping prevention threshold (matches offline Stage 1: -0.5 dBFS)
-# Applied after high-gain stage groups to prevent intermediate clipping from
-# compounding before the final normalization (#6875).
-INTER_STAGE_PEAK_THRESHOLD_DB: float = -0.5
-
-
-def _check_and_reduce_peak(
-    audio: np.ndarray,
-    threshold_db: float = INTER_STAGE_PEAK_THRESHOLD_DB,
-) -> np.ndarray:
-    """Soft-clip peaks above threshold_db and copy quieter input unchanged."""
-    # Quick peak check - if already below threshold, return copy (matching no_op contract)
-    peak_abs = float(np.max(np.abs(audio)))
-    if peak_abs <= 0.0:
-        return audio.copy()
-
-    peak_db = float(20 * np.log10(peak_abs))
-    if peak_db <= threshold_db:
-        return audio.copy()
-
-    # Apply soft-clipping to reduce peak
-    threshold_linear = db_to_amplitude(threshold_db)
-    processed = soft_clip(audio, threshold=threshold_linear, ceiling=min(0.99, threshold_linear * 1.05))
-    return processed
 
 
 class ContinuousMasteringBranch:
@@ -115,7 +90,7 @@ class ContinuousMasteringBranch:
 
         # Inter-stage peak check: prevent makeup gain + bass boost from causing clipping
         # that would compound in downstream stages (#6875).
-        processed = _check_and_reduce_peak(processed)
+        processed = limit_interstage_peak(processed)
 
         # Sub-bass control - tighten rumble (with HP for bursty rumble)
         processed, sub_bass_info = self.pipeline._apply_sub_bass_control(
@@ -195,7 +170,7 @@ class ContinuousMasteringBranch:
 
         # Inter-stage peak check: prevent exciter + clarity + presence + air
         # from causing clipping that would compound in downstream stages (#6875).
-        processed = _check_and_reduce_peak(processed)
+        processed = limit_interstage_peak(processed)
 
         processed = self._assert_finite(processed, "continuous path after spectral")
 

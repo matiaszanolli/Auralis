@@ -29,6 +29,7 @@ KEY = "track-1-chunk-3"
 def _processor(cancel_event: threading.Event) -> MagicMock:
     p = MagicMock()
     p.total_chunks = 9
+    p.duration = 90.0
     p._cancel_event = cancel_event
     p._path_cache.cache_key = MagicMock(return_value=KEY)
     p._lookup_cached_chunk = lambda idx: None

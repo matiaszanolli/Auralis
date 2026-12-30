@@ -51,4 +51,4 @@ def test_a_new_process_gets_a_new_id():
 
 def test_typed_broadcast_payload_declares_the_field():
     assert get_type_hints(PlayerStatePayload)["server_instance_id"] is str
-    assert set(get_type_hints(PlayerStatePayload)) == set(PlayerState.model_fields)
+    assert set(get_type_hints(PlayerStatePayload)) == set(PlayerState.model_fields) - {"queue"}

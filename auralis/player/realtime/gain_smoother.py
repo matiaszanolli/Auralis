@@ -10,6 +10,8 @@ Advanced gain smoothing to prevent audio artifacts
 
 import numpy as np
 
+from auralis.dsp.constants import DEFAULT_SAMPLE_RATE
+
 
 class AdaptiveGainSmoother:
     """Advanced gain smoothing to prevent audio artifacts
@@ -30,7 +32,7 @@ class AdaptiveGainSmoother:
         release_alpha: float | None = None,
         attack_ms: float | None = None,
         release_ms: float | None = None,
-        sample_rate: int = 44100,
+        sample_rate: int = DEFAULT_SAMPLE_RATE,
     ) -> None:
         """
         Initialize gain smoother.

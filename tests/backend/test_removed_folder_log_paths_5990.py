@@ -5,7 +5,7 @@ Removed scan-folder paths stay out of INFO/ERROR log lines (#5990)
 INFO is persisted to electron-log and pasted into bug reports, and
 ``sanitize_log_value`` only strips control characters, so the absolute scan
 folder (home directory name and library layout) must be logged as a basename at
-INFO/ERROR, with the full path only at DEBUG.
+INFO/ERROR, including at DEBUG.
 
 :copyright: (C) 2026 Auralis Team
 :license: AGPL-3.0-or-later (dual-licensed, see LICENSE / COMMERCIAL_LICENSE.md)
@@ -43,7 +43,7 @@ async def test_success_log_names_the_folder_without_its_absolute_path(tmp_path, 
     loud = [r.getMessage() for r in caplog.records if r.levelno >= logging.INFO]
     assert any("Music" in m for m in loud)
     assert not any(str(tmp_path) in m for m in loud)
-    assert any(str(folder) in r.getMessage() for r in caplog.records if r.levelno == logging.DEBUG)
+    assert all(str(tmp_path) not in r.getMessage() for r in caplog.records)
 
 
 @pytest.mark.asyncio

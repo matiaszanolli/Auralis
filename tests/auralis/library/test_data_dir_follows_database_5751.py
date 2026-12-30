@@ -12,7 +12,7 @@ import pytest
 
 from auralis.analysis.fingerprint.fingerprint_storage import FingerprintStorage
 from auralis.analysis.fingerprint.schema import DIMENSION_SCHEMA
-from auralis.library import data_dir
+from auralis.library import data_dir, sidecar_signature
 from auralis.library.constants import DEFAULT_DB_PATH
 from auralis.library.database import LibraryDatabase
 
@@ -83,7 +83,8 @@ def test_the_fingerprint_cache_and_thumbnail_root_follow_the_same_directory(tmp_
 
     root = (tmp_path / "lib").resolve()
     assert saved.parent == root / "fingerprints", "fingerprint cache did not follow the database"
-    assert not (scratch_home / ".auralis").exists()
+    # The signing key belongs to the installation, independent of the database.
+    assert set((scratch_home / ".auralis").iterdir()) == {scratch_home / ".auralis" / sidecar_signature.KEY_FILENAME}
     assert artwork_cache_root() == root / "artwork"
     assert artwork_cache_dirs() == (root / "artwork", root / "artwork" / "thumbnails")
 

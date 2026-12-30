@@ -45,6 +45,7 @@ Worst-case teardown is `OBSERVER_JOIN_TIMEOUT_S + 3 x SHUTDOWN_STEP_TIMEOUT_S`
 | `AURALIS_MAX_CONCURRENT_STREAMS` | `10` | `core/audio_stream_controller.py` | Global cap on concurrent audio streams (enhanced, normal, seek). Each holds a `ChunkedAudioProcessor`; raising it without RAM risks OOM. It also sizes the streaming thread pool (`max(4, 2 x this)`). |
 | `AURALIS_SEND_QUEUE_MAXSIZE` | `4` | `core/stream_protocol.py` | Encoded PCM frames queued ahead of the WebSocket sender per stream. Bounds memory when a client is slower than the encoder. |
 | `AURALIS_PROCESSOR_CACHE_MAX` | `32` | `core/processor_factory.py` | LRU bound on cached `HybridProcessor` instances (filter banks, compressor state, mastering targets; roughly 1-200 MB each). |
+| `AURALIS_STREAM_INIT_POOL_WORKERS` | `4` | `core/executors.py` | Workers for stream processor initialization. |
 | `AURALIS_IO_POOL_WORKERS` | `8` | `core/executors.py` | Default executor (repository and file I/O). Clamped to 10, the SQLAlchemy pool ceiling, with a warning. |
 | `AURALIS_JOB_POOL_WORKERS` | `2` | `core/executors.py` | Mastering-job DSP pool; matches `ProcessingEngine(max_concurrent_jobs=2)`. |
 | `AURALIS_TRANSPORT_POOL_WORKERS` | `2` | `core/executors.py` | Player transport engine calls, already serialised by the playback lock. |
@@ -66,6 +67,7 @@ falls back to the default.
 | Variable | Default | Purpose |
 |---|---|---|
 | `AURALIS_MAX_DURATION_SECONDS` | `7200` | Longest file the loader will decode into RAM. |
+| `AURALIS_FREE_SPACE_MARGIN_BYTES` | `512 MiB` (`536870912`) | Free disk space to reserve beyond the estimated decoded size. |
 | `AURALIS_MAX_DECODED_BYTES` | `6 GiB` (`6442450944`) | Ceiling on the estimated decoded size (duration x sample rate x channels x float32). Raise it together with the duration cap. |
 
 ## HTTP rate limits
