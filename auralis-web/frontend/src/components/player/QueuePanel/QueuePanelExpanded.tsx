@@ -54,7 +54,6 @@ export const QueuePanelExpanded = ({
 }: QueuePanelExpandedProps) => {
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
-  const dragTargetRef = useRef<number | null>(null);
   const rowKeys = useQueueRowKeys(queue);
 
   const queueScrollRef = useRef<HTMLDivElement>(null);
@@ -105,24 +104,20 @@ export const QueuePanelExpanded = ({
 
   // Stable callbacks for virtualized list items (avoid per-render recreation)
   const handleDragEnd = useCallback(() => {
-    if (draggingIndex !== null && dragTargetRef.current !== null && draggingIndex !== dragTargetRef.current) {
-      handleReorderTrack(draggingIndex, dragTargetRef.current);
-    }
     setDraggingIndex(null);
-    dragTargetRef.current = null;
     stopAutoScroll();
-  }, [draggingIndex, handleReorderTrack, stopAutoScroll]);
+  }, [stopAutoScroll]);
 
-  const handleDragOver = useCallback((toIndex: number) => {
-    dragTargetRef.current = toIndex;
-  }, []);
+  const handleDrop = useCallback((toIndex: number) => {
+    if (draggingIndex !== null) void handleReorderTrack(draggingIndex, toIndex);
+    handleDragEnd();
+  }, [draggingIndex, handleReorderTrack, handleDragEnd]);
 
   // Stable per-item handlers (take the index) so QueueTrackItem's React.memo
   // holds across hover/drag — passing inline closures per row would defeat it
   // and re-render every visible row on each hover (#4177).
   const handleDragStart = useCallback((index: number) => {
     setDraggingIndex(index);
-    dragTargetRef.current = null;
   }, []);
 
   const handleHover = useCallback((index: number, hovering: boolean) => {
@@ -202,7 +197,7 @@ export const QueuePanelExpanded = ({
                   onReorder={handleKeyboardReorder}
                   onDragStart={handleDragStart}
                   onDragEnd={handleDragEnd}
-                  onDragOver={handleDragOver}
+                  onDrop={handleDrop}
                   onHover={handleHover}
                   disabled={isLoading}
                   tabIndex={index === tabStopIndex ? 0 : -1}

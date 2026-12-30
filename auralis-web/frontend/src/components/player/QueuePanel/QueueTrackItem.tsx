@@ -22,7 +22,7 @@ export interface QueueTrackItemProps {
   onReorder: (fromIndex: number, toIndex: number) => void;
   onDragStart: (index: number) => void;
   onDragEnd: () => void;
-  onDragOver: (toIndex: number) => void;
+  onDrop: (toIndex: number) => void;
   onHover: (index: number, hovering: boolean) => void;
   disabled: boolean;
   /** Roving tabindex (#6027): 0 for the one row that is the list's tab stop, -1 otherwise. */
@@ -42,7 +42,7 @@ const QueueTrackItemImpl = ({
   onReorder,
   onDragStart,
   onDragEnd,
-  onDragOver,
+  onDrop,
   onHover,
   disabled,
   tabIndex = 0,
@@ -98,9 +98,10 @@ const QueueTrackItemImpl = ({
       draggable
       onDragStart={() => onDragStart(index)}
       onDragEnd={onDragEnd}
-      onDragOver={(e) => {
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
         e.preventDefault();
-        onDragOver(index);
+        onDrop(index);
       }}
       title={`${track.title} - ${track.artist}`}
     >
@@ -163,7 +164,7 @@ export const QueueTrackItem = memo(QueueTrackItemImpl, (prev, next) =>
   prev.onReorder === next.onReorder &&
   prev.onDragStart === next.onDragStart &&
   prev.onDragEnd === next.onDragEnd &&
-  prev.onDragOver === next.onDragOver &&
+  prev.onDrop === next.onDrop &&
   prev.onHover === next.onHover &&
   shallowEqualStyle(prev.style, next.style)
 );

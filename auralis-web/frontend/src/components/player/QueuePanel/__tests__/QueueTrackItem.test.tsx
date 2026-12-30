@@ -29,7 +29,7 @@ const handlers = {
   onReorder: vi.fn(),
   onDragStart: vi.fn(),
   onDragEnd: vi.fn(),
-  onDragOver: vi.fn(),
+  onDrop: vi.fn(),
   onHover: vi.fn(),
 };
 

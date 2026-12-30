@@ -518,6 +518,20 @@ describe('QueuePanel keyboard reorder (#4536)', () => {
     mockReorderTrack.mockResolvedValue(undefined);
   });
 
+  it.each(['escape', 'outside', 'drop'])('commits a row move only on drop (%s)', outcome => {
+    setup();
+    const source = rowAt(0);
+    fireEvent.dragStart(source);
+    fireEvent.dragOver(rowAt(2));
+    if (outcome === 'escape') fireEvent.keyDown(source, { key: 'Escape' });
+    else if (outcome === 'outside') fireEvent.drop(document.body);
+    else fireEvent.drop(rowAt(2));
+    fireEvent.dragEnd(source);
+    expect(mockReorderTrack.mock.calls).toEqual(outcome === 'drop' ? [[0, 2]] : []);
+    fireEvent.drop(rowAt(1));
+    expect(mockReorderTrack).toHaveBeenCalledTimes(outcome === 'drop' ? 1 : 0);
+  });
+
   it('reorders down via Alt+ArrowDown', async () => {
     setup();
 

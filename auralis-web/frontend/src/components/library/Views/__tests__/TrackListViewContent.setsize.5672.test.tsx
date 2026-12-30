@@ -39,7 +39,7 @@ describe('QueueTrackItem set size (#5672)', () => {
           onReorder={vi.fn()}
           onDragStart={vi.fn()}
           onDragEnd={vi.fn()}
-          onDragOver={vi.fn()}
+          onDrop={vi.fn()}
           onHover={vi.fn()}
           disabled={false}
         />
