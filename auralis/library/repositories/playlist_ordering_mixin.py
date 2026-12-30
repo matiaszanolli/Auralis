@@ -15,15 +15,25 @@ CRUD and listing/search). All four are always mixed into
 :license: AGPL-3.0-or-later (dual-licensed, see LICENSE / COMMERCIAL_LICENSE.md)
 """
 
+from collections.abc import Iterable
+from hashlib import sha256
 from typing import Any, cast
 
-from sqlalchemy import CursorResult, and_, delete, select, update
+from sqlalchemy import bindparam, CursorResult, and_, delete, select, update
 from sqlalchemy.orm import selectinload
 
 from ...utils.logging import debug, error, info
 from ..models import Playlist
 from ..models.base import track_playlist
 from .base import BaseRepository
+
+
+def order_revision(ids: Iterable[int]) -> str:
+    """A fixed-size precondition over the exact sequence in the detail response."""
+    digest = sha256()
+    for track_id in ids:
+        digest.update(int(track_id).to_bytes(8, "big", signed=True))
+    return digest.hexdigest()
 
 
 class StalePlaylistOrder(Exception):
@@ -111,7 +121,8 @@ class PlaylistOrderingMixin(BaseRepository):
             return True
 
     def reorder_track(
-        self, playlist_id: int, from_index: int, to_index: int, expected_track_ids: list[int] | None = None
+        self, playlist_id: int, from_index: int, to_index: int, expected_track_ids: list[int] | None = None,
+        *, expected_revision: str | None = None,
     ) -> bool:
         """Reorder a track within a playlist.
 
@@ -143,9 +154,6 @@ class PlaylistOrderingMixin(BaseRepository):
             lookup miss or out-of-range index. A database failure propagates
             rather than reading as False (#5264).
         """
-        if from_index == to_index:
-            return True
-
         with self._write_session_scope() as session:
             # #5581/#5573: resolve rows by LOGICAL index in position
             # order instead of matching position == from_index exactly.
@@ -159,7 +167,8 @@ class PlaylistOrderingMixin(BaseRepository):
                 .order_by(track_playlist.c.position, track_playlist.c.track_id)
             ).scalars().all())
 
-            if expected_track_ids is not None and ordered_track_ids != expected_track_ids:
+            if ((expected_track_ids is not None and ordered_track_ids != expected_track_ids)
+                    or (expected_revision is not None and order_revision(ordered_track_ids) != expected_revision)):
                 raise StalePlaylistOrder("Playlist changed, refresh before editing")
             size = len(ordered_track_ids)
             if not (0 <= from_index < size):
@@ -169,19 +178,22 @@ class PlaylistOrderingMixin(BaseRepository):
                 error(f"Invalid to_index: {to_index} (playlist size {size})")
                 return False
 
+            if from_index == to_index:
+                return True
             moving_track_id = ordered_track_ids[from_index]
             # Pop the mover from the logical order and re-insert at the
             # target slot; the resulting order is written back as
             # contiguous positions 0..N-1 (also healing legacy gaps).
             ordered_track_ids.insert(to_index, ordered_track_ids.pop(from_index))
 
-            for new_position, track_id in enumerate(ordered_track_ids):
-                session.execute(
-                    update(track_playlist)
-                    .where(track_playlist.c.playlist_id == playlist_id)
-                    .where(track_playlist.c.track_id == track_id)
-                    .values(position=new_position)
-                )
+            # One executemany call keeps large reorders inside the request deadline.
+            session.execute(
+                update(track_playlist).where(
+                    track_playlist.c.playlist_id == playlist_id,
+                    track_playlist.c.track_id == bindparam("member_id"),
+                ).values(position=bindparam("slot")),
+                [{"slot": pos, "member_id": tid} for pos, tid in enumerate(ordered_track_ids)],
+            )
 
             session.commit()
             debug(

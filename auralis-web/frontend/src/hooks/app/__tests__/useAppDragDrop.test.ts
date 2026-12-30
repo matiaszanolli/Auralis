@@ -21,7 +21,7 @@ describe('useAppDragDrop', () => {
         revision: 'v1', tracks: [2, 1, 3, 4].map(id => ({ id })),
       })),
       http.get('/api/playlists/:id', () => HttpResponse.json({
-        tracks: [1, 2, 3].map(id => ({ id })),
+        revision: 'order-v1', tracks: [1, 2, 3].map(id => ({ id })),
       })),
       // Add to playlist
       http.post('/api/playlists/:id/tracks/add', () => {
@@ -374,8 +374,8 @@ describe('useAppDragDrop', () => {
           hits.push('POST playlist-add');
           return HttpResponse.json({ success: true });
         }),
-        http.put('/api/playlists/:id/tracks/reorder', () => {
-          hits.push('PUT playlist-reorder');
+        http.put('/api/playlists/:id/tracks/reorder', async ({ request }) => {
+          hits.push(JSON.stringify(await request.json()));
           return HttpResponse.json({ success: true });
         })
       );
@@ -415,7 +415,7 @@ describe('useAppDragDrop', () => {
         );
       });
 
-      expect(hits).toEqual(['PUT playlist-reorder']);
+      expect(hits.map(hit => JSON.parse(hit))).toEqual([{ expected_revision: 'order-v1', from_index: 0, to_index: 2 }]);
     });
 
     it('a drag from the library into the queue still adds', async () => {

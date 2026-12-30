@@ -6,6 +6,7 @@ Playlist list / read / create / update / delete handlers (split from playlists.p
 """
 
 from fastapi import Depends, Path, Response
+from auralis.library.repositories.playlist_ordering_mixin import order_revision
 from typing import Annotated, Any
 from websocket.outbound_messages import broadcast_typed
 import asyncio
@@ -59,6 +60,7 @@ def _encoded_playlist_detail(repos: Any, playlist_id: int) -> bytes | None:
         return None
     playlist_dict = serialize_playlist(playlist)
     playlist_dict['tracks'] = [track.to_dict() for track in playlist.tracks]
+    playlist_dict['revision'] = order_revision(track.id for track in playlist.tracks)
     return PlaylistDetailResponse.model_validate(playlist_dict).model_dump_json(by_alias=True).encode()
 
 
@@ -70,7 +72,7 @@ async def get_playlist(
     """
     Get playlist by ID with all tracks.
 
-    A playlist may hold up to MAX_TRACK_ID_LIST (50,000) tracks, and "play
+    A playlist can grow beyond one batch of 50,000 tracks, and "play
     playlist" needs every one, so the body is not paged. Instead the per-track
     to_dict(), the PlaylistDetailResponse validation and the JSON encoding, about
     a second of CPU at 20,000 tracks, all run in a worker thread; returning

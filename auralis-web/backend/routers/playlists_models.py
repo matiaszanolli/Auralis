@@ -5,7 +5,9 @@ Playlist router limits and request/response bodies (split from playlists.py, #58
 :license: AGPL-3.0-or-later (dual-licensed, see LICENSE / COMMERCIAL_LICENSE.md)
 """
 
-from pydantic import BaseModel, Field
+from typing import Self
+
+from pydantic import BaseModel, Field, model_validator
 from schemas import PaginatedResponse, PlaylistResponse, QueueIndex, TrackId, TrackIdList, TrackResponse
 
 
@@ -48,9 +50,16 @@ class AddTrackRequest(BaseModel):
 
 class ReorderTrackRequest(BaseModel):
     """Request model for reordering a track within a playlist (#4658)."""
-    expected_track_ids: TrackIdList
+    expected_track_ids: TrackIdList | None = None
+    expected_revision: str | None = Field(default=None, min_length=1, max_length=128)
     from_index: QueueIndex
     to_index: QueueIndex
+
+    @model_validator(mode="after")
+    def require_order(self) -> Self:
+        if (self.expected_track_ids is None) == (self.expected_revision is None):
+            raise ValueError("Supply exactly one playlist order precondition")
+        return self
 
 
 class PlaylistListResponse(PaginatedResponse):
@@ -65,6 +74,7 @@ class PlaylistDetailResponse(PlaylistResponse):
     detail route cannot drift from the listing shape. `tracks` comes from
     `Track.to_dict()` directly here, not `serialize_tracks`.
     """
+    revision: str
     tracks: list[TrackResponse] = Field(
         default_factory=list,
         description="Tracks in playlist order (association-table `position`)",

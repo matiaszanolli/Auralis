@@ -150,3 +150,29 @@ class TestDeleteCompaction:
 
         assert playlists.reorder_track(pid, 1, 0) is True
         assert _positions(playlists, sf, pid) == [(3, 0), (1, 1)]
+
+
+def test_reorder_beyond_one_full_batch(repos):
+    from sqlalchemy import insert
+    from auralis.library.models import track_playlist
+    from auralis.library.repositories.playlist_ordering_mixin import StalePlaylistOrder, order_revision
+
+    playlists, _, sf, pid = repos
+    with sf() as session:
+        session.execute(insert(Track), [
+            dict(id=i, filepath=f"/tmp/member_{i}.flac", title=str(i), duration=60.0)
+            for i in range(6, 50003)
+        ])
+        session.execute(insert(track_playlist), [
+            dict(playlist_id=pid, track_id=i, position=i-1) for i in range(4, 50001)
+        ])
+        session.commit()
+    assert playlists.add_track(pid, 50001)
+    assert playlists.add_tracks(pid, [50002]) == 1
+    revision = order_revision(range(1, 50003))
+    assert playlists.reorder_track(pid, 0, 50001, expected_revision=revision)
+    with pytest.raises(StalePlaylistOrder):
+        playlists.reorder_track(pid, 1, 0, expected_revision=revision)
+    rows = _positions(playlists, sf, pid)
+    assert rows[0] == (2, 0) and rows[-1] == (1, 50001)
+    assert len(rows) == 50002

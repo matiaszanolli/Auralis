@@ -90,6 +90,18 @@ class TestPlaylistAddAtPosition:
 
 
 class TestPlaylistReorder:
+    def test_detail_revision_checks_the_live_order_inside_the_move(self, client, library):
+        db, playlist_id, ids = library
+        path = f"/api/playlists/{playlist_id}"
+        with patch.dict("main.globals_dict", {"repository_factory": db.repositories}):
+            revision = client.get(path).json()["revision"]
+            move = {"from_index": 0, "to_index": 2, "expected_revision": revision}
+            assert client.put(path + "/tracks/reorder", json=move).status_code == 200
+            assert client.put(path + "/tracks/reorder", json=move).status_code == 409
+            assert client.put(path + "/tracks/reorder", json={**move, "expected_track_ids": ids}).status_code == 422
+            assert client.put(path + "/tracks/reorder", json={"from_index": 0, "to_index": 1}).status_code == 422
+        assert _titles(db, playlist_id) == ["B", "C", "A"]
+
     def test_moves_a_track_rather_than_duplicating_it(self, client, library):
         db, playlist_id, ids = library
         with patch.dict("main.globals_dict", {"repository_factory": db.repositories}):

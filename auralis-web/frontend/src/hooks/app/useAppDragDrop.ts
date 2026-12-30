@@ -153,12 +153,12 @@ async function handleReorderPlaylist(
   toIndex: number,
   info: ToastNotifier
 ) {
-  const playlist = await get<{ tracks: { id: number }[] }>(`/api/playlists/${playlistId}`);
-  if (playlist.tracks[fromIndex]?.id !== trackId) {
+  const playlist = await get<{ revision: string; tracks: { id: number }[] }>(`/api/playlists/${playlistId}`);
+  if (typeof playlist.revision !== 'string' || !playlist.revision || playlist.tracks[fromIndex]?.id !== trackId) {
     throw new Error('Playlist changed. Refresh before editing.');
   }
   await put(`/api/playlists/${playlistId}/tracks/reorder`, {
-    expected_track_ids: playlist.tracks.map(track => track.id),
+    expected_revision: playlist.revision,
     from_index: fromIndex,
     to_index: toIndex,
   });

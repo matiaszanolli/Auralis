@@ -63,155 +63,67 @@ class PlaylistMembershipMixin(BaseRepository):
             {"tid": track_id, "pid": playlist_id},
         )
 
+    @staticmethod
+    def _remove_for_move(session: Session, playlist_id: int, track_id: int, old: int) -> None:
+        """Remove the member and close its gap before computing the target slot."""
+        rows = track_playlist.c
+        session.execute(delete(track_playlist).where(
+            rows.playlist_id == playlist_id, rows.track_id == track_id,
+        ))
+        session.execute(update(track_playlist).where(
+            rows.playlist_id == playlist_id, rows.position > old,
+        ).values(position=rows.position - 1))
+
+    @staticmethod
+    def _insert_at_slot(session: Session, playlist_id: int, track_id: int, position: int) -> None:
+        """Clamp to the post-removal size, open one slot and fill it in this transaction."""
+        rows = track_playlist.c
+        count = session.scalar(select(func.count()).select_from(track_playlist).where(
+            rows.playlist_id == playlist_id,
+        )) or 0
+        slot = max(0, min(position, count))
+        session.execute(update(track_playlist).where(
+            rows.playlist_id == playlist_id, rows.position >= slot,
+        ).values(position=rows.position + 1))
+        session.execute(insert(track_playlist).prefix_with("OR IGNORE").values(
+            track_id=track_id, playlist_id=playlist_id, position=slot,
+        ))
+
     def add_track(self, playlist_id: int, track_id: int, position: int | None = None) -> bool:
-        """Add a track to a playlist at a specific position.
+        """Append idempotently or move an existing member to an explicit zero-based slot.
 
-        #3724 + #3725: this now runs as a single transaction that issues
-        an INSERT OR IGNORE on the association table (relying on the
-        composite PK added in schema v016 for the uniqueness
-        guarantee) and a SELECT MAX(position)+1 to assign a deterministic
-        position. The previous read-modify-write via
-        ``playlist.tracks.append`` had two open races:
-
-        - **Duplicate inserts**: SELECT EXISTS → INSERT had a TOCTOU
-          window where two concurrent callers both passed the check
-          and both INSERTed. There was no DB-level uniqueness to fail
-          them, so duplicates accumulated invisibly. v016's PRIMARY KEY
-          on (track_id, playlist_id) plus SQLite's
-          ``INSERT OR IGNORE`` collapses the race: at most one wins,
-          the other is a silent no-op and the caller still gets True.
-        - **Position races**: ``len(playlist.tracks)`` triggered a lazy
-          SELECT every time and two concurrent appends both saw the
-          same length. The explicit MAX(position)+1 query inside the
-          same transaction (under SQLite's default serializable
-          isolation with WAL) gives both callers distinct positions.
-
-        Args:
-            playlist_id: ID of playlist
-            track_id: ID of track to add
-            position: Optional explicit position. If None, the track is
-                appended at the next free position. If supplied and
-                already present, the track is moved to that position
-                via ``reorder_track`` semantics (delete + reinsert).
-
-        Returns:
-            True if the playlist now contains the track at the requested
-            position (or any position when ``position is None``), False
-            on lookup miss. A database failure propagates rather than
-            reading as False (#5264).
+        Take the write lock before checking membership so concurrent appends and
+        relocations cannot select the same position. A missing row returns False.
         """
-        # Write lock from the first read: the re-position branch below reads the
-        # current position before writing (#6562).
         with self._write_session_scope() as session:
             try:
-                # Verify playlist + track exist BEFORE the insert so FK
-                # violations surface as a clean False/log instead of an
-                # IntegrityError (which under SQLite is fired at COMMIT
-                # rather than at the INSERT statement).
-                playlist = session.execute(
-                    select(Playlist).where(Playlist.id == playlist_id)
-                ).scalars().first()
-                track = session.execute(
-                    select(Track).where(Track.id == track_id)
-                ).scalars().first()
-
-                if not playlist or not track:
+                if not session.get(Playlist, playlist_id) or not session.get(Track, track_id):
                     return False
-
-                # If an explicit position was requested AND the track is
-                # already in the playlist at a different position, we need
-                # to remove first so the re-INSERT lands at the new spot.
-                # If it's already at the requested position (or position is
-                # None and the track is present), nothing to do — return
-                # True for idempotency.
-                current_pos = session.scalar(
-                    select(track_playlist.c.position)
-                    .where(track_playlist.c.playlist_id == playlist_id)
-                    .where(track_playlist.c.track_id == track_id)
+                lookup = select(track_playlist.c.position).where(
+                    track_playlist.c.playlist_id == playlist_id, track_playlist.c.track_id == track_id,
                 )
-                if current_pos is not None:
-                    if position is None or current_pos == position:
+                old = session.scalar(lookup)
+                if old is not None:
+                    if position is None or old == position:
                         return True
-                    # Re-position: remove the row and close the gap it leaves
-                    # (#5573) so later inserts don't build on a hole. The
-                    # caller-supplied `position` is resolved AFTER this
-                    # removal, against the shrunken list.
-                    session.execute(
-                        delete(track_playlist)
-                        .where(track_playlist.c.playlist_id == playlist_id)
-                        .where(track_playlist.c.track_id == track_id)
-                    )
-                    session.execute(
-                        update(track_playlist)
-                        .where(track_playlist.c.playlist_id == playlist_id)
-                        .where(track_playlist.c.position > current_pos)
-                        .values(position=track_playlist.c.position - 1)
-                    )
+                    self._remove_for_move(session, playlist_id, track_id, old)
 
-                # Resolve target position. When position is None, fold the
-                # MAX(position)+1 derivation INTO the INSERT statement via
-                # INSERT ... SELECT so SQLite serialises the read and the
-                # write as one atomic step. Doing MAX in a separate SELECT
-                # leaves a window where two concurrent appends both see the
-                # same MAX and INSERT at the same position. INSERT...SELECT
-                # under SQLite's WAL writer lock collapses the race.
                 if position is None:
                     self._insert_track_at_next_position(session, playlist_id, track_id)
-                    # Read back what position we landed at, for the log /
-                    # return value (also confirms the insert took effect
-                    # vs being ignored by the composite-PK collision).
-                    landed_position = session.scalar(
-                        select(track_playlist.c.position)
-                        .where(track_playlist.c.playlist_id == playlist_id)
-                        .where(track_playlist.c.track_id == track_id)
-                    )
-                    if landed_position is None:
-                        # Should not happen — INSERT OR IGNORE either
-                        # inserted (we'd find the row) or there was already
-                        # a row (current_pos branch above would have
-                        # returned True). Log defensively.
-                        error(f"add_track: row vanished after INSERT for track {track_id} / playlist {playlist_id}")
-                        session.rollback()
-                        return False
-                    position = int(landed_position)
                 else:
-                    # Explicit position requested (#5573): shift rows at/after
-                    # the slot down by one so the insert keeps positions
-                    # contiguous (the old direct insert produced duplicate
-                    # positions and undefined order), and clamp the slot to
-                    # the current list size so an out-of-range request
-                    # appends instead of writing a hole.
-                    row_count = session.scalar(
-                        select(func.count()).select_from(track_playlist)
-                        .where(track_playlist.c.playlist_id == playlist_id)
-                    ) or 0
-                    position = max(0, min(position, row_count))
-                    session.execute(
-                        update(track_playlist)
-                        .where(track_playlist.c.playlist_id == playlist_id)
-                        .where(track_playlist.c.position >= position)
-                        .values(position=track_playlist.c.position + 1)
-                    )
-                    stmt = insert(track_playlist).prefix_with('OR IGNORE').values(
-                        track_id=track_id,
-                        playlist_id=playlist_id,
-                        position=position,
-                    )
-                    session.execute(stmt)
+                    self._insert_at_slot(session, playlist_id, track_id, position)
 
+                landed = session.scalar(lookup)
+                if landed is None:
+                    error(f"Insert failed for track {track_id} in playlist {playlist_id}")
+                    session.rollback()
+                    return False
                 session.commit()
-                debug(
-                    f"Added track {track_id} to playlist {playlist.name} "
-                    f"at position {position}"
-                )
+                debug(f"Added track {track_id} to playlist {playlist_id} at position {landed}")
                 return True
-
-            except IntegrityError as e:
-                # Unexpected — INSERT OR IGNORE shouldn't raise on the
-                # uniqueness collision. If it did fire, treat the call as
-                # successful (the row is there) but log for visibility.
+            except IntegrityError as exc:
                 session.rollback()
-                error(f"Unexpected IntegrityError adding track to playlist: {e}")
+                error(f"Unexpected IntegrityError adding track to playlist: {exc}")
                 return True
 
     def add_tracks(self, playlist_id: int, track_ids: list[int]) -> int:

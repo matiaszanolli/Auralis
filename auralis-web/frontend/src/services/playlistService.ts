@@ -17,6 +17,8 @@ import { transformTracks } from '@/api/transformers';
 import type { TrackApiResponse } from '@/api/transformers';
 
 export interface Playlist {
+  /** Order precondition returned by detail requests. */
+  revision?: string;
   id: number;
   name: string;
   // Backend PlaylistResponse (schemas/library.py) declares this `str | None`

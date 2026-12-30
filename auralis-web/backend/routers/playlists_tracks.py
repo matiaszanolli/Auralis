@@ -141,7 +141,7 @@ async def reorder_playlist_track(
     try:
         reordered = await asyncio.to_thread(
             repos.playlists.reorder_track, playlist_id, request.from_index, request.to_index,
-            request.expected_track_ids,
+            request.expected_track_ids, expected_revision=request.expected_revision,
         )
     except StalePlaylistOrder as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
