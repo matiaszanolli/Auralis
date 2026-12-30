@@ -1,22 +1,11 @@
 # -*- coding: utf-8 -*-
 
 """
-Regression tests for #5168 — tempo_estimate's dead Rust fast path.
+Regression tests for NumPy tempo estimation (#5168).
 
-``tempo_estimate`` opened with a "try the Rust implementation first (3-5x
-faster)" branch importing ``auralis.optimization.rust_integration``. That
-module never existed, so the import raised ``ModuleNotFoundError`` on every
-call and the enclosing ``except Exception`` swallowed it — nothing above
-DEBUG, so it read as working.
-
-The branch was removed rather than repointed at ``auralis_dsp.detect_tempo``
-(later deleted outright, #5764), because the premise was backwards: the Rust routine is ~25-29x *slower* than
-the NumPy implementation (see the docstring for the measurements), and
-``tempo_estimate`` is on the live analysis path.
-
-These tests pin both halves so the branch cannot come back by copy-paste:
-the module must not reference the phantom import path, and the function must
-still return a correct BPM.
+The analysis path must estimate BPM without attempting an import of the
+nonexistent Rust integration module. Check the source as well as the result
+because a swallowed import error would leave the estimated BPM unchanged.
 
 :copyright: (C) 2024 Auralis Team
 :license: AGPL-3.0-or-later (dual-licensed, see LICENSE / COMMERCIAL_LICENSE.md)
@@ -47,7 +36,7 @@ def _click_track(bpm: float, seconds: float = 5.0, sample_rate: int = SAMPLE_RAT
     return audio
 
 
-def test_module_does_not_reference_the_phantom_rust_import():
+def test_module_does_not_reference_the_phantom_rust_import() -> None:
     """The import path that never existed must not reappear in executable code.
 
     Asserted against the source rather than by importing, because the original
@@ -62,23 +51,16 @@ def test_module_does_not_reference_the_phantom_rust_import():
             )
 
 
-def test_optimization_rust_integration_really_does_not_exist():
+def test_optimization_rust_integration_really_does_not_exist() -> None:
     """Pin the fact the fix rests on, so a future module of that name is noticed."""
     with pytest.raises(ModuleNotFoundError):
         importlib.import_module('auralis.optimization.rust_integration')
 
 
 @pytest.mark.parametrize('bpm', [90.0, 120.0, 140.0])
-def test_tempo_estimate_recovers_a_known_bpm(bpm):
-    """The surviving NumPy path lands in the right ballpark on a known BPM.
-
-    The 15 % tolerance is deliberately loose and reflects measured behaviour,
-    not an aspiration: on 20 s click tracks this implementation errs by 5-9 %
-    (90 -> 96.4, 120 -> 126.4, 140 -> 152.4). That looseness is pre-existing —
-    the function is documented as "rough tempo estimation" — and is out of
-    scope for #5168, which is about the dead branch, not the estimator. The
-    band is still tight enough to catch what matters here: a half- or
-    double-tempo error, or a near-constant return.
+def test_tempo_estimate_recovers_a_known_bpm(bpm: float) -> None:
+    """A 15% tolerance covers observed click-track errors of 5–9% while
+    catching half-tempo, double-tempo and constant estimates.
     """
     estimated = tempo_estimate(_click_track(bpm, seconds=20.0), SAMPLE_RATE)
     assert estimated == pytest.approx(bpm, rel=0.15), (
@@ -86,8 +68,8 @@ def test_tempo_estimate_recovers_a_known_bpm(bpm):
     )
 
 
-def test_tempo_estimate_accepts_stereo():
-    """Stereo input must not raise — the removed branch held the only ndim check."""
+def test_tempo_estimate_accepts_stereo() -> None:
+    """Identical left and right channels should yield the mono estimate."""
     mono = _click_track(120.0)
     stereo = np.column_stack([mono, mono])
-    assert tempo_estimate(stereo, SAMPLE_RATE) > 0.0
+    assert tempo_estimate(stereo, SAMPLE_RATE) == pytest.approx(tempo_estimate(mono, SAMPLE_RATE))

@@ -182,56 +182,21 @@ def crest_factor(audio: np.ndarray) -> float:
 
 
 def tempo_estimate(audio: np.ndarray, sample_rate: int) -> float:
-    """
-    Rough tempo estimation using onset detection
+    """Estimate tempo in BPM from the spacing of spectral-flux peaks using NumPy.
 
-    sample_rate is required (#4622) — a missing/wrong value silently
-    mis-reports the tempo for the actual audio.
-
-    Uses spectral flux to detect onsets and estimate tempo.
-
-    This used to open with a "try the Rust implementation first (3-5x faster)"
-    branch that imported ``...optimization.rust_integration``. That module has
-    never existed, so the import raised ``ModuleNotFoundError`` on every call
-    and the enclosing ``except Exception`` swallowed it — the branch was dead
-    from the day it was written and every call already ran the NumPy path
-    (#5168).
-
-    Do not wire ``auralis_dsp.detect_tempo`` in here: measuring it showed the
-    premise backwards. On music-like input at
-    44.1 kHz, ``auralis_dsp.detect_tempo`` is **~25-29x slower** than the NumPy
-    implementation below at every buffer length tested (5 s: 98 ms vs 3.9 ms;
-    60 s: 1247 ms vs 43 ms), for the same BPM to within 0.2, and it halves the
-    tempo on some click tracks. ``tempo_estimate`` runs on the live analysis
-    path (``core/analysis/content_analyzer.py``, ``analysis/ml/feature_extractor.py``),
-    so wiring the Rust call in would have been a large regression, not a
-    speedup.
-
-    #4599's rustfft work was not stranded by that removal: it optimised the
-    crate's **other** spectral-flux tempo routine,
-    ``fingerprint_compute.rs::estimate_tempo``, which production reaches
-    through ``auralis_dsp.compute_fingerprint`` (see
-    ``analysis/fingerprint/rust_fingerprint.py``).
-
-    Args:
-        audio: Input audio signal
-        sample_rate: Sample rate in Hz
-
-    Returns:
-        Estimated tempo in BPM
+    Supply the audio's actual sample rate in Hz to convert peak spacing to
+    seconds. The estimate is limited to 60–240 BPM and defaults to 120 BPM
+    when there are too few onsets to measure an interval.
     """
     return _tempo_estimate_python(audio, sample_rate)
 
 
 def _tempo_estimate_python(audio: np.ndarray, sample_rate: int) -> float:
-    """
-    Python fallback for tempo estimation using spectral flux.
+    """Mix to mono and sum positive changes between successive NumPy FFT magnitudes.
 
-    sample_rate is required (#4622) — a missing/wrong value silently
-    mis-reports the tempo for the actual audio.
-
-    This is the original pure-Python implementation, used when Rust module
-    is unavailable.
+    Find local peaks above the mean flux plus half a standard deviation.
+    Convert the mean interval between peaks from hops to seconds using
+    ``sample_rate``, then take its reciprocal in beats per minute.
     """
     audio = to_mono(audio)
 
