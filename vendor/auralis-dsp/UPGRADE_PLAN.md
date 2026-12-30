@@ -40,13 +40,14 @@ pins, the error no longer reproduced. The bump landed on 2026-09-17 (#5485):
 - `.cargo/config.toml` and its `PYO3_USE_ABI3_FORWARD_COMPATIBILITY` env block
   were deleted. `Cargo.toml` requests no `abi3` feature, so the release wheel is
   now a full-API `cp314-cp314` build. `build-release.yml` asserts that shape.
-- Verified on CPython 3.14.0, NumPy 2.4.6, Rust 1.96.0: all 11 array-accepting
+- Verified on CPython 3.14.0, NumPy 2.4.6, Rust 1.96.0: the 11 then-current array-accepting
   entry points (`hpss`, `yin`, `chroma_cqt`, `detect_tempo`, `envelope_follow`,
   `compress`, `limit`, `compute_fingerprint`, `apply_multiband_eq`,
-  `detect_onsets`, `process_chunks`) return outputs bit-identical to the 0.23
-  build on the same deterministic inputs.
+  `detect_onsets`, `process_chunks`) returned outputs bit-identical to the 0.23
+  build on the same deterministic inputs. The binding reductions in #5764
+  and #5738 left one Python DSP entry point, `compute_fingerprint`.
 - One user-visible difference: an array of the wrong dtype (for example float32
-  passed to `hpss`) still raises `TypeError`, but 0.29 words it as
+  passed to `hpss` at the time) still raised `TypeError`, but 0.29 worded it as
   `'ndarray' object is not an instance of 'ndarray'` instead of
   `argument 'audio': 'ndarray' object cannot be converted to 'PyArray<T, D>'`.
   That is the same text as the July "ABI" error, so if it appears, check the
@@ -83,10 +84,20 @@ Revisit when **any** of these becomes true:
 1. The `cargo audit` gate flags an advisory against a pinned crate → bump becomes
    urgent; pin forward to the patched version even if a major jump is required.
 2. A new `pyo3`/`numpy` minor ships (0.x minors are breaking). Bump both
-   together, rebuild with `maturin develop`, and re-run the Rust validation
-   tests (`tests/test_*_rust_validation.py`,
-   `tests/test_pyo3_channel_axis_guards_4502.py`,
-   `tests/vendor/test_rust_panic_handler.py`).
+   together. With the project environment active, rebuild the extension and
+   run the following checks from the repository root. Confirm that the extension
+   imports so a missing build cannot silently skip the runtime tests.
+
+   ```bash
+   (cd vendor/auralis-dsp && maturin develop --uv --release) &&
+     python -c 'from auralis_dsp import compute_fingerprint' &&
+     python -m pytest -q tests/vendor/test_fingerprint_*.py \
+       tests/test_pyo3_channel_axis_guards_4502.py tests/vendor/test_rust_panic_handler.py
+   ```
+
+   `tests/vendor/test_fingerprint_*.py` exercises fingerprint measurements.
+   `tests/test_pyo3_channel_axis_guards_4502.py` checks channel validation and
+   `tests/vendor/test_rust_panic_handler.py` checks the panic boundary.
 3. Bumping `ndarray` to 0.17. `numpy` 0.29 accepts `>=0.15, <=0.17`, so the two
    stay unified, but re-check `cargo tree -d` so the graph never ends up with two
    `ndarray` versions.

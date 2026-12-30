@@ -161,6 +161,8 @@ living_docs=(
     ARCHITECTURE.md
     FIRST_TIME_SETUP.md
     auralis-web/README.md
+    auralis-web/frontend/src/test/README.md
+    vendor/**/*.md
     auralis-web/backend/WEBSOCKET_API.md
     auralis-web/backend/CONFIG.md
     docs/*.md
@@ -219,6 +221,11 @@ git ls-files > "$all_paths_file"
 # `wav_streaming.py` and `self_tuner.py` survived long after deletion.
 path_exists() {
     local p="$1"
+    # A Python test glob must select at least one tracked test (#6788).
+    if [[ "$p" == *"*"* ]]; then
+        git ls-files --error-unmatch -- ":(glob)$p" >/dev/null 2>&1
+        return $?
+    fi
     [[ -e "$p" ]] && return 0
     # Path-suffix match: any tracked path ending with `/$p`.
     grep -qE "(^|/)${p//./\\.}\$" "$all_paths_file"
@@ -252,7 +259,7 @@ scan_refs() {
                     echo "ok: $skill:$line_num — $p"
                 fi
             done < <(expand_braces "$local_path")
-        done < <(grep -noE '`[A-Za-z0-9_./{},-]+\.(py|ts|tsx|js|jsx|rs|toml|md|json|yaml|yml|sh|sql|css)' "$skill" || true)
+        done < <(grep -noE '`tests/[A-Za-z0-9_./*-]*[*][A-Za-z0-9_./*-]*\.py|`[A-Za-z0-9_./{},-]+\.(py|ts|tsx|js|jsx|rs|toml|md|json|yaml|yml|sh|sql|css)' "$skill" || true)
     done
 }
 
