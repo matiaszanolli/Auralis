@@ -30,14 +30,20 @@ class TestPathTraversalPrevention:
         )
 
     def test_load_track_uses_validated_filepath(self):
-        """load_track must use track.filepath from DB, not request.filepath."""
-        from routers.player import load_track
-        source = inspect.getsource(load_track)
+        """The route delegates by ID and the library resolves the file to load."""
+        from unittest.mock import Mock
 
-        # Must reference track.filepath (from DB)
-        assert "track.filepath" in source, (
-            "load_track must use validated filepath from database record"
-        )
+        from auralis.player.integration_library import LibraryLoadingMixin
+        from routers.player import load_track
+
+        assert "audio_player.load_track_from_library" in inspect.getsource(load_track)
+        player = Mock(auto_reference_selection=False)
+        tracks = player.get_repository_factory.return_value.tracks
+        tracks.get_by_id.return_value.filepath = "/music/album/song.flac"
+
+        assert LibraryLoadingMixin.load_track_from_library(player, 7)
+        tracks.get_by_id.assert_called_once_with(7)
+        player.file_manager.load_file.assert_called_once_with("/music/album/song.flac", on_loaded=None)
 
     def test_broadcast_omits_filepath(self):
         """WebSocket broadcast must not leak server filesystem paths (#2479)."""
