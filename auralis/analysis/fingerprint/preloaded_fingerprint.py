@@ -16,6 +16,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 
 from .analysis_budget import analysis_budget
+from .audio_fingerprint_analyzer import spectrum_options
 from .windowed_compute import _apply_probe_correction
 from .windowed_loading import crop_preloaded_windows
 from .windows import analyses_whole_track
@@ -62,7 +63,8 @@ def fingerprint_preloaded(
 
     # Windowed branch (longer tracks): small memory footprint, no budget needed.
     # crop_preloaded_windows takes librosa layout (channels, samples); .T is a view, not a copy.
-    body, rate, probes = crop_preloaded_windows(audio.T if audio.ndim == 2 else audio, sr)
-    fingerprint: dict[str, float] = analyzer.analyze(body, rate)  # type: ignore[attr-defined]
+    options = spectrum_options(analyzer)
+    body, rate, probes = crop_preloaded_windows(audio.T if audio.ndim == 2 else audio, sr, **options)
+    fingerprint: dict[str, float] = analyzer.analyze(body, rate, **options)  # type: ignore[attr-defined]
     _apply_probe_correction(fingerprint, body, probes)
     return fingerprint

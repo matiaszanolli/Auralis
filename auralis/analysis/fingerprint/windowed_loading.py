@@ -10,11 +10,13 @@ are heavy, and tests patch them at their home modules.
 
 import logging
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
 
 from .probe_decode import decode_probes
+from .rust_fingerprint import SourceSpectrum
 from .windows import (
     FINGERPRINT_BODY_POSITION,
     FINGERPRINT_BODY_WINDOW_S,
@@ -49,7 +51,8 @@ def _resample_channels(win: np.ndarray, orig_sr: int, target_sr: int) -> np.ndar
 
 
 def _decode_window(
-    audio_path: Path, tmp_dir: str, offset_s: float | None, dur_s: float | None
+    audio_path: Path, tmp_dir: str, offset_s: float | None, dur_s: float | None,
+    capture: Callable[[np.ndarray, int], None] | None = None,
 ) -> np.ndarray:
     """Decode one bounded span and return it as (channels, samples).
 
@@ -80,27 +83,25 @@ def _decode_window(
         win = win[int(round(preroll * win_sr)):]
     if win.ndim == 2:
         win = win.T
+    if capture is not None:
+        capture(win, win_sr)
     if win_sr != FINGERPRINT_SAMPLE_RATE:
         win = _resample_channels(win, win_sr, FINGERPRINT_SAMPLE_RATE)
     return win
 
 
-def load_ffmpeg_windows(audio_path: Path) -> WindowSet:
-    """Windows for formats libsndfile can't decode (AAC/MP3/...), via FFmpeg.
-
-    #5110: decode only the windows actually analysed. This branch used to
-    decode the ENTIRE file, resample the ENTIRE buffer, and only then crop to
-    150 s -- the opposite of the two sibling branches. For a 2-hour podcast
-    that was up to ~50x the necessary CPU with a peak footprint in the GB
-    range, multiplied by the extraction queue's concurrency.
-    """
+def load_ffmpeg_windows(audio_path: Path, spectrum: SourceSpectrum | None = None) -> WindowSet:
+    """Seek only the body and two probes, even for multi-hour files (#5110)."""
     from auralis.io.loaders.ffmpeg_probe import _probe_audio
 
     body_s, probe_s = FINGERPRINT_BODY_WINDOW_S, FINGERPRINT_PROBE_WINDOW_S
-    # Duration from ffprobe rather than from a decoded buffer -- the window
-    # offsets need it *before* anything is decoded, and the soundfile probe
-    # cannot open these containers.
     total_s = _probe_audio(audio_path).get('duration')
+
+    def body(offset: float | None) -> np.ndarray:
+        if spectrum is None:
+            return _decode_window(audio_path, tmp, offset, body_s)
+        return _decode_window(audio_path, tmp, offset, body_s,
+                              lambda data, rate: spectrum.push(data[..., :int(rate * body_s)], rate))
 
     with tempfile.TemporaryDirectory() as tmp:
         if not total_s or total_s <= 0:
@@ -111,11 +112,11 @@ def load_ffmpeg_windows(audio_path: Path) -> WindowSet:
                 f"No probed duration for {audio_path.name}; "
                 f"decoding a bounded head window instead"
             )
-            audio = _decode_window(audio_path, tmp, None, body_s)
+            audio = body(None)
             probes: list[np.ndarray] = []
         else:
             body_offset = window_offset_s(FINGERPRINT_BODY_POSITION, total_s, body_s)
-            audio = _decode_window(audio_path, tmp, body_offset, body_s)
+            audio = body(body_offset)
             # Lightweight LUFS/crest probes at 25 % and 75 %
             probes = decode_probes(
                 lambda off: _decode_window(audio_path, tmp, off, probe_s), audio_path, total_s, probe_s
@@ -126,7 +127,7 @@ def load_ffmpeg_windows(audio_path: Path) -> WindowSet:
     return audio, FINGERPRINT_SAMPLE_RATE, probes
 
 
-def load_librosa_windows(audio_path: Path) -> WindowSet:
+def load_librosa_windows(audio_path: Path, spectrum: SourceSpectrum | None = None) -> WindowSet:
     """Windows via librosa's seek (offset/duration), after a header-only duration read."""
     import librosa
 
@@ -144,10 +145,14 @@ def load_librosa_windows(audio_path: Path) -> WindowSet:
         body_offset = 0.0
 
     audio, loaded_sr = librosa.load(
-        str(audio_path), sr=FINGERPRINT_SAMPLE_RATE, mono=False,
+        str(audio_path), sr=None, mono=False,
         offset=body_offset, duration=body_s,
     )
     audio = stereo_window(audio)
+    if spectrum is not None:
+        spectrum.push(audio, int(loaded_sr))
+    if loaded_sr != FINGERPRINT_SAMPLE_RATE:
+        audio = _resample_channels(audio, int(loaded_sr), FINGERPRINT_SAMPLE_RATE)
     # Probes decode multichannel and share the body's downmix (librosa's
     # mono=True mean would include the LFE, #5711); the caller folds to mono.
     probes: list[np.ndarray] = []
@@ -158,35 +163,26 @@ def load_librosa_windows(audio_path: Path) -> WindowSet:
             )[0]),
             audio_path, total_s, probe_s,
         )
-    return audio, int(loaded_sr), probes
+    return audio, FINGERPRINT_SAMPLE_RATE, probes
 
 
-def crop_preloaded_windows(raw_audio: np.ndarray, orig_sr: int) -> WindowSet:
-    """Body + probe windows cropped from an already-decoded buffer.
-
-    #4994: share the exact body+probe windowing strategy the fresh-load
-    branches use, instead of the less-accurate start-crop + no correction this
-    branch used to do -- the branches disagreeing defeated #4595's "cannot
-    drift again" guarantee for any caller that passes pre-loaded audio.
-    """
+def crop_preloaded_windows(raw_audio: np.ndarray, orig_sr: int, spectrum: SourceSpectrum | None = None) -> WindowSet:
+    """Crop before resampling to bound memory for long, preloaded audio (#4994)."""
     body_s, probe_s = FINGERPRINT_BODY_WINDOW_S, FINGERPRINT_PROBE_WINDOW_S
     total_s = raw_audio.shape[-1] / orig_sr
 
-    def _crop_and_resample(offset_s: float, dur_s: float) -> np.ndarray:
-        """Crop [offset_s, offset_s + dur_s) at the ORIGINAL sample rate, then
-        resample to the target rate. Crop-before-resample avoids an
-        O(duration) resample + full-duration float32 allocation on a
-        multi-hour buffer -- the same #4116/#4499 OOM/latency class the old
-        start-crop-only code avoided."""
+    def _crop_and_resample(offset_s: float, dur_s: float, source: SourceSpectrum | None = None) -> np.ndarray:
         start = int(orig_sr * offset_s)
         end = start + int(orig_sr * dur_s)
         cropped = stereo_window(raw_audio[..., start:end])
+        if source is not None:
+            source.push(cropped, orig_sr)
         if orig_sr == FINGERPRINT_SAMPLE_RATE:
             return cropped
         return _resample_channels(cropped, orig_sr, FINGERPRINT_SAMPLE_RATE)
 
     # Body window: centred on 50 % of duration, same as fresh-load.
-    audio = _crop_and_resample(window_offset_s(FINGERPRINT_BODY_POSITION, total_s, body_s), body_s)
+    audio = _crop_and_resample(window_offset_s(FINGERPRINT_BODY_POSITION, total_s, body_s), body_s, spectrum)
     # Rounding safety at the target rate (works for 1-D and 2-D); probes at 25 % / 75 %.
     audio = audio[..., :int(FINGERPRINT_SAMPLE_RATE * body_s)]
     probes = [

@@ -55,40 +55,6 @@ pub struct FrequencyBands {
     pub air: f32,         // 8000-20000 Hz
 }
 
-
-/// Compute the 7 band shares at a specific analysis sample rate.
-/// This allows computing the air band at a higher rate than the main fingerprint rate.
-pub(crate) fn band_distribution_at_rate(
-    power: &[f64],
-    fft_size: usize,
-    _fingerprint_rate: u32,
-    analysis_rate: u32,
-) -> FrequencyBands {
-    let nyquist = analysis_rate as f32 / 2.0;
-    let freqs = [20.0f32, 60.0, 250.0, 500.0, 2000.0, 4000.0, 8000.0, 20000.0];
-    let bins = freqs.map(|freq| hz_to_bin(freq.min(nyquist), analysis_rate, fft_size));
-
-    let mut distribution = [0.0f64; 7];
-    for i in 0..7 {
-        distribution[i] = band_power(power, bins[i], bins[i + 1]);
-    }
-    let total: f64 = distribution.iter().sum();
-    for band in &mut distribution {
-        *band = if total > 0.0 { *band / total } else { 1.0 / 7.0 };
-    }
-
-    FrequencyBands {
-        sub_bass: distribution[0] as f32,
-    bass: distribution[1] as f32,
-    low_mid: distribution[2] as f32,
-    mid: distribution[3] as f32,
-    upper_mid: distribution[3] as f32,
-    presence: distribution[5] as f32,
-    air: distribution[6] as f32,
-    }
-}
-
-#[cfg(test)]
 #[cfg(test)]
 impl FrequencyBands {
     fn sum(&self) -> f32 {
@@ -113,6 +79,11 @@ pub(crate) fn accumulated_power(audio: &[f32]) -> (Vec<f64>, usize) {
     if audio.is_empty() {
         return (power, fft_size);
     }
+    accumulate_into(audio, &mut power, fft_size);
+    (power, fft_size)
+}
+
+pub(crate) fn accumulate_into(audio: &[f32], power: &mut [f64], fft_size: usize) {
     let fft = FftPlanner::new().plan_fft_forward(fft_size);
     let mut buf: Vec<Complex<f32>> = vec![Complex { re: 0.0, im: 0.0 }; fft_size];
     for frame in analysis_frames(audio, fft_size) {
@@ -122,7 +93,6 @@ pub(crate) fn accumulated_power(audio: &[f32]) -> (Vec<f64>, usize) {
             *p += c.norm_sqr() as f64;
         }
     }
-    (power, fft_size)
 }
 
 /// Sum of `power` over bins `start..end`, clamped to the spectrum.

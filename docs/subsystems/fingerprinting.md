@@ -32,8 +32,9 @@ other list of the names is built from it.
 
 **Band edges (Hz):** 20-60 / 60-250 / 250-500 / 500-2000 / 2000-4000 / 4000-8000 / 8000-20000
 (`BAND_RANGES_HZ`; the split is made in Rust, `frequency_analysis.rs`, and the two must stay in
-lockstep). The fingerprint analyses audio at 22,050 Hz, so the air band effectively stops at
-11 kHz (#6721, open).
+lockstep). The seven shares, bass/mid ratio, centroid and rolloff use one native-rate spectrum.
+The air band extends to the lower of 20 kHz and the source Nyquist frequency. Version 19
+invalidates earlier database and sidecar results.
 
 > **Unit conventions (a recurring source of bugs).**
 > - The 7 band values are **0-1 fractions summing to 1 ± 0.05** (`band_pct_valid`), not
@@ -99,10 +100,11 @@ repair, resampling and marshalling:
 
 ```
 non-finite samples zeroed
- → resample to 22,050 Hz (so every path yields the same fingerprint)
+ → accumulate native power over the body, excluding segment margins and probes
+ → resample to 22,050 Hz for time-domain analysis
  → require at least 0.5 s
  → marshal mono (n,) or interleaved stereo (2n,); more than two channels fold to mono
- → rust_fingerprint.py::compute_fingerprint_schema → auralis_dsp.compute_fingerprint(audio, sr, channels)
+ → rust_fingerprint.py::compute_fingerprint_schema → auralis_dsp.compute_fingerprint(audio, sr, channels, spectrum)
  → rust_fingerprint_to_schema: raw Rust keys and units → the 25 schema dimensions
  → require_finite
 ```

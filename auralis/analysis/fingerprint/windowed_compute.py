@@ -31,7 +31,7 @@ import numpy as np
 
 from .analysis_budget import AnalysisCancelled
 from .analysis_flight import analysis_turn, file_key
-from .audio_fingerprint_analyzer import FingerprintUnavailable, require_finite
+from .audio_fingerprint_analyzer import FingerprintUnavailable, require_finite, spectrum_options
 from .track_audio import analysis_span_s, load_track_audio
 from auralis.dsp.basic import rms
 from auralis.dsp.utils.conversion import amplitude_to_db
@@ -127,8 +127,9 @@ def compute_windowed_fingerprint(
             if turn.shared is not None:
                 return turn.shared
             # No float64 cast: the analyzer feeds the Rust engine float32 either way.
-            audio, sr, probe_audios = load_track_audio(audio_path, audio, sr, total_s=total_s)
-            fingerprint = analyzer.analyze(audio, sr)
+            options = spectrum_options(analyzer)
+            audio, sr, probe_audios = load_track_audio(audio_path, audio, sr, total_s=total_s, **options)
+            fingerprint = analyzer.analyze(audio, sr, **options)
             _apply_probe_correction(fingerprint, audio, probe_audios)
             if fingerprint and len(fingerprint) < 25:  # #3767: a partial result would cache as valid
                 logger.warning(f"Incomplete fingerprint for {audio_path.name}: {len(fingerprint)} of 25 dimensions")

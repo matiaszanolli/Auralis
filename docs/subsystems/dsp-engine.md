@@ -120,7 +120,7 @@ returns `target_lufs`, `source_lufs`, `target_crest_db`, `eq_curve_db` and `comp
   [`target_derivation.py`](../../auralis/core/processing/target_derivation.py), refreshed on a 60 s
   TTL). Each gain is `limit * tanh(delta_dB / 6)`, then saturated per band (low shelf ±5 dB,
   low-mid ±3, mid ±2, high-mid ±4, 2-4 kHz cut doubled and boost halved). The high shelf is held
-  flat because the fingerprint's air band stops at 11 kHz (tracked by #6721, open).
+  flat for corpus and reference-cloud targets. The air share has no calibrated gain law.
 - **Dynamics:** `compression.amount` is 0.0, so the clip-blend compressor does not run.
 - **Stereo width:** not planned; the width target is unity (a no-op).
 

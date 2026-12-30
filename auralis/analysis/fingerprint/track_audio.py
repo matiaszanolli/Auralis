@@ -23,6 +23,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .rust_fingerprint import SourceSpectrum
 from .windowed_loading import (
     WindowSet,
     _decode_window,
@@ -90,22 +91,36 @@ def probe_duration_s(audio_path: Path) -> float | None:
         return None
 
 
-def _load_whole_file(audio_path: Path, total_s: float) -> np.ndarray:
+def _load_whole_file(audio_path: Path, total_s: float, spectrum: SourceSpectrum | None) -> np.ndarray:
     """Segmented whole-track decode through the format's own loader."""
     from auralis.io.formats import FFMPEG_FORMATS
 
+    def capture(span: np.ndarray, rate: int, offset: float) -> None:
+        if spectrum is None:
+            return
+        lead = round(FINGERPRINT_SEGMENT_MARGIN_S * rate) if offset > 0 else 0
+        count = round(FINGERPRINT_SEGMENT_S * rate)
+        spectrum.push(span[..., lead:lead + count], rate)
+
     if audio_path.suffix.lower() in FFMPEG_FORMATS:
         with tempfile.TemporaryDirectory() as tmp:
-            return join_segments(total_s, lambda off, dur: _decode_window(audio_path, tmp, off, dur))
+            def decode(off: float, dur: float) -> np.ndarray:
+                return _decode_window(audio_path, tmp, off, dur, lambda data, rate: capture(data, rate, off))
+
+            return join_segments(total_s, decode)
 
     import librosa
 
     def _segment(offset_s: float, duration_s: float) -> np.ndarray:
-        span, _ = librosa.load(
-            str(audio_path), sr=FINGERPRINT_SAMPLE_RATE, mono=False,
+        span, rate = librosa.load(
+            str(audio_path), sr=None, mono=False,
             offset=offset_s, duration=duration_s,
         )
-        return stereo_window(span)
+        span = stereo_window(span)
+        capture(span, int(rate), offset_s)
+        if rate == FINGERPRINT_SAMPLE_RATE:
+            return span
+        return _resample_channels(span, int(rate), FINGERPRINT_SAMPLE_RATE)
 
     return join_segments(total_s, _segment)
 
@@ -132,6 +147,7 @@ def load_track_audio(
     sr: int | None = None,
     *,
     total_s: float | None = None,
+    spectrum: SourceSpectrum | None = None,
 ) -> WindowSet:
     """``(audio, rate, probes)`` to analyse, from the file or from a pre-loaded buffer.
 
@@ -142,8 +158,10 @@ def load_track_audio(
     """
     if audio is not None and sr is not None:
         if not analyses_whole_track(audio.shape[-1] / sr):
-            return crop_preloaded_windows(audio, sr)
+            return crop_preloaded_windows(audio, sr, spectrum)
         whole = stereo_window(audio)
+        if spectrum is not None:
+            spectrum.push(whole, sr)
         if sr != FINGERPRINT_SAMPLE_RATE:
             whole = _resample_channels(whole, sr, FINGERPRINT_SAMPLE_RATE)
         return whole, FINGERPRINT_SAMPLE_RATE, []
@@ -151,11 +169,11 @@ def load_track_audio(
     if total_s is None:
         total_s = probe_duration_s(audio_path)
     if total_s is not None and analyses_whole_track(total_s):
-        return _load_whole_file(audio_path, total_s), FINGERPRINT_SAMPLE_RATE, []
+        return _load_whole_file(audio_path, total_s, spectrum), FINGERPRINT_SAMPLE_RATE, []
 
     from auralis.io.formats import FFMPEG_FORMATS
 
     if audio_path.suffix.lower() in FFMPEG_FORMATS:
         # libsndfile can't decode AAC/MP3/etc -- load via ffmpeg.
-        return load_ffmpeg_windows(audio_path)
-    return load_librosa_windows(audio_path)
+        return load_ffmpeg_windows(audio_path, spectrum)
+    return load_librosa_windows(audio_path, spectrum)

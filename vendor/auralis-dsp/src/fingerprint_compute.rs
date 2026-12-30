@@ -116,6 +116,15 @@ pub fn compute_complete_fingerprint(
     sample_rate: u32,
     channels: u32,
 ) -> Result<AudioFingerprint, Box<dyn std::error::Error>> {
+    compute_with_spectrum(audio, sample_rate, channels, None)
+}
+
+pub(crate) fn compute_with_spectrum(
+    audio: &[f32],
+    sample_rate: u32,
+    channels: u32,
+    native: Option<(Vec<f64>, usize, u32)>,
+) -> Result<AudioFingerprint, Box<dyn std::error::Error>> {
     if audio.is_empty() {
         return Err("Audio is empty".into());
     }
@@ -145,19 +154,13 @@ pub fn compute_complete_fingerprint(
         (audio.to_vec(), None, None)
     };
 
-    // One f64 frame spectrum for every spectral dimension (#6341, #6362, #6363).
-    let (power, fft_size) = frequency_analysis::accumulated_power(&mono_audio);
-    let bin_hz = sample_rate as f64 / fft_size as f64;
-
-    // 1. Frequency Distribution (7D) - compute at fingerprint rate for most bands
-    let freq_dist = frequency_analysis::band_distribution(&power, fft_size, sample_rate);
-
-    // Also compute air band at higher rate (48 kHz) to capture full 8-20 kHz range
-    // The fingerprint rate may be 22050 Hz (Nyquist 11025 Hz), but air band needs 8-20 kHz
-    // So we resample to 48 kHz (Nyquist 24 kHz) to capture full 8-20 kHz range
-    let air_rate = 48000u32;
-    let (air_power, air_fft_size) = frequency_analysis::accumulated_power(&mono_audio);
-    let air_freq_dist = frequency_analysis::band_distribution_at_rate(&air_power, air_fft_size, sample_rate, air_rate);
+    // Use the same bins and denominator for every share, including air.
+    let (power, fft_size, rate) = native.unwrap_or_else(|| {
+        let (power, size) = frequency_analysis::accumulated_power(&mono_audio);
+        (power, size, sample_rate)
+    });
+    let bin_hz = rate as f64 / fft_size as f64;
+    let freq_dist = frequency_analysis::band_distribution(&power, fft_size, rate);
 
     // 2. Dynamics (3D)
     // Loudness and crest read the channels, not the mono mix (#6355): over interleaved
@@ -169,7 +172,7 @@ pub fn compute_complete_fingerprint(
     // the EQ law's band centers are calibrated on it.
     let lufs = estimate_lufs(audio);
     let crest_db = compute_crest_factor(audio);
-    let bass_mid_ratio = bass_mid_ratio_of(&power, fft_size, sample_rate);
+    let bass_mid_ratio = bass_mid_ratio_of(&power, fft_size, rate);
 
     // 3. Temporal (4D)
     // #4533: rhythm_stability and silence_ratio come from the librosa-parity
@@ -218,7 +221,7 @@ pub fn compute_complete_fingerprint(
         mid: freq_dist.mid,
         upper_mid: freq_dist.upper_mid,
         presence: freq_dist.presence,
-        air: air_freq_dist.air,  // Use high-rate air band measurement
+        air: freq_dist.air,
 
         // Dynamics
         lufs,

@@ -39,6 +39,8 @@ peak_consistency, stereo_width, phase_correlation) passes through unchanged.
 import math
 from typing import Any
 
+import numpy as np
+
 from .schema import CENTROID_NORMALIZATION_HZ, DIMENSION_SCHEMA, ROLLOFF_NORMALIZATION_HZ
 
 LOUDNESS_VARIATION_MAX_DB: float = DIMENSION_SCHEMA['loudness_variation_std'][2]
@@ -133,8 +135,32 @@ def fingerprint_engine_error() -> str | None:
     return None
 
 
+class SourceSpectrum:
+    """Feed only the native-rate body, in bounded blocks, to the Rust FFT."""
+
+    def __init__(self) -> None:
+        self.native: Any = None
+
+    def push(self, audio: np.ndarray, rate: int) -> None:
+        from .windows import FINGERPRINT_SAMPLE_RATE, FINGERPRINT_SEGMENT_S
+
+        if rate == FINGERPRINT_SAMPLE_RATE or not audio.size:
+            return  # the engine already has these samples
+        import auralis_dsp
+
+        if self.native is None:
+            self.native = auralis_dsp.NativeSpectrum()
+        size = max(1, int(rate * FINGERPRINT_SEGMENT_S))
+        for offset in range(0, audio.shape[-1], size):
+            block = audio[..., offset:offset + size].astype(np.float32, copy=False)
+            if not np.isfinite(block).all():
+                block = np.nan_to_num(block, nan=0.0, posinf=0.0, neginf=0.0)
+            mono = block.mean(axis=0) if block.ndim == 2 else block
+            self.native.push(mono, rate)
+
+
 def compute_fingerprint_schema(
-    audio: Any, sample_rate: int, channels: int = 1
+    audio: Any, sample_rate: int, channels: int = 1, spectrum: SourceSpectrum | None = None
 ) -> dict[str, float]:
     """Compute a schema-conformant 25D fingerprint via the in-process Rust engine.
 
@@ -153,5 +179,8 @@ def compute_fingerprint_schema(
     """
     import auralis_dsp
 
-    raw = auralis_dsp.compute_fingerprint(audio, sample_rate, channels)
+    if spectrum is not None and spectrum.native is not None:
+        raw = auralis_dsp.compute_fingerprint(audio, sample_rate, channels, spectrum.native)
+    else:
+        raw = auralis_dsp.compute_fingerprint(audio, sample_rate, channels)
     return rust_fingerprint_to_schema(raw)

@@ -74,14 +74,8 @@ def _band_gains(fp: Mapping[str, float], centers: Mapping[str, float]) -> dict[s
             centers['upper_mid'] + centers['presence'],
             3.0,
         ),
-        # No correction is derived from the air share. The fingerprint analyses at
-        # 22.05 kHz, so its 8-20 kHz band stops at 11 kHz: a tiny, noisy share whose
-        # corpus center comes from the same truncated spectrum. On six reference
-        # records it was the largest remaining EQ move on excellent masters (+1.8 dB
-        # on one, +2.5 dB on another) and the cause of every remaining bench miss.
-        # It stays flat with a reference-cloud target too: the references' air
-        # shares are truncated the same way.
-        # TODO(#6721): derive it once the fingerprint measures above 11 kHz.
+        # Both corpus and reference-cloud targets keep the shelf flat. A measured
+        # air share alone does not establish a calibrated gain for this band.
         'high_shelf_gain': 0.0,
     }
 

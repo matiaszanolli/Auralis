@@ -17,7 +17,7 @@ from typing import Any
 
 import numpy as np
 
-from auralis.analysis.fingerprint.rust_fingerprint import compute_fingerprint_schema
+from auralis.analysis.fingerprint.rust_fingerprint import SourceSpectrum, compute_fingerprint_schema
 from auralis.analysis.fingerprint.windows import FINGERPRINT_SAMPLE_RATE
 from auralis.dsp.utils.audio_info import ChannelLayout, to_mono
 
@@ -77,7 +77,7 @@ class AudioFingerprintAnalyzer:
     def close(self) -> None:
         """No-op: the Rust engine holds no Python-side executor to release."""
 
-    def analyze(self, audio: np.ndarray, sr: int) -> dict[str, float]:
+    def analyze(self, audio: np.ndarray, sr: int, *, spectrum: SourceSpectrum | None = None) -> dict[str, float]:
         """
         Extract the 25D fingerprint (schema-conformant) from ``audio``.
 
@@ -100,7 +100,7 @@ class AudioFingerprintAnalyzer:
             logger.warning(f"Fingerprint skipped: invalid sample rate {sr}")
             return {}
         try:
-            fingerprint = self._analyze_unchecked(np.asarray(audio, dtype=np.float32), sr)
+            fingerprint = self._analyze_unchecked(np.asarray(audio, dtype=np.float32), sr, spectrum)
         except FingerprintUnavailable:
             raise
         except Exception as e:
@@ -109,7 +109,7 @@ class AudioFingerprintAnalyzer:
             require_finite(fingerprint, "in-memory audio")
         return fingerprint
 
-    def _analyze_unchecked(self, audio: np.ndarray, sr: int) -> dict[str, float]:
+    def _analyze_unchecked(self, audio: np.ndarray, sr: int, spectrum: SourceSpectrum | None) -> dict[str, float]:
         """Repair, resample and marshal ``audio`` to the Rust engine."""
         # A glitch sample (NaN/Inf in a float file) went through the FFTs into
         # most dimensions (#6144). Zero it: one sample does not move the
@@ -123,7 +123,12 @@ class AudioFingerprintAnalyzer:
             audio = np.where(finite, audio, np.float32(0.0))
         del finite
 
-        # Normalize sample rate (#3657) before handing off to Rust.
+        if spectrum is None and sr != FINGERPRINT_SAMPLE_RATE:
+            spectrum = SourceSpectrum()
+            channels_first = audio.T if audio.ndim == 2 and audio.shape[0] > audio.shape[1] else audio
+            spectrum.push(channels_first, sr)
+
+        # Normalize the time-domain input independently of the spectral measurement.
         if sr != FINGERPRINT_SAMPLE_RATE:
             import librosa
             if audio.ndim > 1:
@@ -157,10 +162,15 @@ class AudioFingerprintAnalyzer:
                 # heuristic); the reduction itself is the shared to_mono().
                 layout: ChannelLayout = 'channels_samples' if audio.shape[0] < audio.shape[-1] else 'samples_channels'
                 mono = np.ascontiguousarray(to_mono(audio, layout), dtype=np.float32)
-                return compute_fingerprint_schema(mono, sr, 1)
+                return compute_fingerprint_schema(mono, sr, 1, spectrum)
             interleaved = np.empty(len(left) * 2, dtype=np.float32)
             interleaved[0::2] = left
             interleaved[1::2] = right
-            return compute_fingerprint_schema(np.ascontiguousarray(interleaved), sr, 2)
+            return compute_fingerprint_schema(np.ascontiguousarray(interleaved), sr, 2, spectrum)
 
-        return compute_fingerprint_schema(np.ascontiguousarray(audio, dtype=np.float32), sr, 1)
+        return compute_fingerprint_schema(np.ascontiguousarray(audio, dtype=np.float32), sr, 1, spectrum)
+
+
+def spectrum_options(analyzer: object) -> dict[str, SourceSpectrum]:
+    """Each analysis owns its accumulator, including concurrent calls to the same analyzer."""
+    return {"spectrum": SourceSpectrum()} if isinstance(analyzer, AudioFingerprintAnalyzer) else {}
