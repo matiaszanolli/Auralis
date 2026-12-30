@@ -180,7 +180,7 @@ def _stub_repos_that_succeed() -> MagicMock:
          {"type": "playlist_updated", "data": {"playlist_id": 6, "action": "track_added"}}),
         (lambda **kw: add_track_to_playlist(6, AddTrackRequest(track_id=1, position=0), **kw),
          {"type": "playlist_updated", "data": {"playlist_id": 6, "action": "track_added"}}),
-        (lambda **kw: reorder_playlist_track(6, ReorderTrackRequest(from_index=0, to_index=1), **kw),
+        (lambda **kw: reorder_playlist_track(6, ReorderTrackRequest(from_index=0, to_index=1, expected_track_ids=[1, 2]), **kw),
          {"type": "playlist_updated", "data": {"playlist_id": 6, "action": "reordered"}}),
         (lambda **kw: remove_track_from_playlist(6, 1, **kw),
          {"type": "playlist_updated", "data": {"playlist_id": 6, "action": "track_removed"}}),
