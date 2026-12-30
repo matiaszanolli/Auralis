@@ -173,11 +173,21 @@ def check_stale_repository_counts(live_count: int) -> list[str]:
 # against a live v22), but a number that creeps back in is caught here.
 _SCHEMA_VERSION_PATTERN = re.compile(r"(?:schema\s+v|currently\s+v)(\d+)\b", re.IGNORECASE)
 
+# Fingerprint algorithm version patterns
+_ALGORITHM_VERSION_PATTERN = re.compile(r"fingerprint\s+algorithm\s+(\d+)", re.IGNORECASE)
+
 
 def live_schema_version() -> int:
     source = (PROJECT_ROOT / "auralis/__version__.py").read_text()
     match = re.search(r"^__db_schema_version__\s*=\s*(\d+)", source, re.MULTILINE)
     assert match, "auralis/__version__.py no longer defines __db_schema_version__"
+    return int(match.group(1))
+
+
+def live_algorithm_version() -> int:
+    source = (PROJECT_ROOT / "auralis/__version__.py").read_text()
+    match = re.search(r"^FINGERPRINT_ALGORITHM_VERSION\s*=\s*(\d+)", source, re.MULTILINE)
+    assert match, "auralis/__version__.py no longer defines FINGERPRINT_ALGORITHM_VERSION"
     return int(match.group(1))
 
 
@@ -192,6 +202,26 @@ def check_stale_schema_versions(live_version: int) -> list[str]:
                 line_no = content.count("\n", 0, match.start()) + 1
                 warnings.append(
                     f"{path.relative_to(PROJECT_ROOT)}:{line_no} says schema "
+                    f"v{stated}, live is v{live_version}"
+                )
+    return warnings
+
+
+def check_stale_algorithm_versions(live_version: int) -> list[str]:
+    """Flag docs that quote a fingerprint algorithm version other than the live one."""
+    warnings = []
+    # Check CHANGELOG.md and RELEASE_NOTES_1_5_1.md
+    for path_str in ["docs/releases/CHANGELOG.md", "docs/releases/RELEASE_NOTES_1_5_1.md"]:
+        path = PROJECT_ROOT / path_str
+        if not path.exists():
+            continue
+        content = path.read_text()
+        for match in _ALGORITHM_VERSION_PATTERN.finditer(content):
+            stated = int(match.group(1))
+            if stated != live_version:
+                line_no = content.count("\n", 0, match.start()) + 1
+                warnings.append(
+                    f"{path.relative_to(PROJECT_ROOT)}:{line_no} says fingerprint algorithm "
                     f"v{stated}, live is v{live_version}"
                 )
     return warnings
@@ -269,6 +299,7 @@ def main() -> None:
         "docs/ topic dirs": count_docs_topic_dirs(),
         "Library repositories": repo_count,
         "DB schema version": live_schema_version(),
+        "Fingerprint algorithm version": live_algorithm_version(),
     }
     width = max(len(k) for k in counts)
     print("Live structural counts — paste into CLAUDE.md and _audit-common.md:\n")

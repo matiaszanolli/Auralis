@@ -94,8 +94,8 @@ migration boundary, platform policy, and ordered follow-up debt.
 ## Compatibility
 
 - Product version: `1.5.1`
-- Database schema: `34` (was `16` at the 1.5.0 source milestone)
-- Fingerprint algorithm: `16` (was `4` at that milestone)
+- Database schema: `35` (was `16` at the 1.5.0 source milestone)
+- Fingerprint algorithm: `18` (was `4` at that milestone)
 - Required toolchain target: Python 3.14+, Node 24+, pnpm 10, Rust (pinned in
   `vendor/auralis-dsp/rust-toolchain.toml`)
 - Last tagged source release: `v1.2.1-beta.1`

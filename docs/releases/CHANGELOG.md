@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 **Target:** 1.5.1
 
-Database schema 16 → 34 and fingerprint algorithm 4 → 16 relative to the 1.5.0 source milestone.
+Database schema 16 → 35 and fingerprint algorithm 4 → 18 relative to the 1.5.0 source milestone.
 An existing library migrates on first start (a pre-migration backup is kept) and its stored
 fingerprints are recomputed in the background; see *Changed* below.
 
@@ -65,9 +65,10 @@ fingerprints are recomputed in the background; see *Changed* below.
   entire track (up to 900 s; longer tracks keep a body window plus probes) instead of one 90 s
   window, and a track with no stored fingerprint is analysed once before its first chunk renders.
   Chunks only render one track-level plan. The analysis gate is fair, prioritised, cancellable,
-  and reserved before decode (#6336, #6338). Algorithm versions 5–16 corrected individual
+  and reserved before decode (#6336, #6338). Algorithm versions 5–18 corrected individual
   dimensions: tempo octaves (#5742), partial trailing frames (#6322, #6341), band shares read
-  from the whole track, and silent seconds excluded from the variation dimensions (#6112, #6113).
+  from the whole track, silent seconds excluded from the variation dimensions (#6112, #6113),
+  and air band measuring full 8-20 kHz range at 48 kHz (#6721).
 - **Enhancement presets narrowed to `adaptive`.** The gentle, warm, bright, punchy, and live
   presets are gone from the engine, API, frontend, and settings; stored preset values are
   normalized by migration (#5824).
