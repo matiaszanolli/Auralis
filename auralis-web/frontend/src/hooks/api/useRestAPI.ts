@@ -137,7 +137,7 @@ export function useRestAPI() {
         // #6216: the shared transport (utils/apiRequest.fetchWithTimeout) —
         // timeout-to-APIRequestError mapping, caller-signal composition,
         // timeoutMs<=0 handling all live there now, once.
-        const response = await fetchWithTimeoutImpl(
+        return await fetchWithTimeoutImpl<T>(
           url,
           {
             method,
@@ -148,36 +148,41 @@ export function useRestAPI() {
           },
           options?.timeoutMs ?? DEFAULT_TIMEOUT_MS,
           controller.signal,
-        );
+          async (response) => {
+            if (!response.ok) {
+              // Read the backend's `detail` before discarding the body (#4831).
+              throw await httpErrorFromResponse(response);
+            }
 
-        if (!response.ok) {
-          // Read the backend's `detail` before discarding the body (#4831).
-          throw await httpErrorFromResponse(response);
-        }
+            // Detect stale response: if a newer GET started after this one, discard
+            // this response (fixes #2439). Mutations never take this branch (#5608).
+            if (seq !== undefined && seq !== requestSequences.current.get(url)) {
+              response.body?.cancel();
+              throw Object.assign(new Error('Stale response'), { name: 'StaleRequestError' });
+            }
 
-        // Detect stale response: if a newer GET started after this one, discard
-        // this response (fixes #2439). Mutations never take this branch (#5608).
-        if (seq !== undefined && seq !== requestSequences.current.get(url)) {
-          response.body?.cancel();
-          throw Object.assign(new Error('Stale response'), { name: 'StaleRequestError' });
-        }
+            if (response.status === 204 && !skipBody) return null as T;
+            if (skipBody) {
+              return undefined as T;
+            }
 
-        if (skipBody) {
-          return undefined as T;
-        }
+            const data: unknown = await response.json();
+            if (seq !== undefined && seq !== requestSequences.current.get(url)) {
+              throw Object.assign(new Error('Stale response'), { name: 'StaleRequestError' });
+            }
 
-        const data: unknown = await response.json();
+            // Runtime shape check at the boundary, when the caller supplied one (#4896).
+            // A predicate guard narrows the body to the call's `T` — no cast (#5637).
+            if (options?.validate) {
+              if (!options.validate(data)) {
+                throw new Error(`Unexpected response shape from ${endpoint}`);
+              }
+              return data;
+            }
 
-        // Runtime shape check at the boundary, when the caller supplied one (#4896).
-        // A predicate guard narrows the body to the call's `T` — no cast (#5637).
-        if (options?.validate) {
-          if (!options.validate(data)) {
-            throw new Error(`Unexpected response shape from ${endpoint}`);
+            return data as T;
           }
-          return data;
-        }
-
-        return data as T;
+        );
       } catch (err) {
         // AbortError from unmount cancellation or caller abort (#6450, #5650) —
         // don't surface as API error. The caller's signal is composed into this

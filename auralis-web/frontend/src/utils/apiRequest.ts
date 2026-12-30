@@ -53,51 +53,44 @@ export function buildUrl(endpoint: string, queryParams?: QueryParams): string {
   return url;
 }
 
-/**
- * fetch() wrapper that aborts after `timeoutMs` and composes an internal
- * timeout AbortController with any caller-supplied signal (#4442). Mirrors the
- * pattern in the retired standardized client so all HTTP layers behave the same.
- *
- * On timeout it throws an {@link APIRequestError} (status 0); a caller-triggered
- * abort propagates as the underlying AbortError (apiRequest rethrows it unchanged, #5653).
- */
-export async function fetchWithTimeout(
+/** Keep the deadline and caller cancellation active until the body is consumed. */
+export async function fetchWithTimeout<T>(
   url: string,
   init: RequestInit,
   timeoutMs: number,
-  callerSignal?: AbortSignal
-): Promise<Response> {
-  // timeoutMs <= 0 disables the internal timeout; still forward the caller signal.
-  if (timeoutMs <= 0) {
-    return fetch(url, { ...init, signal: callerSignal ?? init.signal });
-  }
-
+  callerSignal: AbortSignal | undefined,
+  consume: (response: Response) => Promise<T>
+): Promise<T> {
+  const caller = callerSignal ?? init.signal;
   const controller = new AbortController();
-  let didTimeout = false;
-  const timeoutId = setTimeout(() => {
-    didTimeout = true;
-    controller.abort();
-  }, timeoutMs);
+  const abort = () => controller.abort();
+  const timer = timeoutMs > 0 ? setTimeout(() => controller.abort(
+    new APIRequestError(`Request timed out after ${timeoutMs}ms`, 0)
+  ), timeoutMs) : undefined;
+  const { signal } = controller;
+  if (caller?.aborted) abort();
+  else caller?.addEventListener('abort', abort, { once: true });
 
-  // Forward a caller-supplied signal (e.g. unmount cancellation) to the internal
-  // controller so either source can abort the in-flight request.
-  const onExternalAbort = () => controller.abort();
-  if (callerSignal?.aborted) {
-    controller.abort();
-  } else {
-    callerSignal?.addEventListener('abort', onExternalAbort, { once: true });
-  }
-
+  // A custom body reader may ignore the fetch signal or swallow AbortError.
+  let rejectAbort: () => void;
+  const cancelled = new Promise<never>((_, reject) => {
+    rejectAbort = () => reject(signal.reason);
+    signal.addEventListener('abort', rejectAbort, { once: true });
+  });
   try {
-    return await fetch(url, { ...init, signal: controller.signal });
+    signal.throwIfAborted();
+    const response = await Promise.race([fetch(url, { ...init, signal }), cancelled]);
+    signal.throwIfAborted();
+    const result = await Promise.race([consume(response), cancelled]);
+    signal.throwIfAborted();
+    return result;
   } catch (error) {
-    if (didTimeout) {
-      throw new APIRequestError(`Request timed out after ${timeoutMs}ms`, 0);
-    }
+    signal.throwIfAborted();
     throw error;
   } finally {
-    clearTimeout(timeoutId);
-    callerSignal?.removeEventListener('abort', onExternalAbort);
+    clearTimeout(timer);
+    signal.removeEventListener('abort', rejectAbort!);
+    caller?.removeEventListener('abort', abort);
   }
 }
 
@@ -130,7 +123,7 @@ export async function apiRequest<T = unknown>(
   const fetchBody = body ? JSON.stringify(body) : undefined;
 
   try {
-    const response = await fetchWithTimeout(
+    return await fetchWithTimeout<T>(
       url,
       {
         ...fetchOptions,
@@ -138,64 +131,65 @@ export async function apiRequest<T = unknown>(
         body: fetchBody,
       },
       timeoutMs,
-      signal
-    );
-
+      signal,
+      async (response) => {
     // Handle successful responses
-    if (response.ok) {
-      // Some endpoints return 204 No Content
-      if (response.status === 204) {
-        // No body to check — the guard must not run here (#4607).
-        return undefined as T;
-      }
+        if (response.ok) {
+          // Some endpoints return 204 No Content
+          if (response.status === 204) {
+            // No body to check — the guard must not run here (#4607).
+            return undefined as T;
+          }
 
-      let parsed: unknown;
-      try {
-        parsed = await response.json();
-      } catch (parseError) {
-        // A caller abort while the body streams is still an abort/transport case.
-        if (isAbortError(parseError)) {
-          throw parseError;
+          let parsed: unknown;
+          try {
+            parsed = await response.json();
+          } catch (parseError) {
+            // A caller abort while the body streams is still an abort/transport case.
+            if (isAbortError(parseError)) {
+              throw parseError;
+            }
+            // The server DID answer: an empty or non-JSON 2xx body is not a transport
+            // failure. Reporting it as status 0 ("Network error") made queryRetry
+            // retry it and the UI say "Failed to connect" (#6065). It carries the
+            // real status, so the "anything but 0/408/429/5xx is not retryable"
+            // rule applies.
+            throw new APIRequestError(
+              `Invalid response body from ${endpoint}`,
+              response.status,
+              'The server answered with a body that is not valid JSON.'
+            );
+          }
+
+          // Runtime shape check at the boundary, when the caller supplied one.
+          // Turns silent field drift into a loud, located failure (#4607).
+          if (validate) {
+            if (!validate(parsed)) {
+              throw new APIRequestError(
+                `Unexpected response shape from ${endpoint}`,
+                response.status,
+                'The server response did not match the expected shape. This usually ' +
+                  'means the backend contract changed and the frontend types are stale.'
+              );
+            }
+            // The guard's predicate narrows the body to the call's `T` — no cast
+            // needed (#5637).
+            return parsed;
+          }
+
+          // No guard: the compile-time-only contract pre-dating #4607. The `as T`
+          // here is exactly what a `validate` guard is the antidote for.
+          return parsed as T;
         }
-        // The server DID answer: an empty or non-JSON 2xx body is not a transport
-        // failure. Reporting it as status 0 ("Network error") made queryRetry
-        // retry it and the UI say "Failed to connect" (#6065). It carries the
-        // real status, so the "anything but 0/408/429/5xx is not retryable"
-        // rule applies.
-        throw new APIRequestError(
-          `Invalid response body from ${endpoint}`,
-          response.status,
-          'The server answered with a body that is not valid JSON.'
-        );
+
+        // Handle error responses
+        const { detail: errorDetail, parsed } = await readHttpErrorBody(response);
+        const errorMessage = errorDetail
+          ?? (parsed ? `Request failed with status ${response.status}` : `${response.status} ${response.statusText}`);
+
+        throw new APIRequestError(errorMessage, response.status, errorDetail);
       }
-
-      // Runtime shape check at the boundary, when the caller supplied one.
-      // Turns silent field drift into a loud, located failure (#4607).
-      if (validate) {
-        if (!validate(parsed)) {
-          throw new APIRequestError(
-            `Unexpected response shape from ${endpoint}`,
-            response.status,
-            'The server response did not match the expected shape. This usually ' +
-              'means the backend contract changed and the frontend types are stale.'
-          );
-        }
-        // The guard's predicate narrows the body to the call's `T` — no cast
-        // needed (#5637).
-        return parsed;
-      }
-
-      // No guard: the compile-time-only contract pre-dating #4607. The `as T`
-      // here is exactly what a `validate` guard is the antidote for.
-      return parsed as T;
-    }
-
-    // Handle error responses
-    const { detail: errorDetail, parsed } = await readHttpErrorBody(response);
-    const errorMessage = errorDetail
-      ?? (parsed ? `Request failed with status ${response.status}` : `${response.status} ${response.statusText}`);
-
-    throw new APIRequestError(errorMessage, response.status, errorDetail);
+    );
   } catch (error) {
     // A caller abort (unmount, supersession) is not a failure: reject with an AbortError callers never toast
     // (#5653). fetchWithTimeout stops following the caller once headers arrive, so a request cancelled

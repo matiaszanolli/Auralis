@@ -263,6 +263,28 @@ describe('apiRequest timeout (#4442)', () => {
     vi.restoreAllMocks();
   });
 
+  it.each([200, 503])('times out reading the body after status %i', async (status) => {
+    const json = vi.fn(() => new Promise<never>(() => {}));
+    vi.mocked(fetch).mockResolvedValue(makeResponse({ ok: status === 200, status, json }));
+    const controller = new AbortController();
+    const removed = vi.spyOn(controller.signal, 'removeEventListener');
+    const result = apiRequest('/slow', { timeoutMs: 200, signal: controller.signal }).catch(e => e);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(json).toHaveBeenCalledOnce();
+    expect(await result).toMatchObject({ statusCode: 0, message: 'Request timed out after 200ms' });
+    expect(removed).toHaveBeenCalledWith('abort', expect.any(Function));
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('does not publish a success body after caller cancellation', async () => {
+    const controller = new AbortController();
+    const json = vi.fn(async () => { controller.abort(); return { stale: true }; });
+    vi.mocked(fetch).mockResolvedValue(makeResponse({ ok: true, status: 200, json }));
+    await expect(apiRequest('/slow', { signal: controller.signal })).rejects.toMatchObject({ name: 'AbortError' });
+    expect(json).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   /** A fetch that hangs until its AbortSignal fires, then rejects like the platform does. */
   function hangingFetch() {
     return vi

@@ -583,6 +583,19 @@ describe('useRestAPI Hook', () => {
   // ==========================================================================
 
   describe('Timeout and Abort', () => {
+    it.each([200, 500])('aborts after receiving status %i during a pending body', async (status) => {
+      const { result } = renderHook(() => useRestAPI());
+      const caller = new AbortController();
+      const json = vi.fn(async () => { caller.abort(); return { stale: true }; });
+      mockFetch.mockResolvedValueOnce({ status, ok: status === 200, json });
+      await act(async () => {
+        await expect(result.current.get('/api/test', { signal: caller.signal })).rejects
+          .toMatchObject({ name: 'AbortError' });
+      });
+      expect(json).toHaveBeenCalledOnce();
+      expect(result.current.isLoading).toBe(false);
+    });
+
     it('should abort request on timeout', async () => {
       // Track the AbortSignal passed to fetch
       let capturedSignal: AbortSignal | undefined;
