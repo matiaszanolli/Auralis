@@ -59,11 +59,15 @@ def test_a_track_is_listed_fetched_and_favourited_then_unfavourited(client, thre
     assert one["artists"] == ["Workflow Artist 0"]
 
     assert _write(client, "post", f"/api/library/tracks/{three_tracks[0]}/favorite").json()["favorite"] is True
-    favourites = client.get("/api/library/tracks/favorites").json()["tracks"]
+    response = client.get("/api/library/tracks/favorites")
+    assert response.status_code == 200
+    favourites = response.json()["tracks"]
     assert three_tracks[0] in {t["id"] for t in favourites}
 
     assert _write(client, "delete", f"/api/library/tracks/{three_tracks[0]}/favorite").json()["favorite"] is False
-    favourites = client.get("/api/library/tracks/favorites").json()["tracks"]
+    response = client.get("/api/library/tracks/favorites")
+    assert response.status_code == 200
+    favourites = response.json()["tracks"]
     assert three_tracks[0] not in {t["id"] for t in favourites}
 
 

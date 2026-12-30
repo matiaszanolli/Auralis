@@ -25,6 +25,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from fastapi.responses import FileResponse
 from fastapi import APIRouter, Depends, HTTPException
 
 from core.job_models import ProcessingStatus
@@ -39,6 +40,7 @@ from .processing_deps import (
     _ProcessingDeps,
 )
 from .processing_jobs import (
+    DOWNLOAD_TYPES,
     cancel_job,
     cleanup_old_jobs,
     download_result,
@@ -170,7 +172,13 @@ def create_processing_router(
     router.add_api_route("/process", process_audio, methods=["POST"], response_model=ProcessResponse)
     router.add_api_route("/upload-and-process", upload_and_process, methods=["POST"], response_model=ProcessResponse)
     router.add_api_route("/job/{job_id}", get_job_status, methods=["GET"], response_model=JobStatusResponse)
-    router.add_api_route("/job/{job_id}/download", download_result, methods=["GET"])
+    router.add_api_route(
+        "/job/{job_id}/download", download_result, methods=["GET"], response_class=FileResponse,
+        responses={200: {"content": {
+            mime: {"schema": {"type": "string", "format": "binary"}}
+            for mime in (*DOWNLOAD_TYPES.values(), "application/octet-stream")
+        }}},
+    )
     router.add_api_route("/job/{job_id}/cancel", cancel_job, methods=["POST"], response_model=CancelJobResponse)
     router.add_api_route("/jobs", list_jobs, methods=["GET"], response_model=JobListResponse)
     router.add_api_route("/queue/status", get_queue_status, methods=["GET"], response_model=QueueStatusResponse)

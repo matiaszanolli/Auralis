@@ -492,16 +492,23 @@ class TestQueueManagement:
         response = client.get("/api/processing/jobs?limit=9999")
         assert response.status_code == 422
 
-    def test_cleanup_old_jobs(self, client, mock_engine):
+    @pytest.mark.parametrize(("query", "hours"), [("?max_age_hours=72", 72.0), ("", 24.0)])
+    def test_cleanup_old_jobs(self, client, mock_engine, query, hours):
         """Test cleaning up old jobs"""
-        response = client.delete("/api/processing/jobs/cleanup?max_age_hours=24")
+        response = client.delete("/api/processing/jobs/cleanup" + query)
 
         assert response.status_code == 200
         data = response.json()
 
         assert "removed" in data
         assert data["removed"] == 5
-        assert mock_engine.cleanup_old_jobs.called
+        mock_engine.cleanup_old_jobs.assert_awaited_once_with(hours)
+
+    @pytest.mark.parametrize("age", [0, -1])
+    def test_nonpositive_cleanup_age(self, client, mock_engine, age):
+        response = client.delete("/api/processing/jobs/cleanup", params={"max_age_hours": age})
+        assert response.status_code == 422
+        mock_engine.cleanup_old_jobs.assert_not_awaited()
 
 
 class TestProcessingSettings:
@@ -886,3 +893,29 @@ class TestQueueBackpressureAPI:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+def test_binary_download_contract(app):
+    from routers.artwork import create_artwork_router
+
+    app.include_router(create_artwork_router(Mock(), Mock()))
+    paths = app.openapi()["paths"]
+    artwork = paths["/api/albums/{album_id}/artwork"]["get"]["responses"]
+    audio = paths["/api/processing/job/{job_id}/download"]["get"]["responses"]
+    assert "content" not in artwork["304"]
+    for response, mime in [(artwork, "image/jpeg"), (audio, "audio/wav")]:
+        content = response["200"]["content"]
+        assert "application/json" not in content
+        assert content[mime]["schema"]["format"] == "binary"
+
+
+def test_partial_settings_schema_excludes_null():
+    from routers.settings_models import SettingsUpdateRequest
+
+    schema = SettingsUpdateRequest.model_json_schema()
+    assert not schema.get("required")
+    for name, prop in schema["properties"].items():
+        assert '"null"' not in json.dumps(prop)
+        assert "default" not in prop
+        with pytest.raises(ValueError):
+            SettingsUpdateRequest.model_validate({name: None})

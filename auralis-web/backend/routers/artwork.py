@@ -219,7 +219,17 @@ def create_artwork_router(
     # GET stays first: it is the only route on the bare `/artwork` path, and the
     # `/artwork/extract` + `/artwork/download` literals below must keep their
     # original relative order for path matching to be unchanged.
-    router.add_api_route("/api/albums/{album_id}/artwork", get_album_artwork, methods=["GET"])
+    router.add_api_route(
+        "/api/albums/{album_id}/artwork", get_album_artwork, methods=["GET"],
+        response_class=Response,
+        responses={
+            200: {"content": {
+                mime: {"schema": {"type": "string", "format": "binary"}}
+                for mime in ("image/jpeg", "image/png", "image/webp", "image/gif")
+            }},
+            304: {"description": "Not modified"},
+        },
+    )
     router.add_api_route(
         "/api/albums/{album_id}/artwork/extract", extract_album_artwork,
         methods=["POST"], response_model=ArtworkExtractResponse,
