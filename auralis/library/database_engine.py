@@ -91,8 +91,11 @@ def create_library_engine(database_path: str) -> Engine:
         cursor.execute("PRAGMA temp_store=MEMORY")
         # Foreign key enforcement for data integrity
         cursor.execute("PRAGMA foreign_keys=ON")
-        # Increase max page count for larger working set
-        cursor.execute("PRAGMA max_page_count=1073741823")  # ~4GB max database
+        # Cap max page count as a runaway-growth guard, below SQLite's default:
+        # 1073741823 pages x 4096 B ~= 4 TiB at the default page size. This is
+        # below SQLite 3.45+'s default max_page_count, so it lowers rather than
+        # raises the cap.
+        cursor.execute("PRAGMA max_page_count=1073741823")
         # Explicit busy timeout at PRAGMA level for consistent behavior (#2091)
         cursor.execute(f"PRAGMA busy_timeout={SQLITE_BUSY_TIMEOUT_MS}")
         cursor.close()
