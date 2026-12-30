@@ -24,6 +24,7 @@ import soundfile as sf
 from . import mastering_diagnostics
 from .dsp import ResonanceNotcher
 from .mastering_notch_context import contextualize_notches
+from .utils.fingerprint_unpacker import FingerprintUnpacker
 from ..dsp.utils.audio_info import to_mono
 from ..dsp.utils.conversion import SILENCE_FLOOR_DB, amplitude_to_db
 from auralis.dsp.basic import rms
@@ -121,6 +122,8 @@ def prepare_file(
 
     if not fingerprint:
         raise RuntimeError("Failed to compute fingerprint")
+    # Validate before diagnostics and notch selection, even for database hits.
+    FingerprintUnpacker.from_dict(fingerprint)
 
     # Step 2: Get audio metadata without loading full file
     if verbose:
