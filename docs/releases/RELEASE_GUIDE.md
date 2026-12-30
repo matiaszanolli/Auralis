@@ -7,7 +7,7 @@ Version rules and the metadata registry are in [VERSIONING_STRATEGY.md](VERSIONI
 ## Release model
 
 - `auralis/version.py` is the product-version source of truth.
-- `sync_version.py` updates the derived `pyproject.toml`, `Dockerfile` label, and the root,
+- `sync_version.py` updates the derived `pyproject.toml` and the root,
   frontend, and desktop `package.json` versions.
 - Database schema and fingerprint algorithm versions are independent of the product version.
 - A `v*` tag starts `.github/workflows/build-release.yml`.
@@ -51,14 +51,12 @@ Review at least:
 
 - `auralis/version.py`
 - `pyproject.toml`
-- the `LABEL version` line in `Dockerfile`
 - root, frontend, and desktop `package.json`
 - [CHANGELOG.md](CHANGELOG.md)
 - candidate release notes and checklist
 
 `scripts/validate_release_metadata.py` checks `auralis/version.py`, the three `package.json`
-files, and `pyproject.toml`; the `Dockerfile` label is updated by `sync_version.py` but not
-validated. Do not bump database schema or fingerprint algorithm versions for a product-only
+files, and `pyproject.toml`. Do not bump database schema or fingerprint algorithm versions for a product-only
 release.
 
 ## 3. Pass the candidate’s release gate

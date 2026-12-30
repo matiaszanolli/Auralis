@@ -24,7 +24,6 @@ to the tool before using it in a release version.
 |---------|-----------|-------|
 | Product version | `auralis/version.py` | Human-authored source of truth |
 | Python package metadata | `pyproject.toml` | Derived |
-| Container image label | `Dockerfile` (`LABEL version`) | Derived |
 | Root/frontend/desktop package metadata | each `package.json` | Derived |
 | Database schema | `auralis/__version__.py::__db_schema_version__` | Independent; bump only with a migration/schema change |
 | Fingerprint algorithm | `auralis/__version__.py::FINGERPRINT_ALGORITHM_VERSION` | Independent; bump only when identical audio yields different fingerprints |
@@ -75,7 +74,7 @@ python -m pytest tests/regression/test_release_version_consistency.py -q
 git diff --check
 ```
 
-The synchronizer updates the canonical source, `pyproject.toml`, the `Dockerfile` label, and
+The synchronizer updates the canonical source, `pyproject.toml` and
 the three `package.json` files. Review the diff; it deliberately does not edit changelogs,
 release notes, database schema, or fingerprint algorithm versions.
 `scripts/validate_release_metadata.py` is the dependency-free check that the canonical source,

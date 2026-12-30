@@ -5,6 +5,9 @@ from __future__ import annotations
 import importlib
 import json
 import re
+import shutil
+import subprocess
+import sys
 import tomllib
 from pathlib import Path
 
@@ -12,7 +15,6 @@ from auralis import version as product_version
 from scripts.validate_release_metadata import validate_release_metadata
 
 compatibility_version_module = importlib.import_module("auralis.__version__")
-
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -67,3 +69,30 @@ def test_version_components_match_semantic_version() -> None:
         f"{prerelease_type}.{prerelease_number}" if prerelease_type else ""
     )
     assert product_version.VERSION_PRERELEASE == expected_prerelease
+
+
+def test_version_sync_from_outside_checkout(tmp_path: Path) -> None:
+    checkout = tmp_path / "checkout"
+    for source in (
+        *PACKAGE_FILES,
+        PROJECT_ROOT / "pyproject.toml",
+        PROJECT_ROOT / "auralis/version.py",
+        PROJECT_ROOT / "auralis/__version__.py",
+        PROJECT_ROOT / "sync_version.py",
+    ):
+        target = checkout / source.relative_to(PROJECT_ROOT)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target)
+    subprocess.run(
+        [sys.executable, "-I", "-S", str(checkout / "sync_version.py"), "9.8.7"],
+        cwd=tmp_path,
+        check=True,
+    )
+    for package in PACKAGE_FILES:
+        path = checkout / package.relative_to(PROJECT_ROOT)
+        assert json.loads(path.read_text())["version"] == "9.8.7"
+    assert '__version__ = "9.8.7"' in (checkout / "auralis/version.py").read_text()
+    assert (
+        tomllib.loads((checkout / "pyproject.toml").read_text())["project"]["version"]
+        == "9.8.7"
+    )

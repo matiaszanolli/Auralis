@@ -132,24 +132,6 @@ def update_pyproject(new_version: str) -> bool:
     return True
 
 
-def update_dockerfile(new_version: str) -> bool:
-    """Update the container image metadata mirror."""
-    dockerfile = PROJECT_ROOT / "Dockerfile"
-    content = dockerfile.read_text()
-    updated = re.sub(
-        r'(?m)^LABEL version="[^"]*"$',
-        f'LABEL version="{new_version}"',
-        content,
-        count=1,
-    )
-    if content == updated:
-        print("ℹ️  No change needed in Dockerfile")
-        return False
-    dockerfile.write_text(updated)
-    print("✅ Updated Dockerfile")
-    return True
-
-
 def validate_version_format(version_str: str) -> bool:
     """Validate version string format."""
     pattern = r'^\d+\.\d+\.\d+(?:-(alpha|beta|rc)\.\d+)?$'
@@ -195,8 +177,6 @@ def main() -> None:
         if update_package_json(file_path, new_version):
             updated_count += 1
     if update_pyproject(new_version):
-        updated_count += 1
-    if update_dockerfile(new_version):
         updated_count += 1
 
     print("\n" + "=" * 60)
