@@ -25,7 +25,7 @@ The maintained layout references are `CLAUDE.md` (Codebase Map), `.claude/comman
 
 **Player-side real-time DSP** (`auralis/player/`): `realtime/` is the RT chain (`processor.py`, `auto_master.py`, and `peak_ceiling.py` — a zero-latency peak limiter whose gain envelope carries across buffers, #5721); `enhanced_audio_player.py` is class `AudioPlayer` (composed from `player_*_mixin.py`) and uses the RT processor under lock; callbacks that run while `_audio_lock` is held go through `lock_held_hooks.py`, which raises instead of letting a controller mutator deadlock (#6085).
 
-**Rust extension** (`vendor/auralis-dsp/`): PyO3 bindings in `py_bindings.rs` expose exactly one function, `compute_fingerprint` (the only Rust work on a production path); the nine unused bindings went in #5764 and the dead `process_chunks` with *chunk_processor.rs* in #5738 (`58e9cc87d`), so a new binding needs a production Python caller. Built with `maturin develop --uv --release` — must release the GIL on long compute.
+**Rust extension** (`vendor/auralis-dsp/`): PyO3 bindings in `py_bindings.rs` expose `compute_fingerprint` and its source-rate accumulator `NativeSpectrum`. Each binding needs a production Python caller. Built with `maturin develop --uv --release` — must release the GIL on long compute.
 
 ## Critical Invariants (memorize these — they drive every finding)
 

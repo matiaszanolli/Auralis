@@ -78,7 +78,7 @@ dependencies = [
     # the `UploadFile`/`File(...)` endpoints in routers/files.py without it.
     "python-multipart>=0.0.32",
     # Database
-    "SQLAlchemy>=2.0.51",       # auralis/library/** — models, 14 repositories, migrations
+    "SQLAlchemy>=2.0.51",       # auralis/library/** — models, repositories, migrations
     # Supporting
     "pillow>=12.3",          # artwork thumbnail endpoint (#4447)
     "aiohttp>=3.14.3",         # artwork fetching

@@ -29,7 +29,7 @@ Determine scope from arguments:
 | Player RT Processing | `auralis/player/realtime/` (incl. `peak_ceiling.py`, `StreamingPeakCeiling`, #5721, `67b63aa9b`) |
 | Chunked Mastering (offline CLI) | `auralis/core/mastering_chunk_loop.py`, `mastering_chunk_assembly.py`, `mastering_process_chunk.py`, `mastering_config.py` |
 | Backend Chunking | `auralis-web/backend/core/chunked_processor.py` |
-| Rust DSP Bindings | `vendor/auralis-dsp/src/*.rs` — since #5764 the only live binding is `compute_fingerprint` (reads audio, emits none; adapter `auralis/analysis/fingerprint/rust_fingerprint.py`). the dead Rust `process_chunks` binding and *chunk_processor.rs* were deleted in #5738 (`58e9cc87d`), so a Rust chunk path reappearing is new surface to verify |
+| Rust DSP Bindings | `vendor/auralis-dsp/src/*.rs` — `NativeSpectrum` accumulates source-rate energy for `compute_fingerprint`. Both read audio and emit measurements through `auralis/analysis/fingerprint/rust_fingerprint.py`. Verify sample integrity separately for any new Rust audio output. |
 
 ## The 6 Invariants
 

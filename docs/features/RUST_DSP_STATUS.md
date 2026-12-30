@@ -2,10 +2,9 @@
 
 ## What the crate is for
 
-One thing: the native 25D fingerprint, exposed to Python as `auralis_dsp.compute_fingerprint`. Its one
-production call site is
+The Rust crate computes the 25D fingerprint. The Python adapter lives in
 [`auralis/analysis/fingerprint/rust_fingerprint.py`](../../auralis/analysis/fingerprint/rust_fingerprint.py)
-(`compute_fingerprint_schema`); the backend's
+(`compute_fingerprint_schema`). The backend’s
 [`fingerprint_generator.py`](../../auralis-web/backend/analysis/fingerprint_generator.py) only imports it
 to learn whether the module is available. What each dimension means, how the glue maps the raw Rust
 keys and units onto the schema, and which audio is analysed are in
@@ -27,15 +26,18 @@ called them: the Python implementations are what run.
 | `chroma.rs` | Constant-Q chromagram (the `chroma_energy` dimension) |
 | `rhythm.rs` | Beat tracking for `rhythm_stability`, and `silence_ratio` |
 | `dsp_math.rs` | Shared primitives: RMS, the RMS-proxy LUFS estimate, `hz_to_bin`, the f32 Hann weight, population standard deviation |
-| `py_bindings.rs` | The `#[pymodule]` registering `compute_fingerprint` |
+| `py_bindings.rs` | Registers `compute_fingerprint` and `NativeSpectrum` with Python |
 
 `lufs` is deliberately an RMS proxy, not BS.1770, so every fingerprint path agrees; use
 `LoudnessMeter` where standards-compliant loudness matters.
 
 ## The PyO3 boundary
 
-- `compute_fingerprint(audio, sample_rate, channels)`: `audio` is a 1-D C-contiguous **float32**
-  array: mono `(n,)`, or for `channels == 2` interleaved L/R `(2n,)`. An empty array, a zero sample
+- `NativeSpectrum.push(mono, rate)` accumulates contiguous source segments at their
+  original sample rate. Pass the accumulator as `spectrum` to compute all seven energy
+  shares and the bass-to-mid ratio before downsampling affects the upper bands.
+- `compute_fingerprint(audio, sample_rate, channels, spectrum=None)` accepts a 1-D
+  C-contiguous **float32** array in mono `(n,)`, or for `channels == 2` interleaved L/R `(2n,)`. An empty array, a zero sample
   rate or a channel count other than 1 or 2 raises `ValueError`.
 - The call releases the GIL (`py.detach`) and runs under `catch_unwind`, so a Rust panic surfaces as a
   `RuntimeError` instead of aborting the interpreter.

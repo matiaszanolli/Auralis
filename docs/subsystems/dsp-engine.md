@@ -267,7 +267,8 @@ limiter, which is how final normalization avoids a separate full-length gain cop
 ## 5. Rust DSP module (`vendor/auralis-dsp/`)
 
 The crate serves one purpose: the 25D fingerprint. It is built with `maturin develop` into the
-in-process Python module `auralis_dsp`, whose only function is `compute_fingerprint`. Crate
+in-process Python module `auralis_dsp`, which exposes `compute_fingerprint` and the
+`NativeSpectrum` accumulator. Crate
 contents, the PyO3 boundary contract and build commands are in
 [RUST_DSP_STATUS.md](../features/RUST_DSP_STATUS.md); the Python glue and the schema mapping are in
 [fingerprinting.md §2](fingerprinting.md#2-extraction-the-analyzer). There is no Python fallback:

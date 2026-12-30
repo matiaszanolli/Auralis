@@ -175,7 +175,7 @@ auralis-web/
 
 vendor/auralis-dsp/               Rust DSP via PyO3 (25D fingerprint only, #5764)
 desktop/                          Electron wrapper
-tests/                            ~8,700 test functions (1,112 files) across 16 subdirs (auralis, backend,
+tests/                            8,727 test functions (1,122 files) across 16 subdirs (auralis, backend,
                                     integration, boundaries, concurrency, security, load_stress, regression...)
 docs/                             13 topic dirs; start at docs/README.md (living docs only —
                                     point-in-time material is in docs/archive/)
