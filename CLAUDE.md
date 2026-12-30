@@ -160,7 +160,7 @@ auralis-web/
 │   │   ├── chunk_boundaries.py       Sole chunk-geometry authority
 │   │   ├── mastering_target_service.py  Per-track fingerprint/plan cache: analysis is
 │   │   │                               whole-track, chunks only render the plan
-│   │   └── executors.py              Four thread pools: stream, I/O, job, transport (#5086)
+│   │   └── executors.py              Five thread pools: stream, I/O, job, transport, stream-init (#5086, #6824)
 │   ├── schemas/                    Request/response schemas (by domain)
 │   └── services/, config/          Service layer, startup/config
 └── frontend/                     React 18 + TypeScript + Vite + Redux

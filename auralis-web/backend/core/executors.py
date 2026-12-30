@@ -4,12 +4,12 @@
 Thread-pool executors
 ~~~~~~~~~~~~~~~~~~~~~
 
-Two explicit pools, installed at lifespan startup, replacing the single
+Five explicit pools, installed at lifespan startup, replacing the single
 implicit CPython default `ThreadPoolExecutor` that every `asyncio.to_thread`
 call site shared (#5086 / #4810).
 
-**Why two pools.** Nothing called `loop.set_default_executor(...)`, so all
-~207 `to_thread` sites across the backend competed for one pool sized
+**Why separate pools.** Nothing called `loop.set_default_executor(...)`, so all
+~207 `to_thread` sites (at #5086) across the backend competed for one pool sized
 `min(32, os.cpu_count() + 4)` — 6-8 workers on a typical 2-4 core desktop.
 `MAX_CONCURRENT_STREAMS` (10) admits up to 2 executor submissions per stream
 (per-chunk DSP + look-ahead disk read), so streaming alone could submit ~20.
@@ -36,12 +36,19 @@ while the playback lock is held (#6093): on the I/O pool those queued behind a
 library scan, and every WS transport handler waiting on that lock in its receive
 loop stalled behind them (flow control, pongs).
 
-A third, small `JOB_EXECUTOR` runs full-track mastering-job DSP (#5335). A job
+A small `JOB_EXECUTOR` runs full-track mastering-job DSP (#5335). A job
 DSP call is bounded by `asyncio.wait_for`, but that cancels only the asyncio
 wrapper — the OS thread keeps running the hung call. On the default pool each
 such timeout pinned one of the 8 DB-sized workers, so a handful of pathological
 files could stall every repository call in the process. On its own pool a hung
 job can only delay other jobs.
+
+A small `STREAM_INIT_EXECUTOR` runs stream initialization and Tier-3 fingerprint
+analysis (#6824): processor construction for a new stream runs whole-track
+analysis when no fingerprint is cached, which can take seconds and can outlive
+a cancelled await. A dedicated pool caps abandoned inits so they cannot occupy
+the DB-sized IO pool and starve repository calls, track lookups and other
+`to_thread` work.
 
 Deliberately NOT routed to `STREAM_EXECUTOR`: per-stream setup and teardown —
 track lookup, path validation, temp-WAV conversion, `rmtree`, prefetch,
