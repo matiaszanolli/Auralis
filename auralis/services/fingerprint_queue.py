@@ -50,13 +50,7 @@ class FingerprintExtractionQueue(FingerprintWorkerExecution, AdaptiveScalingMixi
     """
     Fingerprint extraction worker pool - workers pull directly from database.
 
-    Architecture:
-    - No job queue: Eliminates pre-loading tracks and queue accumulation
-    - Workers pull next unfingerprinted track from database after finishing
-    - Natural rate limiting: Workers only fetch when ready
-    - No memory buildup: Only one track in memory per worker at a time
-    - Fully async: Workers block only on disk I/O, not queue operations
-
+    Workers claim one track at a time directly from the database.
     """
 
     def __init__(self,
@@ -91,6 +85,7 @@ class FingerprintExtractionQueue(FingerprintWorkerExecution, AdaptiveScalingMixi
         # Worker threads (no job queue needed)
         self.workers: list[threading.Thread] = []
         self.should_stop: bool = False
+        self._stop_generation = 0
         self._resume_task: asyncio.Task[None] | None = None
 
         # Statistics (removed 'queued' since no queue)
@@ -168,7 +163,7 @@ class FingerprintExtractionQueue(FingerprintWorkerExecution, AdaptiveScalingMixi
 
         info(f"All {self.initial_num_workers} workers started")
 
-    async def stop(self, timeout: float = 30.0) -> bool:
+    async def stop(self, timeout: float = 30.0, *, resume_on_timeout: bool = False) -> bool:
         """
         Stop all worker threads gracefully
 
@@ -176,16 +171,18 @@ class FingerprintExtractionQueue(FingerprintWorkerExecution, AdaptiveScalingMixi
         run in a thread: stop() is awaited on the event loop by library reset and
         shutdown, and used to freeze every request and WebSocket for that long (#5955).
 
-        Args:
-            timeout: Maximum time to wait for workers to finish (seconds)
-
-        Returns:
-            True if all workers stopped cleanly, False if timeout
+        Only a refused library reset requests recovery after timeout.
+        A later stop supersedes it even if the join is still in progress.
         """
+        self._stop_generation += 1
+        generation = self._stop_generation
         if self._resume_task is not None:
             self._resume_task.cancel()
             self._resume_task = None
-        return await asyncio.to_thread(self._stop_blocking, timeout)
+        stopped = await asyncio.to_thread(self._stop_blocking, timeout)
+        if not stopped and resume_on_timeout and generation == self._stop_generation:
+            self.resume_after_drain()
+        return stopped
 
     def resume_after_drain(self) -> None:
         """A refused reset leaves the library intact. Wait for the old pool to exit."""

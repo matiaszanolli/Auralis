@@ -77,13 +77,13 @@ async def stop_background_workers(
         if worker is None:
             continue
         try:
-            if await _maybe_await(worker.stop(**WORKER_STOP_KWARGS.get(key, {}))) is False:
+            kwargs = WORKER_STOP_KWARGS.get(key, {})
+            if key == "fingerprint_queue" and unstopped is not None:
+                kwargs = {**kwargs, "resume_on_timeout": True}
+            if await _maybe_await(worker.stop(**kwargs)) is False:
                 logger.warning("Background worker %s did not stop within its timeout", key)
                 if unstopped is not None:
                     unstopped.append(key)
-                    # Only reset supplies this list. Shutdown must leave the pool stopped.
-                    if key == "fingerprint_queue" and hasattr(worker, "resume_after_drain"):
-                        worker.resume_after_drain()
                 continue
             stopped.append(key)
             logger.debug("Background worker stopped: %s", key)

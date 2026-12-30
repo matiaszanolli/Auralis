@@ -176,7 +176,7 @@ class TestLibraryReset:
         for key in ("auto_scanner", "ondemand_fingerprint_queue", "fingerprint_queue"):
             worker = MagicMock()
             worker.stop = AsyncMock(
-                side_effect=lambda timeout=None, k=key: order.append(f"stop:{k}")
+                side_effect=lambda timeout=None, resume_on_timeout=False, k=key: order.append(f"stop:{k}")
             )
             worker.start = AsyncMock(side_effect=lambda k=key: order.append(f"start:{k}"))
             _workers_box[key] = worker
@@ -475,6 +475,7 @@ class TestResetRefusedWhileAWorkerIsStillBusy:
         _workers_box["auto_scanner"].start.assert_awaited_once()
         _workers_box["ondemand_fingerprint_queue"].start.assert_awaited_once()
         _workers_box["fingerprint_queue"].start.assert_not_awaited()
+        _workers_box["fingerprint_queue"].stop.assert_awaited_once_with(timeout=30.0, resume_on_timeout=True)
 
     def test_refused_reset_releases_exclusive_access(self):
         _factory_box[0] = _mock_repos()
