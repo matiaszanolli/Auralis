@@ -273,9 +273,11 @@ Server filesystem paths are never sent.
 ### Enhancement
 
 `enhancement_settings_changed`: `{ enabled: boolean, preset: "adaptive",
-intensity: number /* 0.0-1.0 */ }`. Sent on connect, and by
+intensity: number /* 0.0-1.0 */, revision: number, server_instance_id: string }`. Sent on connect, and by
 `POST /api/player/enhancement/toggle|preset|intensity` and `PUT /api/settings`
 / `POST /api/settings/reset` when they change enhancement settings.
+REST responses and broadcasts carry the same snapshot. Ignore older or duplicate
+revisions within a server instance. A restart begins a new revision sequence.
 
 ## Audio streaming
 

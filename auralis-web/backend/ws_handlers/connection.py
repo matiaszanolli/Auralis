@@ -22,7 +22,7 @@ from core.audio_stream_controller import ws_id as _ws_id
 from core.stream_protocol import is_websocket_connected, safe_send_text
 from core.task_cancellation import await_cancelled_task
 from helpers import spawn_background_task
-from schemas import DEFAULT_INTENSITY, DEFAULT_PRESET
+from websocket.outbound.enhancement import settings_snapshot
 from websocket.websocket_protocol import HeartbeatManager
 from websocket.rate_limiter import WebSocketRateLimiter
 
@@ -145,11 +145,7 @@ async def setup_connection(
                 _settings = get_enhancement_settings()
                 await websocket.send_text(json.dumps({
                     "type": "enhancement_settings_changed",
-                    "data": {
-                        "enabled": _settings.get("enabled", True),
-                        "preset": _settings.get("preset", DEFAULT_PRESET),
-                        "intensity": _settings.get("intensity", DEFAULT_INTENSITY),
-                    }
+                    "data": settings_snapshot(_settings),
                 }))
             except Exception:
                 # Best-effort: don't fail the connection (#4368 — was a bare

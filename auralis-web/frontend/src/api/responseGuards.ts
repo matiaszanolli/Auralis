@@ -240,7 +240,11 @@ export function isTrackResponseShape(v: unknown): v is TrackApiResponse {
 export function isEnhancementStatusShape(v: unknown): v is Omit<EnhancementState, 'lastUpdated'> {
   const o = asObject(v);
   if (!o) return false;
-  return typeof o.enabled === 'boolean' && typeof o.preset === 'string' && typeof o.intensity === 'number';
+  const legacy = o.revision === undefined && o.server_instance_id === undefined;
+  const stamped = typeof o.revision === 'number' && Number.isSafeInteger(o.revision) && o.revision >= 0
+    && typeof o.server_instance_id === 'string' && o.server_instance_id.length > 0;
+  return (legacy || stamped) && typeof o.enabled === 'boolean'
+    && typeof o.preset === 'string' && typeof o.intensity === 'number';
 }
 
 /**

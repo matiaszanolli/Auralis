@@ -10,7 +10,7 @@
 
 import { retryTransient } from '@/utils/retryTransient';
 import { isAbortError } from '@/utils/errorGuards';
-import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react';
+import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } from 'react';
 import { useRestAPI } from '@/hooks/api/useRestAPI';
 import { useWebSocketMessages } from '@/hooks/websocket/useWebSocketMessages';
 import { isExternalChange, oncePerMessage } from './enhancementBroadcastReissue';
@@ -48,6 +48,9 @@ function _fetchEnhancementStatusOnce(
   return promise;
 }
 
+// A POST and its echo have distinct object identities. Deduplicate across mounted controls.
+let lastReissue: { server: string; revision: number } | undefined;
+
 /** The broadcast's settings, as `onExternalChange` receives them. */
 export type EnhancementSettingsChange = Partial<Pick<EnhancementState, 'enabled' | 'preset' | 'intensity'>>;
 
@@ -62,10 +65,36 @@ export type EnhancementSettingsChange = Partial<Pick<EnhancementState, 'enabled'
 export function useEnhancementStatusSync(
   setState: Dispatch<SetStateAction<EnhancementState>>,
   onExternalChange?: (change: EnhancementSettingsChange) => void,
-): void {
+) {
   const { get } = useRestAPI();
   const getRef = useRef(get);
   getRef.current = get;
+
+  const accepted = useRef<{ server: string; revision: number }>();
+  const retired = useRef(new Set<string>());
+  const acceptSnapshot = useCallback((value: unknown, source: 'ws' | 'post' | 'get' = 'post') => {
+    if (!isEnhancementStatusShape(value) || value.revision === undefined || !value.server_instance_id) {
+      // Do not let a late unversioned response displace a versioned snapshot.
+      return accepted.current !== undefined;
+    }
+    const { revision, server_instance_id: server } = value;
+    const previous = accepted.current;
+    if (retired.current.has(server)) return true;
+    if (previous && previous.server !== server) {
+      if (source !== 'ws') return true;
+      retired.current.add(previous.server);
+    } else if (previous && revision <= previous.revision) {
+      return true;
+    }
+    accepted.current = { server, revision };
+    if (source !== 'get' && onExternalChange &&
+        (lastReissue?.server !== server || revision > lastReissue.revision)) {
+      lastReissue = { server, revision };
+      onExternalChange(value);
+    }
+    setState({ ...value, lastUpdated: Date.now() });
+    return true;
+  }, [setState, onExternalChange]);
 
   /**
    * Subscribe to real-time enhancement setting changes via WebSocket
@@ -73,6 +102,7 @@ export function useEnhancementStatusSync(
   useWebSocketMessages(
     ['enhancement_settings_changed'],
     (message) => {
+      if (acceptSnapshot(message.data, 'ws')) return;
       const enhancementMsg = message; // narrowed to EnhancementSettingsChangedMessage (#5636)
 
       // An externally-originated change (Settings save) must re-issue the
@@ -121,7 +151,7 @@ export function useEnhancementStatusSync(
           response = await _fetchEnhancementStatusOnce(getRef.current);
         }
 
-        if (response && !cancelled) {
+        if (response && !cancelled && !acceptSnapshot(response, 'get')) {
           setState((prev) =>
             prev.lastUpdated > requestedAt
               ? prev
@@ -143,5 +173,7 @@ export function useEnhancementStatusSync(
 
     fetchInitialState();
     return () => { cancelled = true; };
-  }, []);
+  }, [acceptSnapshot]);
+
+  return acceptSnapshot;
 }

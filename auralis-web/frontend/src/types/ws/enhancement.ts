@@ -26,6 +26,8 @@ export interface EnhancementSettingsChangedMessage extends WebSocketMessage {
     // Derived from the canonical EnhancementPreset, not redeclared (#5610).
     preset: EnhancementPreset;
     intensity: number; // 0.0 - 1.0
+    revision?: number;
+    server_instance_id?: string;
   };
 }
 

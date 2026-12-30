@@ -26,6 +26,7 @@ type ReissueActiveStream = (
 ) => void;
 
 export interface EnhancementCommandDeps {
+  acceptSnapshot: (value: unknown) => boolean;
   setState: Dispatch<SetStateAction<EnhancementState>>;
   setIsLoading: (loading: boolean) => void;
   setError: (error: ApiError | null) => void;
@@ -44,7 +45,7 @@ export interface EnhancementCommands {
 }
 
 export function useEnhancementCommands({
-  setState, setIsLoading, setError, enabledRef, presetRef, intensityRef, reissueRef,
+  acceptSnapshot, setState, setIsLoading, setError, enabledRef, presetRef, intensityRef, reissueRef,
 }: EnhancementCommandDeps): EnhancementCommands {
   const { post } = useRestAPI();
 
@@ -92,8 +93,11 @@ export function useEnhancementCommands({
       const endLocalCommand = beginLocalEnhancementCommand();
       let succeeded = false;
       try {
-        await spec.request();
+        const response = await spec.request();
         succeeded = true;
+        const snapshot = response && typeof response === 'object' && 'settings' in response
+          ? response.settings : undefined;
+        if (acceptSnapshot(snapshot)) return;
         if (spec.isStale?.()) return;
         spec.apply();
       } catch (err) {
@@ -106,7 +110,7 @@ export function useEnhancementCommands({
         endLoading();
       }
     },
-    [beginLoading, endLoading, setError]
+    [acceptSnapshot, beginLoading, endLoading, setError]
   );
 
   const reportInvalid = useCallback(

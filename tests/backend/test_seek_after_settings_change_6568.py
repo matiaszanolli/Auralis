@@ -121,3 +121,21 @@ def test_the_intensity_route_records_a_settings_change(client):
     response = client.post("/api/player/enhancement/intensity", json={"intensity": 0.35})
     assert response.status_code == 200
     assert settings_revision() == before + 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("override", [0.0, 0.8])
+async def test_seek_override_is_connection_local_until_new_settings(override):
+    deps, seeks = _setup({"enabled": True, "preset": "adaptive", "intensity": 1.0})
+    state, a, b = _state(), _ws(), _ws()
+    await _play(a, state, deps, 0.4)
+    await _play(b, state, deps, 0.6)
+    await handle_seek(a, {"type": "seek", "data": {
+        "track_id": 1, "position": 10.0, "intensity": override,
+    }}, state, deps)
+    await state.active_tasks[_ws_id(a)]
+    await _seek(a, state, deps)
+    await _seek(b, state, deps)
+    note_settings_change("adaptive", 0.2)
+    await _seek(a, state, deps)
+    assert [s["intensity"] for s in seeks] == [override, override, 0.6, 0.2]

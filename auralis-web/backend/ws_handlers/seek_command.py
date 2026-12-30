@@ -20,7 +20,7 @@ from schemas.request_bounds import TRACK_ID_ERROR, is_valid_track_id
 from websocket.message_validation import send_error_response
 
 from .context import StreamState, WSDeps
-from .enhancement_params import is_finite_position, resolve_enhancement_params, seek_fallbacks
+from .enhancement_params import is_finite_position, resolve_enhancement_params, seek_fallbacks, settings_revision
 from .playback_commands import _cancel_prior_task
 from .stream_cancel import attach_stream
 
@@ -66,6 +66,7 @@ async def handle_seek(
         deps.get_enhancement_settings() if deps.get_enhancement_settings is not None else None
     )
 
+    revision = settings_revision()
     preset, intensity = resolve_enhancement_params(data, *seek_fallbacks(stream_settings, global_settings))
     if preset is None:
         preset = DEFAULT_PRESET
@@ -74,25 +75,7 @@ async def handle_seek(
 
     logger.info(f"Received seek: track_id={track_id}, position={position}s, preset={preset}")
 
-    # #4704: use the shared helper rather than open-coding the teardown.
-    # This block popped only `active_tasks`, leaving `pause_events` and
-    # `flow_events` pointing at the superseded stream's
-    # objects for the whole cancel-and-await window. Nothing broke today
-    # because both are re-registered below, but a divergent copy of a
-    # lock-ordered teardown is the shape that produced #3828 / #3522 / #4364.
-    # #4364 gave handle_stop the same treatment; seek was the last outlier.
-    #
-    # The helper preserves both invariants this site depended on: pop under
-    # `active_tasks_lock`, then cancel and await OUTSIDE it (#2425/#2430/#3828 —
-    # awaiting under the lock is the original deadlock), and await
-    # unconditionally (#3806 — the prior 100 ms wait_for/shield let the old
-    # task's 200 ms-2 s DSP work outlive the timeout, so it resumed and
-    # interleaved chunks with the new seek task on the same websocket).
-    #
-    # It deliberately does NOT clear `active_stream_settings`: seek reads that
-    # snapshot above to inherit the running stream's preset/intensity (#4742),
-    # and the new task inherits the same connection's settings. Only
-    # handle_stop clears it, because a stop ends the stream outright.
+    # Drain the prior owner before replacing its stream and connection-local settings.
     await _cancel_prior_task(ws_id, state)
 
     await safe_send_text(websocket, {
@@ -109,10 +92,15 @@ async def handle_seek(
     # stream that breaks on chunk 0 and delivers silent zero-length audio.
     # preset/intensity don't have this problem: nothing re-checks them
     # mid-stream, so the per-connection snapshot from #4742 stays correct
-    # and is left unchanged for those two fields.
+    # until a subsequent seek or Settings change replaces it.
     enhancement_enabled = True
     if deps.get_enhancement_settings is not None:
         enhancement_enabled = deps.get_enhancement_settings().get("enabled", True)
+
+    if enhancement_enabled:
+        state.active_stream_settings[ws_id] = {
+            "preset": preset, "intensity": intensity, "enabled": True, "settings_rev": revision,
+        }
 
     await attach_stream(state, ws_id, lambda: deps.stream_from_position(
         websocket,

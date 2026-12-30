@@ -34,6 +34,7 @@ from security.path_security import (
     validate_user_chosen_directory,
 )
 
+from .enhancement_updates import ordered_update
 from .dependencies import with_error_handling
 from .errors import BadRequestError, NotFoundError
 from services.missing_tracks import prune_tracks_under_folder
@@ -89,6 +90,7 @@ async def get_settings(repo: Any = Depends(_get_repo)) -> dict[str, Any]:
 
 
 @with_error_handling("update settings")
+@ordered_update
 async def update_settings(
     updates: SettingsUpdateRequest,
     repo: Any = Depends(_get_repo),
@@ -190,6 +192,7 @@ async def remove_scan_folder(
 
 
 @with_error_handling("reset settings")
+@ordered_update
 async def reset_settings(
     repo: Any = Depends(_get_repo),
     deps: _SettingsDeps = Depends(_get_deps),

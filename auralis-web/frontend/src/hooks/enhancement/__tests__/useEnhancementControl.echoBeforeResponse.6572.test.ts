@@ -81,4 +81,37 @@ describe('enhancement echo that arrives before the POST response (#6572)', () =>
     expect(reissue).toHaveBeenCalledTimes(1);
     expect(reissue).toHaveBeenCalledWith('play_normal');
   });
+  it('ignores stale frames before reissue and accepts a restarted server', async () => {
+    const { reissue, deliver } = setup(vi.fn());
+    const { result } = renderHook(() => useEnhancementControl());
+    await act(async () => {});
+    const frame = (server: string, revision: number, intensity: number) => ({
+      type: 'enhancement_settings_changed',
+      data: { enabled: true, preset: 'adaptive', intensity, revision, server_instance_id: server },
+    });
+    act(() => deliver(frame('first', 9, 0.6)));
+    act(() => deliver(frame('first', 7, 0.2)));
+    expect(result.current.state.intensity).toBe(0.6);
+    expect(reissue).toHaveBeenCalledTimes(1);
+    act(() => deliver(frame('second', 0, 0.4)));
+    act(() => deliver(frame('first', 10, 0.1)));
+    expect(result.current.state.intensity).toBe(0.4);
+    expect(reissue).toHaveBeenCalledTimes(2);
+  });
+
+  it('applies a versioned echo once and ignores the POST after a newer change', async () => {
+    let resolve!: (value: unknown) => void;
+    const { reissue, deliver } = setup(vi.fn(() => new Promise(done => { resolve = done; })));
+    const { result } = renderHook(() => useEnhancementControl());
+    await act(async () => {});
+    let pending!: Promise<void>;
+    act(() => { pending = result.current.toggleEnabled(); });
+    const settings = { ...disabledBroadcast().data, revision: 1, server_instance_id: 'echo' };
+    act(() => deliver({ type: 'enhancement_settings_changed', data: settings }));
+    act(() => deliver({ type: 'enhancement_settings_changed', data: { ...settings, revision: 2, enabled: true } }));
+    await act(async () => { resolve({ settings }); await pending; });
+    expect(result.current.state.enabled).toBe(true);
+    expect(reissue).toHaveBeenCalledTimes(2);
+    expect(reissue).toHaveBeenLastCalledWith('play_enhanced', { preset: 'adaptive', intensity: 0.8 });
+  });
 });

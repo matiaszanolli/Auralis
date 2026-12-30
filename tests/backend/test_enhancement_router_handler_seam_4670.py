@@ -46,7 +46,8 @@ async def test_get_enhancement_status_callable_with_a_bare_settings_dict():
 
     result = await get_enhancement_status(enhancement_settings=settings)
 
-    assert result is settings
+    assert {key: result[key] for key in settings} == settings
+    assert result["revision"] >= 0 and result["server_instance_id"]
 
 
 async def test_toggle_enhancement_callable_with_bare_stubs():
@@ -62,7 +63,8 @@ async def test_toggle_enhancement_callable_with_bare_stubs():
     # The runtime settings dict is shared by reference and mutated in place
     # (#4409) -- the extraction must not have turned it into a copy.
     assert settings["enabled"] is True
-    assert result["settings"] is settings
+    assert result["settings"] == cm.broadcast.await_args[0][0]["data"]
+    assert result["settings"] is not settings
     cm.broadcast.assert_awaited_once()
     assert cm.broadcast.await_args[0][0]["type"] == "enhancement_settings_changed"
 
@@ -106,5 +108,6 @@ async def test_set_enhancement_intensity_callable_with_bare_stubs():
     )
 
     assert settings["intensity"] == 0.25
-    assert result["settings"] is settings
+    assert result["settings"] == cm.broadcast.await_args[0][0]["data"]
+    assert result["settings"] is not settings
     assert cm.broadcast.await_args[0][0]["data"]["intensity"] == 0.25

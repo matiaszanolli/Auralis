@@ -23,6 +23,8 @@ export interface EnhancementState {
   intensity: number;
 
   /** Last update timestamp */
+  revision?: number;
+  server_instance_id?: string;
   lastUpdated: number;
 }
 

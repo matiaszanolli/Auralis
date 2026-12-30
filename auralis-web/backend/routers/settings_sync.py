@@ -11,6 +11,7 @@ from typing import Any
 
 from helpers import seed_enhancement_settings
 
+from websocket.outbound.enhancement import settings_snapshot
 from websocket.outbound_messages import broadcast_typed
 from ws_handlers.enhancement_params import note_settings_change
 
@@ -49,17 +50,14 @@ async def _sync_enhancement_settings(deps: _SettingsDeps, settings: Any) -> None
     seed_enhancement_settings(live_settings, settings)
     # A stream that already finished delivering is not re-issued on this change (#6568).
     note_settings_change(live_settings["preset"], live_settings["intensity"])
+    snapshot = settings_snapshot(live_settings, publish=True)
     if deps.connection_manager is None:
         return
     try:
         await broadcast_typed(
             deps.connection_manager,
             "enhancement_settings_changed",
-            {
-                "enabled": live_settings["enabled"],
-                "preset": live_settings["preset"],
-                "intensity": live_settings["intensity"],
-            },
+            snapshot,
         )
     except Exception as exc:
         logger.warning(f"Failed to broadcast enhancement_settings_changed: {exc}")

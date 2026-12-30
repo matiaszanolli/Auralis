@@ -50,6 +50,8 @@ class EnhancementSettings(BaseModel):
     # EnhancementIntensity carries the canonical ge=0.0/le=1.0 bound (#4600),
     # which also rejects NaN and ±inf for free.
     intensity: EnhancementIntensity
+    revision: int = 0
+    server_instance_id: str = ""
 
 
 class EnhancementSettingsResponse(BaseModel):

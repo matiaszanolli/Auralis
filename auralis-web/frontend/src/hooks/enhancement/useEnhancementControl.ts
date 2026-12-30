@@ -153,10 +153,10 @@ export function useEnhancementControl(): EnhancementControlActions {
     }
   }, [reissueRef, enabledRef, presetRef, intensityRef]);
 
-  useEnhancementStatusSync(setState, handleExternalChange);
+  const acceptSnapshot = useEnhancementStatusSync(setState, handleExternalChange);
 
   const { toggleEnabled, setEnabled, setPreset, setIntensity } = useEnhancementCommands({
-    setState, setIsLoading, setError, enabledRef, presetRef, intensityRef, reissueRef,
+    acceptSnapshot, setState, setIsLoading, setError, enabledRef, presetRef, intensityRef, reissueRef,
   });
 
   /**

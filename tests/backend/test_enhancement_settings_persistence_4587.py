@@ -24,7 +24,9 @@ still drives every "the value moved" branch, which is what these regressions
 guard. Retired presets ('warm', ...) appear only as rejected input.
 """
 
+import asyncio
 import json
+import threading
 import sys
 from pathlib import Path
 from unittest.mock import AsyncMock, Mock
@@ -243,8 +245,8 @@ class _FakeRepositoryFactory:
         self.settings.update_settings = Mock()
 
 
-def _build_enhancement_client(enhancement_settings: dict, repos=None) -> TestClient:
-    connection_manager = Mock()
+def _build_enhancement_client(enhancement_settings: dict, repos=None, manager=None) -> TestClient:
+    connection_manager = manager or Mock()
     connection_manager.broadcast = AsyncMock()
     router = create_enhancement_router(
         get_enhancement_settings=lambda: enhancement_settings,
@@ -377,3 +379,44 @@ class TestRoundTrip:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("endpoint,field,column,first,last", [
+    ("intensity", "intensity", "enhancement_intensity", 0.2, 0.8),
+    ("toggle", "enabled", "auto_enhance", False, True),
+])
+async def test_serialized_saves_and_versioned_publication(endpoint, field, column, first, last):
+    from httpx import ASGITransport, AsyncClient
+
+    started, release = threading.Event(), threading.Event()
+    writes = []
+
+    def persist(payload):
+        if payload[column] == first:
+            started.set()
+            assert release.wait(5)
+        writes.append(payload[column])
+
+    settings = {"enabled": True, "intensity": 1.0, "preset": "adaptive"}
+    manager, repos = Mock(), _FakeRepositoryFactory()
+    repos.settings.update_settings.side_effect = persist
+    app = _build_enhancement_client(settings, repos, manager).app
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        url = f"/api/player/enhancement/{endpoint}"
+        earlier = asyncio.create_task(client.post(url, json={field: first}))
+        assert await asyncio.to_thread(started.wait, 3)
+        later = asyncio.create_task(client.post(url, json={field: last}))
+        try:
+            await asyncio.sleep(0.05)
+            assert not later.done()
+        finally:
+            release.set()
+        responses = await asyncio.gather(earlier, later)
+        status = (await client.get("/api/player/enhancement/status")).json()
+    events = [call.args[0]["data"] for call in manager.broadcast.await_args_list]
+    assert [response.json()["settings"] for response in responses] == events
+    assert events[0]["revision"] < events[1]["revision"]
+    assert [event[field] for event in events] == writes == [first, last]
+    assert status == events[-1]
+    assert settings[field] == last

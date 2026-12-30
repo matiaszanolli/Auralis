@@ -8,10 +8,12 @@ Enhancement toggle / preset / intensity / status handlers (split from enhancemen
 import logging
 from fastapi import Depends
 from typing import Any
+from websocket.outbound.enhancement import settings_snapshot
 from websocket.outbound_messages import broadcast_typed
 from ws_handlers.enhancement_params import note_settings_change
 import asyncio
 
+from .enhancement_updates import ordered_update
 from .dependencies import with_error_handling
 from .enhancement_deps import _get_connection_manager, _get_enhancement_settings, _get_repository_factory
 from .enhancement_models import SetIntensityRequest, SetPresetRequest, ToggleEnhancementRequest
@@ -39,6 +41,7 @@ async def _persist_enhancement_setting(repos: Any, fields: dict[str, Any]) -> No
 
 
 @with_error_handling("toggle enhancement")
+@ordered_update
 async def toggle_enhancement(
     body: ToggleEnhancementRequest,
     enhancement_settings: dict[str, Any] = Depends(_get_enhancement_settings),
@@ -60,35 +63,17 @@ async def toggle_enhancement(
     Raises:
         HTTPException: If toggling fails
     """
-    old_enabled = enhancement_settings.get("enabled")
     enabled = body.enabled
-    enhancement_settings["enabled"] = enabled
-
-    # #4587: persist so an Enhancement Panel change survives a backend
-    # restart — this endpoint previously only mutated the runtime dict, so
-    # the next startup's seed_enhancement_settings() silently reverted it.
-    if repos is not None and old_enabled != enabled:
+    if repos is not None and enhancement_settings.get("enabled") != enabled:
         await _persist_enhancement_setting(repos, {"auto_enhance": enabled})
-
-    # Broadcast to all clients
-    await broadcast_typed(
-        connection_manager,
-        "enhancement_settings_changed",
-        {
-            "enabled": enabled,
-            "preset": enhancement_settings["preset"],
-            "intensity": enhancement_settings["intensity"],
-        },
-    )
-
-    logger.info(f"Enhancement {'enabled' if enabled else 'disabled'}")
-    return {
-        "message": f"Enhancement {'enabled' if enabled else 'disabled'}",
-        "settings": enhancement_settings
-    }
+    enhancement_settings["enabled"] = enabled
+    snapshot = settings_snapshot(enhancement_settings, publish=True)
+    await broadcast_typed(connection_manager, "enhancement_settings_changed", snapshot)
+    return {"message": f"Enhancement {'enabled' if enabled else 'disabled'}", "settings": snapshot}
 
 
 @with_error_handling("change preset")
+@ordered_update
 async def set_enhancement_preset(
     body: SetPresetRequest,
     enhancement_settings: dict[str, Any] = Depends(_get_enhancement_settings),
@@ -107,39 +92,18 @@ async def set_enhancement_preset(
     Raises:
         HTTPException: If preset is invalid or change fails
     """
-    preset = body.preset  # already validated and lowercased by SetPresetRequest
-    old_preset = enhancement_settings.get("preset")
-    enhancement_settings["preset"] = preset
-    note_settings_change(preset, enhancement_settings.get("intensity"))  # reaches later seeks (#6568)
-
-    # NOTE: We keep the old preset cached for instant toggling back
-    # Proactive buffering will handle caching the new preset in background
-    # This prevents the 2-5s delay when switching presets
-    logger.info(f"⚡ Preset switched instantly: {old_preset} → {preset} (cache preserved)")
-
-    # #4587: persist so this survives a backend restart — see toggle_enhancement.
-    if repos is not None and old_preset != preset:
+    preset = body.preset
+    if repos is not None and enhancement_settings.get("preset") != preset:
         await _persist_enhancement_setting(repos, {"default_preset": preset})
-
-    # Broadcast to all clients
-    await broadcast_typed(
-        connection_manager,
-        "enhancement_settings_changed",
-        {
-            "preset": preset,
-            "enabled": enhancement_settings["enabled"],
-            "intensity": enhancement_settings["intensity"],
-        },
-    )
-
-    logger.info(f"Enhancement preset changed to: {preset}")
-    return {
-        "message": f"Preset changed to {preset}",
-        "settings": enhancement_settings
-    }
+    enhancement_settings["preset"] = preset
+    note_settings_change(enhancement_settings["preset"], enhancement_settings["intensity"])
+    snapshot = settings_snapshot(enhancement_settings, publish=True)
+    await broadcast_typed(connection_manager, "enhancement_settings_changed", snapshot)
+    return {"message": f"Preset changed to {preset}", "settings": snapshot}
 
 
 @with_error_handling("set intensity")
+@ordered_update
 async def set_enhancement_intensity(
     body: SetIntensityRequest,
     enhancement_settings: dict[str, Any] = Depends(_get_enhancement_settings),
@@ -159,31 +123,14 @@ async def set_enhancement_intensity(
     Raises:
         HTTPException: If intensity change fails
     """
-    intensity = body.intensity  # validated by SetIntensityRequest (finite, 0.0-1.0): never clamp NaN here (#4600)
-    old_intensity = enhancement_settings.get("intensity")
-    enhancement_settings["intensity"] = intensity
-    note_settings_change(enhancement_settings.get("preset"), intensity)  # reaches later seeks (#6568)
-
-    # #4587: persist so this survives a backend restart — see toggle_enhancement.
-    if repos is not None and old_intensity != intensity:
+    intensity = body.intensity
+    if repos is not None and enhancement_settings.get("intensity") != intensity:
         await _persist_enhancement_setting(repos, {"enhancement_intensity": intensity})
-
-    # Broadcast to all clients
-    await broadcast_typed(
-        connection_manager,
-        "enhancement_settings_changed",
-        {
-            "intensity": intensity,
-            "enabled": enhancement_settings["enabled"],
-            "preset": enhancement_settings["preset"],
-        },
-    )
-
-    logger.info(f"Enhancement intensity changed to: {intensity}")
-    return {
-        "message": f"Intensity set to {intensity}",
-        "settings": enhancement_settings
-    }
+    enhancement_settings["intensity"] = intensity
+    note_settings_change(enhancement_settings["preset"], enhancement_settings["intensity"])
+    snapshot = settings_snapshot(enhancement_settings, publish=True)
+    await broadcast_typed(connection_manager, "enhancement_settings_changed", snapshot)
+    return {"message": f"Intensity set to {intensity}", "settings": snapshot}
 
 
 @with_error_handling("get enhancement status")
@@ -196,4 +143,4 @@ async def get_enhancement_status(
     Returns:
         dict: Current enhancement settings (enabled, preset, intensity)
     """
-    return enhancement_settings
+    return dict(settings_snapshot(enhancement_settings))
