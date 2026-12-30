@@ -1,12 +1,5 @@
 """
-The missing-reference fallback must not poison the processor pool (#5058)
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-`execute_job`'s fallback switched the pooled processor's config to
-"adaptive" and never switched it back. HybridProcessor keeps its config by
-reference, so the processor went back into ProcessorPool under the
-reference/hybrid key with an adaptive config, and the next job WITH a
-reference silently ran adaptive.
+Missing references must fail without poisoning the processor pool.
 
 Also pinned: the router rejects a hybrid job without a reference (as it
 already did for reference mode), and the upload endpoint, which takes no
@@ -31,6 +24,7 @@ from fastapi import HTTPException, UploadFile
 sys.path.insert(0, str(Path(__file__).parent.parent.parent / "auralis-web" / "backend"))
 
 from core.job_config import create_processor_config
+from core.job_error_mapping import MissingReferenceError, _safe_error_message
 from core.job_execution import execute_job
 from core.job_models import ProcessingJob
 from core.processor_pool import ProcessorPool
@@ -73,8 +67,10 @@ async def _run(pool: ProcessorPool, tmp_path: Path, name: str, reference: str | 
     audio = np.zeros((SAMPLE_RATE, 2), dtype=np.float32)
     config = create_processor_config(job, SAMPLE_RATE)
     processor = await pool.get_or_create(job.mode, config)
-    await execute_job(_engine(), job, audio, SAMPLE_RATE, processor)
-    await pool.cleanup(job.job_id, job.mode, config, processor, poisoned=False)
+    try:
+        await execute_job(_engine(), job, audio, SAMPLE_RATE, processor)
+    finally:
+        await pool.cleanup(job.job_id, job.mode, config, processor, poisoned=False)
     return cast(_SpyProcessor, processor)
 
 
@@ -89,13 +85,12 @@ class TestFallbackDoesNotPoisonThePool:
 
         pool = ProcessorPool(create_processor=create)
 
-        first = await _run(pool, tmp_path, "no-ref", reference=None)
+        with pytest.raises(MissingReferenceError) as error:
+            await _run(pool, tmp_path, "missing", reference=str(tmp_path / "gone.wav"))
+        assert "reference audio file is missing" in _safe_error_message(error.value)
         second = await _run(pool, tmp_path, "with-ref", reference=str(reference))
-
-        assert second is first, "the second job should reuse the pooled processor"
-        # The fallback ran adaptive; the next job ran hybrid with its reference.
-        assert first.calls == [("adaptive", False), ("hybrid", True)]
-        assert first.config.is_hybrid_mode()
+        assert second.calls == [("hybrid", True)]
+        assert second.config.is_hybrid_mode()
 
 
 class TestSubmitTimeRejection:
