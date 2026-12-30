@@ -65,3 +65,15 @@ def test_digital_silence_is_not_rated_fair():
     # 40.7 ('Fair') while the NaN crest factor took the top band.
     assert scores.overall_score < 40.0
     assert scores.dynamic_range_score == 0.0
+
+
+@pytest.mark.parametrize("shape", [(0,), (0, 2)])
+def test_empty_input_has_the_same_metric_contract_as_music(shape):
+    analyzer = DynamicRangeAnalyzer(SR)
+    empty = analyzer.analyze_dynamic_range(np.empty(shape))
+    assert len(empty) == 12
+    assert empty.keys() == analyzer.analyze_dynamic_range(_music_like(1)).keys()
+    assert empty["peak_level_dbfs"] == empty["rms_level_dbfs"] == -np.inf
+    assert empty["crest_factor_db"] == empty["peak_to_loudness_ratio"] == 0
+    assert empty["envelope_stats"]["envelope_smoothness"] == 1
+    assert empty["compression_ratio"] == 1

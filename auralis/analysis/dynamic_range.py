@@ -97,23 +97,6 @@ class DynamicRangeAnalyzer(DynamicsMetricsMixin, DRValueMixin, DynamicRangeSumma
             'loudness_war_indicator': self._assess_loudness_war(crest_factor, dr_value)
         }
 
-    def _empty_result(self) -> dict[str, Any]:
-        """Neutral result for input with no samples (nothing to measure)."""
-        return {
-            'peak_level_dbfs': float(-np.inf),
-            'rms_level_dbfs': float(-np.inf),
-            'crest_factor_db': 0.0,
-            'dr_value': 0.0,
-            'peak_to_loudness_ratio': 0.0,
-            'rms_variation': self._analyze_rms_variation(np.zeros(0)),
-            'peak_distribution': self._analyze_peak_distribution(np.zeros(0)),
-            'compression_ratio': 1.0,
-            'estimated_attack_time_ms': 10.0,
-            'envelope_stats': {},
-            'dynamic_range_category': self._categorize_dynamic_range(0.0),
-            'loudness_war_indicator': self._assess_loudness_war(0.0, 0.0),
-        }
-
     def _calculate_peak_level(self, audio: np.ndarray) -> float:
         """Calculate peak level in dBFS"""
         if audio.size == 0:

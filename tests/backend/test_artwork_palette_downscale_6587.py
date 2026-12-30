@@ -30,7 +30,7 @@ def _checkerboard(size: int, mode: str):
 
 def _mean(image) -> float:
     lum = image.convert("L")
-    return sum(lum.getdata()) / (lum.width * lum.height)
+    return sum(lum.get_flattened_data()) / (lum.width * lum.height)
 
 
 def _png(image) -> bytes:
