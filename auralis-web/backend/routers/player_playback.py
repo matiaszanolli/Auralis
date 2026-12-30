@@ -107,10 +107,9 @@ async def load_track(
         'filepath': track.filepath,  # Security: Use validated path from database
         'id': track.id,
     }
-    # Offload — add_to_queue() may synchronously load the file (SoundFile
-    # open, 50-500ms) when the player has nothing loaded yet, e.g. the
-    # very first track played this session (fixes #3815 / BE-PF-1).
-    await asyncio.to_thread(audio_player.add_to_queue, track_info)
+    # Load once — do not also call add_to_queue(), which loads the track again
+    # when nothing is already loaded (double decode, double record_play) and
+    # appends to the queue as a side effect (#6826).
     success = await asyncio.to_thread(
         audio_player.load_track_from_library, request.track_id
     )
