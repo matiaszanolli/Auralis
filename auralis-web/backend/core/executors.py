@@ -115,6 +115,13 @@ JOB_POOL_SIZE: int = get_int_env("AURALIS_JOB_POOL_WORKERS", 2)
 # than a couple of workers could only ever serve threads a stuck call abandoned.
 TRANSPORT_POOL_SIZE: int = get_int_env("AURALIS_TRANSPORT_POOL_WORKERS", 2)
 
+# Stream init / Tier-3 fingerprint analysis (#6824). Processor construction for
+# a new stream runs whole-track analysis when no fingerprint is cached; that can
+# take seconds and the thread outlives a cancelled await. A small dedicated pool
+# caps abandoned inits so they cannot occupy the DB-sized IO pool and starve
+# repository calls, track lookups and other to_thread work.
+STREAM_INIT_POOL_SIZE: int = get_int_env("AURALIS_STREAM_INIT_POOL_WORKERS", 4)
+
 
 @dataclass
 class _Pool:
@@ -167,7 +174,8 @@ _STREAM = _Pool("streaming", "auralis-stream", _stream_pool_size)
 _IO = _Pool("IO", "auralis-io", lambda: IO_POOL_SIZE)
 _JOB = _Pool("job", "auralis-job", lambda: JOB_POOL_SIZE)
 _TRANSPORT = _Pool("transport", "auralis-transport", lambda: TRANSPORT_POOL_SIZE)
-_POOLS: tuple[_Pool, ...] = (_STREAM, _IO, _JOB, _TRANSPORT)
+_STREAM_INIT = _Pool("stream-init", "auralis-stream-init", lambda: STREAM_INIT_POOL_SIZE)
+_POOLS: tuple[_Pool, ...] = (_STREAM, _IO, _JOB, _TRANSPORT, _STREAM_INIT)
 _lock = threading.Lock()
 
 
@@ -202,6 +210,11 @@ def get_transport_executor() -> ThreadPoolExecutor | None:
     return _TRANSPORT.executor
 
 
+def get_stream_init_executor() -> ThreadPoolExecutor | None:
+    """The stream-init pool, or None if `install_executors()` has not run."""
+    return _STREAM_INIT.executor
+
+
 async def run_in_stream_executor(func: Callable[..., T], /, *args: Any, **kwargs: Any) -> T:
     """`asyncio.to_thread`, but on the dedicated streaming pool (#5086).
 
@@ -219,6 +232,16 @@ async def run_in_job_executor(func: Callable[..., T], /, *args: Any, **kwargs: A
 async def run_in_transport_executor(func: Callable[..., T], /, *args: Any, **kwargs: Any) -> T:
     """`asyncio.to_thread` on the transport pool (#6093); same fallback."""
     return await _TRANSPORT.run(func, *args, **kwargs)
+
+
+async def run_in_stream_init_executor(func: Callable[..., T], /, *args: Any, **kwargs: Any) -> T:
+    """`asyncio.to_thread` on the dedicated stream-init pool (#6824).
+
+    Processor construction (whole-track Tier-3 analysis when a fingerprint is
+    missing) runs here instead of the DB-sized IO pool, so abandoned stream
+    inits cannot starve repository calls and track lookups.
+    """
+    return await _STREAM_INIT.run(func, *args, **kwargs)
 
 
 def install_executors() -> tuple[ThreadPoolExecutor, ThreadPoolExecutor]:

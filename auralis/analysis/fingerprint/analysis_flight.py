@@ -79,6 +79,12 @@ def analysis_turn(
     """
     while True:
         with analysis_budget.reserve(span_minutes, interactive=interactive, should_stop=should_stop):
+            # Re-check cancel after admission (#6824): an abandoned stream init
+            # must not decode or analyse after the gate admits it. The gate
+            # only checks should_stop while waiting; once admitted the analysis
+            # body runs to completion.
+            if should_stop is not None and should_stop():
+                raise AnalysisCancelled("stream abandoned after budget admission")
             existing = reuse() if reuse is not None else None
             flight = analysis_flights.claim(key) if existing is None and key is not None else None
             if existing is not None or flight is None or flight.leader:

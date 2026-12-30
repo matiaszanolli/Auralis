@@ -30,6 +30,7 @@ from .stream_gates import stream_chunk_cancel_events
 from .stream_permit import acquire_stream_permit, report_stream_failure
 from .stream_track_resolution import resolve_and_validate_track
 from cache import streamlined_cache_manager
+from core.executors import run_in_stream_init_executor
 
 if TYPE_CHECKING:
     from .chunked_processor import ChunkedAudioProcessor
@@ -112,7 +113,7 @@ async def run_enhanced_stream(
 
         try:
             stream.processor = await asyncio.wait_for(
-                asyncio.to_thread(
+                run_in_stream_init_executor(
                     init_handoff.build,
                     controller.chunked_processor_class,
                     track_id=track_id,
