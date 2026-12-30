@@ -95,7 +95,7 @@ def _blocking_fs_calls_in_coroutines(path: Path) -> list[str]:
 
 
 _SCANNED = sorted(
-    p for d in ("routers", "services", "core", "config") for p in (_BACKEND / d).rglob("*.py")
+    p for d in ("routers", "services", "core", "config", "analysis") for p in (_BACKEND / d).rglob("*.py")
 )
 
 
