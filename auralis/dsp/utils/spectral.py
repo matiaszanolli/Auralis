@@ -58,6 +58,10 @@ def spectral_centroid(audio: np.ndarray, sample_rate: int) -> float:
     The spectral centroid indicates where the "center of mass" of the spectrum
     is located. Higher values indicate brighter sounds.
 
+    The centroid is averaged over frames spread across the whole track
+    (#6365 — was: one 4096-sample frame at the 25% mark, which made it a
+    near-constant feature for tracks of the same length).
+
     Args:
         audio: Input audio signal
         sample_rate: Sample rate in Hz. Required (#4622) — used to convert
@@ -69,35 +73,34 @@ def spectral_centroid(audio: np.ndarray, sample_rate: int) -> float:
     """
     audio = to_mono(audio)
 
-    # Use a window to focus on the middle part of the signal
-    if len(audio) > DEFAULT_FFT_SIZE:
-        start = len(audio) // 4
-        end = 3 * len(audio) // 4
-        audio_segment = audio[start:end]
-        # Use a power-of-2 size for FFT efficiency
-        fft_size = min(DEFAULT_FFT_SIZE, len(audio_segment))
-        audio_segment = audio_segment[:fft_size]
+    N_FRAMES = 16  # matches FeatureExtractor.SPECTRAL_FRAMES (#6142 pattern)
+
+    if len(audio) <= DEFAULT_FFT_SIZE:
+        frames = [audio]
     else:
-        audio_segment = audio
+        # Spread frames evenly across the track (#6142 pattern)
+        step = (len(audio) - DEFAULT_FFT_SIZE) / (N_FRAMES - 1)
+        last = len(audio) - DEFAULT_FFT_SIZE
+        offsets = [min(int(round(i * step)), last) for i in range(N_FRAMES)]
+        frames = [audio[off:off + DEFAULT_FFT_SIZE] for off in offsets]
 
-    # Apply window to reduce spectral leakage
-    window = hann(len(audio_segment))
-    windowed_audio = audio_segment * window
+    # Compute per-frame centroids, then take the median — robust to brief
+    # noisy/silent heads that would skew a mean (#6365).
+    centroids = []
+    for audio_segment in frames:
+        window = hann(len(audio_segment))
+        windowed_audio = audio_segment * window
+        fft = np.fft.rfft(windowed_audio)
+        magnitude = np.abs(fft)
+        freqs = np.linspace(0, sample_rate // 2, len(magnitude))
+        magnitude_sum = np.sum(magnitude)
+        if magnitude_sum > 1e-10:
+            centroids.append(np.sum(freqs * magnitude) / magnitude_sum)
 
-    # Compute magnitude spectrum
-    fft = np.fft.rfft(windowed_audio)
-    magnitude = np.abs(fft)
+    if centroids:
+        return float(np.median(centroids))
 
-    # Frequency bins
-    freqs = np.linspace(0, sample_rate // 2, len(magnitude))
-
-    # Calculate centroid
-    if np.sum(magnitude) > 1e-10:
-        centroid = np.sum(freqs * magnitude) / np.sum(magnitude)
-    else:
-        centroid = sample_rate // 4  # Default to quarter of sample rate
-
-    return float(centroid)
+    return float(sample_rate // 4)  # Default to quarter of sample rate
 
 
 def spectral_rolloff(audio: np.ndarray,
@@ -280,7 +283,8 @@ def _tempo_estimate_python(audio: np.ndarray, sample_rate: int) -> float:
         beat_interval = avg_interval * time_per_hop
         if beat_interval > 0:
             bpm = 60.0 / beat_interval
-            # Constrain to reasonable range
-            return float(np.clip(bpm, 60, 200))
+            # Constrain to reasonable range — 240 covers DnB/hardcore without
+            # saturating every fast track at the old 200 BPM cap (#6365).
+            return float(np.clip(bpm, 60, 240))
 
     return 120.0  # Default tempo

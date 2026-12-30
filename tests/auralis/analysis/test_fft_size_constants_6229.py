@@ -30,7 +30,7 @@ from auralis.analysis.spectrum_analyzer import SpectrumSettings
 # accidental drift (constants refactor, window change) fails loudly.
 GOLDEN = {
     "rms": 0.19790193438529968,
-    "spectral_centroid": 9561.338354300538,
+    "spectral_centroid": 9659.417402296544,
     "spectral_bandwidth": 6978.863206657909,
     "spectral_flatness": 0.8782261229514094,
     "spectral_contrast": [0.8386013647541404, 25.90923017989843, 2.1065120786428446,

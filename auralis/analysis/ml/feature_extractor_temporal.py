@@ -43,7 +43,13 @@ class TemporalFeaturesMixin:
         return 1.0 - min(tempo_std / (tempo_mean + 1e-10), 1.0)
 
     def _onset_rate(self, audio: np.ndarray) -> float:
-        """Estimate onset rate"""
+        """Estimate onset rate.
+
+        Flux is normalised per bin so the threshold is comparable across
+        sample rates and FFT sizes (#6365). Previously ``np.sum`` over ~1024
+        bins was compared to ``np.mean(spectrum)`` (a per-bin value), so the
+        summed flux was ~1024x the threshold and every frame fired as an onset.
+        """
         # Window/hop anchored in time, not bare sample counts, so onset
         # detection resolution doesn't silently drift with sample rate
         # (#4308) — 1024/512 samples at 44.1kHz.
@@ -57,7 +63,8 @@ class TemporalFeaturesMixin:
             spectrum = np.abs(np.fft.fft(chunk))
 
             if prev_spectrum is not None:
-                flux = np.sum(np.maximum(spectrum - prev_spectrum, 0))
+                # Mean positive flux per bin, comparable to the per-bin threshold.
+                flux = np.mean(np.maximum(spectrum - prev_spectrum, 0))
                 if flux > np.mean(spectrum) * 0.1:
                     onsets += 1
 
