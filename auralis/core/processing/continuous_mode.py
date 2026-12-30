@@ -141,7 +141,8 @@ class ContinuousMode(ContinuousStagesMixin):
 
         # Step 1: Extract 25D fingerprint
         fingerprint = fingerprint_preloaded(
-            self.fingerprint_analyzer, processed_audio, self.config.internal_sample_rate
+            self.fingerprint_analyzer, processed_audio, self.config.internal_sample_rate,
+            interactive=True,  # whole-file job the user is waiting to hear (#6364)
         )
         self.last_fingerprint = fingerprint
 

@@ -106,3 +106,76 @@ def test_continuous_mode_hands_the_analyzer_a_window_not_the_whole_job():
     assert mode._resolve_parameters(audio.copy(), None) is None
     (shape, _), = analyzer.calls
     assert max(shape) < audio.shape[0] / 4  # samples, whichever layout
+
+
+def test_whole_track_branch_reserves_from_analysis_budget():
+    """The whole-track path calls analysis_budget.reserve with the track's minutes (#6364)."""
+    import unittest.mock as mock
+
+    from auralis.analysis.fingerprint.analysis_budget import analysis_budget
+    from auralis.analysis.fingerprint.preloaded_fingerprint import fingerprint_preloaded
+
+    class RecordingAnalyzer:
+        def analyze(self, audio, sr):
+            return {"lufs": -14.0, "crest_db": 12.0}
+
+    analyzer = RecordingAnalyzer()
+    audio = _tone(30)  # 30 seconds = 0.5 minutes
+
+    with mock.patch.object(analysis_budget, 'reserve') as mock_reserve:
+        fingerprint_preloaded(analyzer, audio, SR)
+
+    mock_reserve.assert_called_once()
+    args, kwargs = mock_reserve.call_args
+    assert args[0] == pytest.approx(0.5)
+    assert kwargs['interactive'] is False
+
+
+def test_interactive_fingerprint_preloaded_passes_interactive_flag():
+    """interactive=True is forwarded to analysis_budget.reserve (#6364)."""
+    import unittest.mock as mock
+
+    from auralis.analysis.fingerprint.analysis_budget import analysis_budget
+    from auralis.analysis.fingerprint.preloaded_fingerprint import fingerprint_preloaded
+
+    class RecordingAnalyzer:
+        def analyze(self, audio, sr):
+            return {"lufs": -14.0, "crest_db": 12.0}
+
+    analyzer = RecordingAnalyzer()
+    audio = _tone(30)
+
+    with mock.patch.object(analysis_budget, 'reserve') as mock_reserve:
+        fingerprint_preloaded(analyzer, audio, SR, interactive=True)
+
+    mock_reserve.assert_called_once()
+    args, kwargs = mock_reserve.call_args
+    assert kwargs['interactive'] is True
+
+
+def test_should_stop_cancels_reservation():
+    """should_stop fires while waiting at the gate -> AnalysisCancelled (#6364)."""
+    import unittest.mock as mock
+
+    from auralis.analysis.fingerprint.analysis_budget import (
+        analysis_budget,
+        AnalysisCancelled,
+    )
+    from auralis.analysis.fingerprint.preloaded_fingerprint import fingerprint_preloaded
+
+    class RecordingAnalyzer:
+        def analyze(self, audio, sr):
+            return {"lufs": -14.0, "crest_db": 12.0}
+
+    analyzer = RecordingAnalyzer()
+    audio = _tone(30)
+
+    with mock.patch.object(analysis_budget, 'reserve') as mock_reserve:
+        mock_reserve.side_effect = AnalysisCancelled("stopped")
+        with pytest.raises(AnalysisCancelled):
+            fingerprint_preloaded(analyzer, audio, SR, should_stop=lambda: True)
+
+    mock_reserve.assert_called_once()
+    args, kwargs = mock_reserve.call_args
+    assert args[0] == pytest.approx(0.5)
+    assert kwargs['should_stop'] is not None
