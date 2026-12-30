@@ -91,7 +91,7 @@ class TestSetQueueStatusMapping:
         with patch.dict('main.globals_dict', globals_patch):
             response = client.post(
                 "/api/player/queue",
-                json={"tracks": [1, 2, 3], "start_index": 0},
+                json={"track_ids": [1, 2, 3], "start_index": 0},
             )
 
         assert response.status_code == 503, (
@@ -115,7 +115,7 @@ class TestSetQueueStatusMapping:
         }):
             response = client.post(
                 "/api/player/queue",
-                json={"tracks": [999999], "start_index": 0},
+                json={"track_ids": [999999], "start_index": 0},
             )
 
         assert response.status_code == 400

@@ -59,9 +59,9 @@ from schemas import MAX_TRACK_ID_LIST  # noqa: E402
 @pytest.mark.parametrize(
     "model,payload,field",
     [
-        (SetQueueRequest, {"tracks": [1], "start_index": -1}, "start_index"),
-        (SetQueueRequest, {"tracks": [0]}, "tracks"),
-        (SetQueueRequest, {"tracks": [-1]}, "tracks"),
+        (SetQueueRequest, {"track_ids": [1], "start_index": -1}, "start_index"),
+        (SetQueueRequest, {"track_ids": [0]}, "track_ids"),
+        (SetQueueRequest, {"track_ids": [-1]}, "track_ids"),
         (ReorderQueueRequest, {"new_order": [-1]}, "new_order"),
         (MoveQueueTrackRequest, {"from_index": -1, "to_index": 0}, "from_index"),
         (MoveQueueTrackRequest, {"from_index": 0, "to_index": -1}, "to_index"),

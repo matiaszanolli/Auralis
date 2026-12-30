@@ -1,11 +1,7 @@
 """Id-list bodies are `track_ids`, and an id field is not called `processing` (#6485).
 
-POST /api/player/queue took its ids as `tracks`, a name the responses use for full track
-objects, while every other id-list body says `track_ids`. The fingerprint-queue status called
-the id of the track being processed `processing`, next to `queued`, `completed` and
-`failed`, which are counts, and the processing-queue status uses `processing` for a count.
-`tracks` stays an accepted alias for one release; the status field is renamed outright (no
-caller read it).
+Queue writes require track_ids. Responses use tracks for full objects.
+Fingerprint status identifies the active track separately from queue counts.
 """
 
 import sys
@@ -43,31 +39,20 @@ class TestSetQueueRequestSpellings:
         assert request.track_ids == [3, 1, 2]
         assert request.start_index == 1
 
-    def test_tracks_is_still_accepted_as_a_deprecated_alias(self):
-        assert SetQueueRequest.model_validate({"tracks": [3, 1, 2]}).track_ids == [3, 1, 2]
-
-    def test_track_ids_wins_when_both_are_sent(self):
-        request = SetQueueRequest.model_validate({"track_ids": [1], "tracks": [2]})
-
-        assert request.track_ids == [1]
-
-    def test_the_constructor_takes_either_spelling(self):
-        assert SetQueueRequest(track_ids=[4]).track_ids == [4]
-        assert SetQueueRequest(tracks=[5]).track_ids == [5]
-
-    def test_neither_spelling_is_a_missing_field(self):
+    def test_tracks_does_not_supply_the_required_ids(self):
         with pytest.raises(ValidationError) as caught:
-            SetQueueRequest.model_validate({"start_index": 0})
+            SetQueueRequest.model_validate({"tracks": [1]})
 
-        assert caught.value.errors()[0]["type"] == "missing"
+        error = caught.value.errors()[0]
+        assert error["type"] == "missing"
+        assert error["loc"] == ("track_ids",)
 
-    @pytest.mark.parametrize("key", ["track_ids", "tracks"])
     @pytest.mark.parametrize("bad", [[0], [-1], ["a"], list(range(1, MAX_TRACK_ID_LIST + 2))])
-    def test_the_same_bounds_apply_to_both_spellings(self, key, bad):
+    def test_track_id_bounds(self, bad):
         with pytest.raises(ValidationError) as caught:
-            SetQueueRequest.model_validate({key: bad})
+            SetQueueRequest.model_validate({"track_ids": bad})
 
-        assert caught.value.errors()[0]["loc"][0] == key
+        assert caught.value.errors()[0]["loc"][0] == "track_ids"
 
     def test_the_published_schema_names_only_track_ids(self):
         schema = SetQueueRequest.model_json_schema()
@@ -78,19 +63,19 @@ class TestSetQueueRequestSpellings:
 
 
 class TestSetQueueRoute:
-    @pytest.mark.parametrize("key", ["track_ids", "tracks"])
-    def test_either_spelling_reaches_the_service_as_the_id_list(self, queue_client, key):
+    def test_track_ids_reach_the_service_in_order(self, queue_client):
         client, service = queue_client
 
-        response = client.post("/api/player/queue", json={key: [7, 8, 9], "start_index": 2})
+        response = client.post("/api/player/queue", json={"track_ids": [7, 8, 9], "start_index": 2})
 
         assert response.status_code == 200
         service.set_queue.assert_awaited_once_with([7, 8, 9], 2)
 
-    def test_a_body_with_neither_is_a_422(self, queue_client):
+    @pytest.mark.parametrize("body", [{"start_index": 0}, {"tracks": [1]}])
+    def test_missing_track_ids_is_a_422(self, queue_client, body):
         client, service = queue_client
 
-        response = client.post("/api/player/queue", json={"start_index": 0})
+        response = client.post("/api/player/queue", json=body)
 
         assert response.status_code == 422
         service.set_queue.assert_not_awaited()

@@ -297,7 +297,7 @@ class TestGetQueue:
     def test_get_queue_accepts_get_only(self, client):
         """Test that queue GET only accepts GET"""
         # POST is the set-queue route, so a method neither route takes is what tests this (#6499)
-        response = client.patch("/api/player/queue", json={"tracks": []})
+        response = client.patch("/api/player/queue", json={"track_ids": []})
         assert response.status_code == 405
 
 
@@ -306,7 +306,7 @@ class TestSetQueue:
 
     def test_set_queue_empty(self, client):
         """Test setting queue to empty array"""
-        response = client.post("/api/player/queue", json={"tracks": []})
+        response = client.post("/api/player/queue", json={"track_ids": []})
 
         # An empty list resolves to no tracks and is refused (#6499)
         assert response.status_code == 400
@@ -315,7 +315,7 @@ class TestSetQueue:
     def test_set_queue_with_tracks(self, client):
         """Test setting queue with track IDs"""
         client.headers["origin"] = "http://localhost:8765"
-        response = client.post("/api/player/queue", json={"tracks": [1, 2, 3]})
+        response = client.post("/api/player/queue", json={"track_ids": [1, 2, 3]})
 
         # None of the track IDs exist in the test library -> "No valid
         # tracks found" (400)
@@ -323,7 +323,7 @@ class TestSetQueue:
 
     def test_set_queue_invalid_format(self, client):
         """Test setting queue with invalid format"""
-        response = client.post("/api/player/queue", json={"tracks": "invalid"})
+        response = client.post("/api/player/queue", json={"track_ids": "invalid"})
 
         assert response.status_code == 422
 
@@ -586,7 +586,7 @@ class TestPlayerIntegration:
         # 1. Set queue with tracks
         set_response = client.post(
             "/api/player/queue",
-            json={"tracks": [1, 2, 3]}
+            json={"track_ids": [1, 2, 3]}
         )
 
         if set_response.status_code == 200:

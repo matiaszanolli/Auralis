@@ -98,7 +98,7 @@ def test_the_library_stats_follow_the_tracks(client, three_tracks):
 def test_a_queue_is_set_edited_and_read_back(client, three_tracks):
     a, b, c = three_tracks
 
-    assert _write(client, "post", "/api/player/queue", json={"tracks": [a, b]}).status_code == 200
+    assert _write(client, "post", "/api/player/queue", json={"track_ids": [a, b]}).status_code == 200
     assert [t["id"] for t in client.get("/api/player/queue").json()["tracks"]] == [a, b]
 
     assert _write(client, "post", "/api/player/queue/add-track", json={"track_id": c}).status_code == 200
@@ -120,7 +120,7 @@ def test_a_queue_is_set_edited_and_read_back(client, three_tracks):
 
 
 def test_shuffle_and_repeat_modes_are_reported_by_the_queue(client, three_tracks):
-    _write(client, "post", "/api/player/queue", json={"tracks": three_tracks})
+    _write(client, "post", "/api/player/queue", json={"track_ids": three_tracks})
 
     assert _write(client, "post", "/api/player/queue/repeat", json={"mode": "all"}).status_code == 200
     assert client.get("/api/player/queue").json()["repeat_mode"] == "all"
@@ -140,9 +140,9 @@ def test_the_volume_route_echoes_the_clamped_level_and_leaves_server_state_to_th
 
 
 def test_a_malformed_queue_body_is_rejected_and_the_queue_is_untouched(client, three_tracks):
-    _write(client, "post", "/api/player/queue", json={"tracks": three_tracks[:2]})
+    _write(client, "post", "/api/player/queue", json={"track_ids": three_tracks[:2]})
 
-    assert _write(client, "post", "/api/player/queue", json={"tracks": "not a list"}).status_code == 422
+    assert _write(client, "post", "/api/player/queue", json={"track_ids": "not a list"}).status_code == 422
 
     assert [t["id"] for t in client.get("/api/player/queue").json()["tracks"]] == three_tracks[:2]
 
@@ -188,7 +188,7 @@ def test_enhancement_settings_round_trip_and_reject_unknown_presets(client):
 def test_duplicate_queue_entries_survive_retries(client, three_tracks):
     a, b, c = three_tracks
     url = "/api/player/queue"
-    assert _write(client, "post", url, json={"tracks": [a, b, b, c]}).status_code == 200
+    assert _write(client, "post", url, json={"track_ids": [a, b, b, c]}).status_code == 200
     assert _write(client, "delete", url + "/1").status_code == 422
     for method, suffix, kwargs in [
         ("delete", "/1", {}),

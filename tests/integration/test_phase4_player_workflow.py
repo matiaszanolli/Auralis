@@ -520,7 +520,7 @@ class TestPlaybackWorkflow:
 
     def test_next_track(self, backend: BackendClient) -> None:
         tracks = backend.get("/api/library/tracks?limit=3&offset=0")["tracks"]
-        backend.post("/api/player/queue", {"tracks": [t["id"] for t in tracks]})
+        backend.post("/api/player/queue", {"track_ids": [t["id"] for t in tracks]})
         response = backend.post("/api/player/next")
         assert response["message"] == "Skipped to next track"
         assert backend.get("/api/player/status")["queue_index"] == 1
@@ -529,7 +529,7 @@ class TestPlaybackWorkflow:
         tracks = backend.get("/api/library/tracks?limit=3&offset=0")["tracks"]
         backend.post(
             "/api/player/queue",
-            {"tracks": [t["id"] for t in tracks], "start_index": 1},
+            {"track_ids": [t["id"] for t in tracks], "start_index": 1},
         )
         response = backend.post("/api/player/previous")
         assert response["message"] == "Skipped to previous track"
@@ -572,7 +572,7 @@ class TestLibrarySearchWorkflow:
 
     def test_add_to_queue_from_search(self, backend: BackendClient) -> None:
         tracks = backend.get("/api/library/tracks?limit=2&offset=0")["tracks"]
-        backend.post("/api/player/queue", {"tracks": [tracks[0]["id"]]})
+        backend.post("/api/player/queue", {"track_ids": [tracks[0]["id"]]})
         response = backend.post(
             "/api/player/queue/add-track", {"track_id": tracks[1]["id"]}
         )
