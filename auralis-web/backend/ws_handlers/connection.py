@@ -161,7 +161,8 @@ async def setup_connection(
                 logger.debug("Initial enhancement-settings push failed", exc_info=True)
 
         # Push full player state on connect so reconnecting clients sync
-        # their Redux store immediately (fixes #2606).
+        # their Redux store immediately (fixes #2606). Queue is excluded
+        # (#5960) — it travels via queue_changed instead.
         if get_state_manager is not None:
             try:
                 _state_mgr = get_state_manager()
@@ -169,7 +170,7 @@ async def setup_connection(
                     _state = _state_mgr.get_state()
                     await websocket.send_text(json.dumps({
                         "type": "player_state",
-                        "data": _state.model_dump(),
+                        "data": _state.model_dump(exclude={"queue"}),
                     }))
             except Exception:
                 # Best-effort: don't fail the connection (#4368 — was a bare

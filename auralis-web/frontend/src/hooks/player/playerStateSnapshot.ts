@@ -20,13 +20,12 @@ import {
 } from '@/store/slices/playerSlice';
 import { setDurationAndSyncQueue } from '@/store/slices/playerQueueSync';
 import {
-  setQueue,
   setCurrentIndex,
   setIsShuffled,
   setRepeatMode,
   isRepeatMode,
 } from '@/store/slices/queueSlice';
-import type { RawPlayerStateData, TrackInfo } from '@/types/websocket';
+import type { RawPlayerStateData } from '@/types/websocket';
 import { isEnhancementPreset } from '@/types/domain';
 import { mapTrackInfoToTrack } from './trackInfoMapper';
 import { reconcileQueueIndex } from './queueIndexReconciliation';
@@ -117,9 +116,9 @@ function applyPlaybackFields(state: Snapshot, dispatch: AppDispatch, playingTrac
 }
 
 function applyQueueFields(state: Snapshot, dispatch: AppDispatch, store: Store<RootState>): void {
-  if (state.queue && Array.isArray(state.queue)) {
-    dispatch(setQueue(state.queue.map((t: TrackInfo) => mapTrackInfoToTrack(t))));
-  }
+  // Queue contents are no longer carried in player_state snapshots (#5960);
+  // they arrive via queue_changed / the queue endpoint. Only the small
+  // scalar index and mode flags are still reconciled here.
   if (typeof state.queue_index === 'number') {
     // #5601: reconcile the engine pointer against the playing track — after a
     // local skip it still points at the old one, and adopting it raw jumped

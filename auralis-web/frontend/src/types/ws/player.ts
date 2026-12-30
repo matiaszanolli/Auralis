@@ -34,7 +34,7 @@ export interface RawPlayerStateData {
   // Monotonic broadcast sequence number (fixes #3732). The backend broadcasts
   // outside its state lock, so snapshots can arrive out of order; consumers
   // must drop any message whose `seq` is lower than the highest already seen.
-  seq?: number;
+  seq: number;
   // Per-process backend id (#5487). A change between snapshots means the
   // backend restarted and the in-memory session was lost.
   server_instance_id?: string;
@@ -49,7 +49,6 @@ export interface RawPlayerStateData {
   duration: number;
   volume: number; // 0-100 integer scale
   is_muted: boolean;
-  queue: TrackInfo[];
   queue_index: number;
   queue_size: number;
   shuffle_enabled: boolean;
@@ -73,7 +72,6 @@ export interface PlayerStateData {
   volume: number; // 0-100 integer scale (matches backend default of 80)
   position: number; // Seconds
   duration: number; // Seconds
-  queue: TrackInfo[];
   queueIndex: number;
 }
 
@@ -88,7 +86,6 @@ export function transformPlayerState(raw: RawPlayerStateData): PlayerStateData {
     volume: raw.volume ?? 80,
     position: raw.current_time ?? 0,
     duration: raw.duration ?? 0,
-    queue: raw.queue ?? [],
     queueIndex: raw.queue_index ?? -1,
   };
 }
@@ -104,7 +101,7 @@ export interface PlaybackStartedMessage extends WebSocketMessage {
   type: 'playback_started';
   data: {
     state: 'playing';
-    seq?: number;
+    seq: number;
   };
 }
 
@@ -113,7 +110,7 @@ export interface PlaybackPausedMessage extends WebSocketMessage {
   type: 'playback_paused';
   data: {
     state: 'paused';
-    seq?: number;
+    seq: number;
   };
 }
 
@@ -122,7 +119,7 @@ export interface PlaybackResumedMessage extends WebSocketMessage {
   type: 'playback_resumed';
   data: {
     state: 'playing';
-    seq?: number;
+    seq: number;
   };
 }
 
@@ -131,7 +128,7 @@ export interface PlaybackStoppedMessage extends WebSocketMessage {
   type: 'playback_stopped';
   data: {
     state: 'stopped';
-    seq?: number;
+    seq: number;
   };
 }
 
@@ -160,7 +157,7 @@ export interface TrackChangedMessage extends WebSocketMessage {
     // burst can interleave concurrent broadcasts at the WS layer, so
     // subscribers drop anything older than the newest seq already applied.
     // Optional for the same reason as track_index above.
-    seq?: number;
+    seq: number;
   };
 }
 
@@ -169,7 +166,7 @@ export interface PositionChangedMessage extends WebSocketMessage {
   type: 'position_changed';
   data: {
     position: number; // Seconds
-    seq?: number;
+    seq: number;
   };
 }
 
@@ -178,7 +175,7 @@ export interface VolumeChangedMessage extends WebSocketMessage {
   type: 'volume_changed';
   data: {
     volume: number; // 0-100 integer scale (matches PlayerState.volume sent by backend)
-    seq?: number;
+    seq: number;
   };
 }
 

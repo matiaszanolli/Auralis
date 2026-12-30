@@ -54,9 +54,9 @@ describe('@/types/websocket barrel (#4081)', () => {
   it('re-exports transformPlayerState', () => {
     const camel = ws.transformPlayerState({
       state: 'playing', is_playing: true, is_paused: false, current_track: null,
-      current_time: 5, duration: 100, volume: 80, is_muted: false, queue: [],
+      current_time: 5, duration: 100, volume: 80, is_muted: false,
       queue_index: 0, queue_size: 0, shuffle_enabled: false, repeat_mode: 'off',
-      mastering_enabled: false, current_preset: 'adaptive',
+      mastering_enabled: false, current_preset: 'adaptive', seq: 123,
     });
     expect(camel.isPlaying).toBe(true);
     expect(camel.position).toBe(5);

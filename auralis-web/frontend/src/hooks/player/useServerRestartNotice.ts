@@ -43,6 +43,7 @@ export function useServerRestartNotice(): void {
 
     lastInstanceIdRef.current = instanceId;
     hadSessionRef.current =
-      Boolean(state.current_track) || (Array.isArray(state.queue) && state.queue.length > 0);
+      Boolean(state.current_track) ||
+      (typeof state.queue_size === 'number' && state.queue_size > 0);
   });
 }

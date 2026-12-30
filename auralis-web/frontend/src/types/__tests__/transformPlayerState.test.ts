@@ -19,13 +19,13 @@ describe('transformPlayerState (regression: #2650)', () => {
     duration: 180.0,
     volume: 75,
     is_muted: false,
-    queue: [],
     queue_index: 3,
     queue_size: 10,
     shuffle_enabled: false,
     repeat_mode: 'off',
     mastering_enabled: true,
     current_preset: 'adaptive',
+    seq: 123,
   };
 
   it('maps all snake_case fields to camelCase', () => {
@@ -36,7 +36,6 @@ describe('transformPlayerState (regression: #2650)', () => {
     expect(result.volume).toBe(75);
     expect(result.position).toBe(42.5); // current_time → position
     expect(result.duration).toBe(180.0);
-    expect(result.queue).toEqual([]);
     expect(result.queueIndex).toBe(3);
   });
 
@@ -50,19 +49,19 @@ describe('transformPlayerState (regression: #2650)', () => {
       duration: 0,
       volume: 80,
       is_muted: false,
-      queue: [],
       queue_index: -1,
       queue_size: 0,
       shuffle_enabled: false,
       repeat_mode: 'off',
       mastering_enabled: false,
       current_preset: 'adaptive',
+      seq: 0,
     };
 
     const result = transformPlayerState(minimal);
 
     expect(Object.keys(result).sort()).toEqual(
-      ['currentTrack', 'duration', 'isPlaying', 'position', 'queue', 'queueIndex', 'volume']
+      ['currentTrack', 'duration', 'isPlaying', 'position', 'queueIndex', 'volume']
     );
   });
 

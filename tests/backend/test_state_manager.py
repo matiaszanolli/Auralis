@@ -643,5 +643,103 @@ class TestPositionLoopIsAPureTicker:
         assert state_manager._position_update_task is None
 
 
+class TestQueueExcludedFromBroadcast:
+    """#5960: queue contents must not be broadcast on every mutation.
+
+    The full queue travels via queue_changed; player_state snapshots carry
+    only queue_size/queue_index. With a 20 000-track queue, a volume change
+    must complete in well under 5 ms and the broadcast frame must be under
+    10 KB.
+    """
+
+    def _make_track(self, i: int) -> TrackInfo:
+        return TrackInfo(
+            id=i,
+            title=f"Track {i}",
+            artist=f"Artist {i}",
+            album="Album",
+            duration=180.0,
+            filepath=f"/path/{i}.mp3",
+        )
+
+    @pytest.mark.asyncio
+    async def test_broadcast_excludes_queue(self, state_manager, mock_ws_manager):
+        """Broadcast payload never contains 'queue' — even when the state
+        holds a large queue (it lives in the PlayerState object, just not
+        on the wire)."""
+        tracks = [self._make_track(i) for i in range(500)]
+        await state_manager.set_queue(tracks, start_index=0)
+        mock_ws_manager.broadcast.reset_mock()
+
+        await state_manager.set_volume(50)
+
+        call_args = mock_ws_manager.broadcast.call_args[0][0]
+        assert call_args["type"] == "player_state"
+        assert "queue" not in call_args["data"], (
+            "queue must be excluded from player_state broadcast"
+        )
+        # Small scalars are still present.
+        assert call_args["data"]["queue_size"] == 500
+        assert call_args["data"]["queue_index"] == 0
+
+    @pytest.mark.asyncio
+    async def test_large_queue_update_state_is_fast(self, state_manager, mock_ws_manager):
+        """With a 20 000-track queue, update_state(volume=...) completes
+        in well under 5 ms (#5960 acceptance criterion)."""
+        import time
+
+        tracks = [self._make_track(i) for i in range(20_000)]
+        await state_manager.set_queue(tracks, start_index=0)
+        mock_ws_manager.broadcast.reset_mock()
+
+        start = time.perf_counter()
+        await state_manager.update_state(volume=50)
+        elapsed_ms = (time.perf_counter() - start) * 1000
+
+        assert elapsed_ms < 5.0, (
+            f"update_state with 20k queue took {elapsed_ms:.1f} ms, must be < 5 ms"
+        )
+
+    @pytest.mark.asyncio
+    async def test_broadcast_frame_under_10kb_with_large_queue(self, state_manager, mock_ws_manager):
+        """Broadcast frame with a 20 000-track queue is under 10 KB
+        (#5960 acceptance criterion)."""
+        import json
+
+        tracks = [self._make_track(i) for i in range(20_000)]
+        await state_manager.set_queue(tracks, start_index=0)
+        mock_ws_manager.broadcast.reset_mock()
+
+        await state_manager.set_volume(50)
+
+        call_args = mock_ws_manager.broadcast.call_args[0][0]
+        frame_size = len(json.dumps(call_args["data"]))
+        assert frame_size < 10_240, (
+            f"broadcast frame is {frame_size} bytes, must be < 10 KB"
+        )
+
+    @pytest.mark.asyncio
+    async def test_get_state_shallow_copy_unchanged_after_set_queue(
+        self, state_manager
+    ):
+        """get_state() is a shallow copy (#5960): replacing the queue via
+        set_queue() does not mutate an earlier snapshot. The queue list
+        object is shared, but never mutated in place — it is always
+        replaced wholesale — so a snapshot's queue reference stays valid."""
+        tracks = [self._make_track(i) for i in range(100)]
+        await state_manager.set_queue(tracks, start_index=0)
+
+        snapshot = state_manager.get_state()
+
+        # Replace the queue with a different list.
+        new_tracks = [self._make_track(i) for i in range(200)]
+        await state_manager.set_queue(new_tracks, start_index=0)
+
+        # Earlier snapshot still references the old queue object.
+        assert snapshot.queue is tracks
+        assert len(snapshot.queue) == 100
+        assert snapshot.queue_size == 100
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

@@ -39,7 +39,6 @@ class PlayerStatePayload(TypedDict):
     duration: float
     volume: int
     is_muted: bool
-    queue: list[TrackPayload]
     queue_index: int
     queue_size: int
     shuffle_enabled: bool

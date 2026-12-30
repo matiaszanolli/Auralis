@@ -201,8 +201,15 @@ class PlayerStateManager(PositionTickerMixin):
         return state_snapshot
 
     async def _broadcast_state(self, state: PlayerState) -> None:
-        """Broadcast state to all WebSocket clients"""
-        payload = cast(PlayerStatePayload, state.model_dump())
+        """Broadcast state to all WebSocket clients.
+
+        ``queue`` is deliberately excluded (#5960): dumping the full track list
+        is O(queue) — ~4 MB of JSON at the 50 k-track cap — and blocks the
+        loop on every play/pause/volume mutation. Queue contents travel via
+        ``queue_changed``; the snapshot carries only the small scalars
+        (``queue_size``/``queue_index``).
+        """
+        payload = cast(PlayerStatePayload, state.model_dump(exclude={"queue"}))
         await broadcast_typed(self.ws_manager, "player_state", payload)
 
     async def shutdown(self) -> None:
