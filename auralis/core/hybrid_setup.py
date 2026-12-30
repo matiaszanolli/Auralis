@@ -13,6 +13,7 @@ unchanged: `build_hybrid_components()` sets attributes directly on the
 :license: AGPL-3.0-or-later (dual-licensed, see LICENSE / COMMERCIAL_LICENSE.md)
 """
 
+import os
 import threading
 from typing import TYPE_CHECKING
 
@@ -124,9 +125,11 @@ def apply_module_optimizations() -> None:
         # memoizing decorator is the wrong tool for this method regardless of
         # how good the key is, and mastering is not a hot inner loop — the
         # memoization bought little while risking wrong-audio output.
+        # Set AURALIS_VALIDATE_PROFILED_AUDIO=1 before import for DSP diagnostics.
+        validate = os.getenv("AURALIS_VALIDATE_PROFILED_AUDIO") == "1"
         original_process = AdaptiveMode.process
         AdaptiveMode.process = perf_opt.profiler.time_function(  # type: ignore[method-assign]
-            original_process.__qualname__
+            original_process.__qualname__, audio_arg="target_audio" if validate else None
         )(original_process)
         AdaptiveMode._optimized = True  # type: ignore[attr-defined]
 
