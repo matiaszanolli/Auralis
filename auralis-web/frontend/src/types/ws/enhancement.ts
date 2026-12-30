@@ -53,12 +53,17 @@ export interface ArtworkUpdatedMessage extends WebSocketMessage {
  *  `track_id` (fixes #3547 / BE-NEW-89). */
 // ---
 
-/** Sent by audio_stream_controller.py while computing track fingerprint (fixes #2502) */
+/** Sent at stream start when a track's fingerprint status is known (fixes #2502).
+ * The backend sends exactly one of three statuses:
+ * - `cached` — stream is fingerprint-mastered from the track's fingerprint
+ * - `queued` — no fingerprint yet; analysis queued, per-chunk mastering meanwhile
+ * - `failed` — analysis unavailable; per-chunk mastering used instead
+ */
 export interface FingerprintProgressMessage extends WebSocketMessage {
   type: 'fingerprint_progress';
   data: {
     track_id: number;
-    status: 'analyzing' | 'complete' | 'failed' | 'error' | 'cached' | 'queued';
+    status: 'cached' | 'queued' | 'failed';
     message: string;
     stream_type?: StreamType;
   };

@@ -371,8 +371,12 @@ Without `continues` the stream has stopped.
 
 ### `fingerprint_progress`
 
-Sent while a track's fingerprint is computed before streaming:
-`{ track_id, status: "analyzing" | "complete" | "failed" | "error" | "cached" | "queued", message, stream_type }`.
+Sent once at stream start when a track's fingerprint status is known:
+`{ track_id, status: "cached" | "queued" | "failed", message, stream_type }`.
+
+- `cached` — the stream is fingerprint-mastered from the track's fingerprint
+- `queued` — no fingerprint yet; analysis queued, per-chunk mastering meanwhile
+- `failed` — analysis unavailable; per-chunk mastering used instead
 
 ## Frontend usage
 

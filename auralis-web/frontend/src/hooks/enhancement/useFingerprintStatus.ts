@@ -4,9 +4,14 @@
  *
  * Owns the fingerprint-analysis status state machine surfaced during enhanced
  * playback: it subscribes to `fingerprint_progress` WebSocket messages, mirrors
- * their status/message into state for the UI, and auto-clears a `complete`
- * message after 2 s (with the timer cancelled on unmount / disconnect to avoid
- * setState on a dead component — #2353, #2536).
+ * their status/message into state for the UI, and auto-clears a `cached`
+ * (success) or `failed` (error) message after 2 s (with the timer cancelled
+ * on unmount / disconnect to avoid setState on a dead component — #2353, #2536).
+ *
+ * The backend sends exactly one of three statuses at stream start:
+ * - `cached` — stream is fingerprint-mastered from the track's fingerprint
+ * - `queued` — no fingerprint yet; analysis queued, per-chunk mastering meanwhile
+ * - `failed` — analysis unavailable; per-chunk mastering used instead
  *
  * Extracted from usePlayEnhanced as part of decomposing that 900+-line hook
  * (#4077).
@@ -23,15 +28,16 @@ import type { FingerprintProgressMessage } from '@/types/websocket';
 
 type WebSocketContextValue = ReturnType<typeof useWebSocketContext>;
 
-/** Fingerprint analysis status surfaced to the UI. */
+/** Fingerprint analysis status surfaced to the UI.
+ *
+ * Only `cached`, `queued`, and `failed` are sent by the backend.
+ * `idle` is the initial state before any message arrives.
+ */
 export type FingerprintStatus =
   | 'idle'
-  | 'analyzing'
-  | 'complete'
-  | 'failed'
-  | 'error'
   | 'cached'
-  | 'queued';
+  | 'queued'
+  | 'failed';
 
 export interface UseFingerprintStatusReturn {
   /** Current fingerprint analysis status. */
@@ -101,9 +107,9 @@ export function useFingerprintStatus(
     // Any new status supersedes a pending auto-clear (#6102).
     cancelFingerprintTimeout();
 
-    // Auto-clear success message after 2 seconds; store handle so it can be
-    // cancelled on unmount to avoid setState on a dead component (fixes #2353).
-    if (status === 'complete') {
+    // Auto-clear status message after 2 seconds for terminal states
+    // (cached = success, failed = error). Queued is intermediate and stays.
+    if (status === 'cached' || status === 'failed') {
       fingerprintTimeoutRef.current = setTimeout(() => {
         fingerprintTimeoutRef.current = null;
         setFingerprintStatus('idle');

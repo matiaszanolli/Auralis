@@ -69,11 +69,11 @@ describe('useFingerprintStatus', () => {
     rerender({ ws: makeWsContext(true, subscribe) });
 
     act(() => {
-      handler?.({ data: { status: 'analyzing', message: 'Analyzing…' } });
+      handler?.({ data: { status: 'cached', message: 'Cached…' } });
     });
 
-    expect(result.current.fingerprintStatus).toBe('analyzing');
-    expect(result.current.fingerprintMessage).toBe('Analyzing…');
+    expect(result.current.fingerprintStatus).toBe('cached');
+    expect(result.current.fingerprintMessage).toBe('Cached…');
   });
 
   it("ignores a superseded track's fingerprint_progress after a track switch (#5380)", () => {
@@ -86,14 +86,14 @@ describe('useFingerprintStatus', () => {
 
     act(() => result.current.resetFingerprint(1));
     act(() => {
-      handler?.({ data: { track_id: 1, status: 'analyzing', message: 'Analyzing track 1' } });
+      handler?.({ data: { track_id: 1, status: 'cached', message: 'Cached track 1' } });
     });
-    expect(result.current.fingerprintStatus).toBe('analyzing');
+    expect(result.current.fingerprintStatus).toBe('cached');
 
     // Skip to track 2; track 1's message was already in flight and lands late.
     act(() => result.current.resetFingerprint(2));
     act(() => {
-      handler?.({ data: { track_id: 1, status: 'complete', message: 'Track 1 done' } });
+      handler?.({ data: { track_id: 1, status: 'failed', message: 'Track 1 failed' } });
     });
     expect(result.current.fingerprintStatus).toBe('idle');
     expect(result.current.fingerprintMessage).toBeNull();
@@ -106,7 +106,7 @@ describe('useFingerprintStatus', () => {
     expect(result.current.fingerprintMessage).toBe('Track 2 cached');
   });
 
-  describe('complete auto-clear timer (#6102)', () => {
+  describe('terminal-status auto-clear timer (#6102)', () => {
     function setup() {
       let handler: ((m: unknown) => void) | undefined;
       const subscribe = vi.fn((_type: string, h: (m: unknown) => void) => {
@@ -120,31 +120,32 @@ describe('useFingerprintStatus', () => {
     beforeEach(() => vi.useFakeTimers());
     afterEach(() => vi.useRealTimers());
 
-    it("A's timer does not clear B's analyzing status after resetFingerprint", () => {
+    it("A's timer does not clear B's queued status after resetFingerprint", () => {
       const { result, send } = setup();
       act(() => result.current.resetFingerprint(1));
-      send({ track_id: 1, status: 'complete', message: 'A done' });
+      send({ track_id: 1, status: 'cached', message: 'A done' });
 
       act(() => result.current.resetFingerprint(2));
-      send({ track_id: 2, status: 'analyzing', message: 'Analyzing B' });
+      // B is still being analyzed, so it's 'queued' (intermediate state)
+      send({ track_id: 2, status: 'queued', message: 'Analyzing B' });
       act(() => vi.advanceTimersByTime(2000));
 
-      expect(result.current.fingerprintStatus).toBe('analyzing');
+      expect(result.current.fingerprintStatus).toBe('queued');
       expect(result.current.fingerprintMessage).toBe('Analyzing B');
     });
 
-    it('a non-complete progress frame cancels a pending auto-clear', () => {
+    it('a non-terminal progress frame cancels a pending auto-clear', () => {
       const { result, send } = setup();
-      send({ status: 'complete', message: 'done' });
-      send({ status: 'analyzing', message: 'next' });
+      send({ status: 'cached', message: 'done' });
+      send({ status: 'queued', message: 'next' });
       act(() => vi.advanceTimersByTime(2000));
 
-      expect(result.current.fingerprintStatus).toBe('analyzing');
+      expect(result.current.fingerprintStatus).toBe('queued');
     });
 
-    it('still auto-clears a complete status after 2 s', () => {
+    it('still auto-clears a failed status after 2 s', () => {
       const { result, send } = setup();
-      send({ status: 'complete', message: 'done' });
+      send({ status: 'failed', message: 'done' });
       act(() => vi.advanceTimersByTime(2000));
 
       expect(result.current.fingerprintStatus).toBe('idle');
