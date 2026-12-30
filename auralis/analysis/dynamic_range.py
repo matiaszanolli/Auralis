@@ -13,6 +13,9 @@ from .dynamic_range_dr_value import DRValueMixin
 from .dynamic_range_dynamics import DynamicsMetricsMixin
 from auralis.dsp.constants import DEFAULT_SAMPLE_RATE
 
+# Maximum number of crest factor history entries kept (200 = ~10 seconds at 20Hz).
+MAX_CREST_HISTORY = 200
+
 class DynamicRangeAnalyzer(DynamicsMetricsMixin, DRValueMixin):
     """Comprehensive dynamic range analysis
 
@@ -32,7 +35,7 @@ class DynamicRangeAnalyzer(DynamicsMetricsMixin, DRValueMixin):
 
         # Crest factor analysis
         self.crest_history: list[float] = []
-        self.max_crest_history = 200  # Keep 10 seconds at 20Hz
+        self.max_crest_history = MAX_CREST_HISTORY
 
     def analyze_dynamic_range(self, audio_data: np.ndarray) -> dict[str, Any]:
         """

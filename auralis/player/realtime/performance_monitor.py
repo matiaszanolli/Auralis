@@ -15,13 +15,17 @@ import numpy as np
 from ...utils.logging import info, warning
 
 
+# Maximum number of processing-time history entries kept (100 = ~10 seconds at 10Hz).
+MAX_PERFORMANCE_HISTORY = 100
+
+
 class PerformanceMonitor:
     """Monitors processing performance and adapts quality"""
 
     def __init__(self, max_cpu_usage: float = 0.8):
         self.max_cpu_usage = max_cpu_usage
         self.processing_times: list[float] = []
-        self.max_history = 100
+        self.max_history = MAX_PERFORMANCE_HISTORY
         self.performance_mode = False
         self.consecutive_overruns = 0
         self.chunks_processed = 0

@@ -8,6 +8,7 @@ import { InterfaceSettingsPanel } from './InterfaceSettingsPanel';
 import { EnhancementSettingsPanel } from './EnhancementSettingsPanel';
 import { AdvancedSettingsPanel } from './AdvancedSettingsPanel';
 import { SETTINGS_PANEL_ID, settingsTabId } from './SettingsTabNav';
+import { DEFAULT_STREAM_SAMPLE_RATE } from '@/services/audio/audioConstants';
 import { DEFAULT_ENHANCEMENT_PRESET } from '@/types/domain';
 
 interface SettingsDialogContentProps {
@@ -70,7 +71,7 @@ export const SettingsDialogContentComponent = ({
           <AudioSettingsPanel
             outputDevice={getValue('output_device') ?? 'default'}
             bitDepth={getValue('bit_depth') ?? 16}
-            sampleRate={getValue('sample_rate') ?? 44100}
+            sampleRate={getValue('sample_rate') ?? DEFAULT_STREAM_SAMPLE_RATE}
             onSettingChange={onSettingChange}
           />
         )}

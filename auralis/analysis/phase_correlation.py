@@ -17,6 +17,9 @@ from auralis.dsp.basic import rms
 
 _HILBERT_MAX_SECONDS = 30
 
+# Maximum number of correlation history entries kept (100 = ~10 seconds at 10Hz update rate).
+MAX_HISTORY_LENGTH = 100
+
 
 class PhaseCorrelationAnalyzer:
     """Stereo phase correlation and spatial analysis
@@ -37,7 +40,7 @@ class PhaseCorrelationAnalyzer:
 
         # Correlation history for temporal analysis
         self.correlation_history: list[float] = []
-        self.max_history_length = 100  # Keep 10 seconds at 10Hz update rate
+        self.max_history_length = MAX_HISTORY_LENGTH
 
 
     def analyze_correlation(self, stereo_audio: np.ndarray) -> dict[str, Any]:

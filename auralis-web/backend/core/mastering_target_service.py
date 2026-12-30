@@ -22,6 +22,10 @@ from auralis.core.processing.reference_cloud import ReferenceCloud
 
 logger = logging.getLogger(__name__)
 
+# Maximum number of fingerprint/target entries cached per track+file signature.
+# Bounded FIFO (256 entries x ~3 KB) so the singleton cannot grow without limit (#3532).
+TARGET_CACHE_MAX_ENTRIES = 256
+
 
 class MasteringTargetService:
     """
@@ -50,10 +54,11 @@ class MasteringTargetService:
             get_fingerprints_repository: Callable that returns fingerprints repository
                                         (for database lookups via repository pattern)
         """
-        # FIFO-bounded: 256 entries x ~3 KB so the singleton cannot grow without limit (#3532).
+        # FIFO-bounded: TARGET_CACHE_MAX_ENTRIES entries x ~3 KB so the singleton
+        # cannot grow without limit (#3532).
         from collections import OrderedDict
         self.cache: OrderedDict[str, Any] = OrderedDict(cache) if cache is not None else OrderedDict()
-        self._max_cache_entries = 256
+        self._max_cache_entries = TARGET_CACHE_MAX_ENTRIES
         self._get_fingerprints_repository = get_fingerprints_repository
         # The same cloud ContinuousMode reads, so streams and jobs share one plan.
         self._reference_cloud = ReferenceCloud(lambda: get_fingerprints_repository and get_fingerprints_repository())

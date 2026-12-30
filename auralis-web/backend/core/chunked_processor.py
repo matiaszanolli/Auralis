@@ -115,7 +115,7 @@ class ChunkedAudioProcessor(StreamProcessorLeaseMixin):
         # stream's leased HybridProcessor (#6091), whose state persists across chunks.
         # #4666: MUST precede build_collaborators() — the chunk cache identity
         # (memory key and WAV filename) hashes these targets.
-        # `or 44100` only narrows `int | None`; metadata is already loaded.
+        # `or DEFAULT_SAMPLE_RATE` only narrows `int | None`; metadata is already loaded.
         sample_rate_valid: int = self.sample_rate or DEFAULT_SAMPLE_RATE
         (
             self.fingerprint,
