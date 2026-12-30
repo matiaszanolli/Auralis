@@ -1,5 +1,12 @@
 """Shared high-frequency lift response.
 
+SimpleMasteringPipeline intentionally differs from HybridProcessor here (#6884).
+Streaming and whole-file ContinuousMode jobs share one five-band EQ law with
+a flat high shelf because the fingerprint only measures air up to 11 kHz.
+The offline pipeline instead uses rolloff and air share to drive a separate
+air shelf. Its multiplier below budgets the combined lift across overlapping
+stages. Applying the five-band curve on top would stack corrections.
+
 The exciter, clarity, presence, and air stages overlap. Their shared multiplier
 is derived from the same corpus-calibrated spectral coordinate used by the
 continuous mastering space. A Gaussian response gives the most lift to sources
