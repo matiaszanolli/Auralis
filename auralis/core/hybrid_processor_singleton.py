@@ -92,8 +92,7 @@ def _get_or_create_processor(config: UnifiedConfig | None, mode: str) -> HybridP
         return cached
 
     for evicted_key, evicted_processor in evicted:
-        # Dispose outside the cache lock — the ordering #3746 established.
-        # close() releases nothing today; see its docstring (#4744).
+        # Invoke the eviction hook outside the cache lock.
         evicted_processor.close()
         debug(f"Evicted cached HybridProcessor (cache full): key={evicted_key}")
 

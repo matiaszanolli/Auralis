@@ -92,10 +92,6 @@ def build_hybrid_components(config: UnifiedConfig, processor: "HybridProcessor")
     # RLock so process()->_process_impl re-acquisition is safe.
     processor._process_lock = threading.RLock()
 
-    # Set by close(); see its docstring. Guards against double-close and
-    # makes a release that currently frees nothing observable (#4744).
-    processor._closed = False
-
     # Processing state
     processor.current_targets = None
     processor.last_content_profile = {}

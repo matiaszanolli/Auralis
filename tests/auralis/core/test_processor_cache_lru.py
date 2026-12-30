@@ -276,16 +276,11 @@ class TestGetOrCreateProcessorCaching:
 
 
 # ---------------------------------------------------------------------------
-# close() on eviction (#3746 — thread-pool leak)
+# Eviction notifications
 # ---------------------------------------------------------------------------
 
 class TestEvictedProcessorIsClosed:
-    """
-    Fixes #3746: HybridProcessor.fingerprint_analyzer owns a 5-thread
-    executor. Cache eviction previously just dropped the reference,
-    leaking up to 50 idle threads across a 10-entry cache in long-running
-    sessions. Eviction must now call close() on the evicted instance.
-    """
+    """Only evicted processors should receive the close hook."""
 
     def setup_method(self):
         _reset_cache()
@@ -311,13 +306,3 @@ class TestEvictedProcessorIsClosed:
         mock_processors[0].close.assert_called_once()
         for surviving in mock_processors[1:]:
             surviving.close.assert_not_called()
-
-    def test_hybrid_processor_close_closes_fingerprint_analyzer(self):
-        """HybridProcessor.close() must propagate to fingerprint_analyzer.close()."""
-        from auralis.core.config import UnifiedConfig
-        from auralis.core.hybrid_processor import HybridProcessor
-
-        processor = HybridProcessor(UnifiedConfig())
-        with patch.object(processor.fingerprint_analyzer, 'close') as mock_close:
-            processor.close()
-        mock_close.assert_called_once()

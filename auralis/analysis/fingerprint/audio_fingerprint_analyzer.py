@@ -71,12 +71,6 @@ def require_finite(fingerprint: dict[str, Any], label: str) -> None:
 class AudioFingerprintAnalyzer:
     """Extract a complete 25D audio fingerprint via the in-process Rust engine."""
 
-    def __init__(self) -> None:
-        pass
-
-    def close(self) -> None:
-        """No-op: the Rust engine holds no Python-side executor to release."""
-
     def analyze(self, audio: np.ndarray, sr: int, *, spectrum: SourceSpectrum | None = None) -> dict[str, float]:
         """
         Extract the 25D fingerprint (schema-conformant) from ``audio``.

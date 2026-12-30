@@ -206,9 +206,7 @@ class ProcessorFactory(ProcessorLeaseMixin, ProcessorMaintenanceMixin):
             return cached
 
         for evicted_key, evicted_processor in evicted:
-            # Dispose outside the cache lock — the ordering #3746 established.
-            # close() releases nothing today (#4744); it is the seam, not a
-            # thread-pool reclaim.
+            # Invoke the eviction hook outside the cache lock.
             evicted_processor.close()
             logger.info(
                 "ProcessorFactory: LRU-evicted processor for cache_key %s",

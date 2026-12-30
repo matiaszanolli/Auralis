@@ -46,15 +46,6 @@ if TYPE_CHECKING:
     from .processing import AdaptiveMode, ContinuousMode, EQProcessor, HybridMode
 
 
-#: Attributes that are process-wide singletons rather than resources this
-#: instance owns, and so must never be closed by an eviction. Generic
-#: forwarding in `HybridProcessor.close()` would otherwise let one evicted
-#: processor tear down state every other processor is still using (#4744).
-#: `performance_optimizer` comes from `get_performance_optimizer()`, a
-#: double-checked global.
-_NOT_OWNED_BY_PROCESSOR = frozenset({"performance_optimizer"})
-
-
 class HybridProcessor:
     """
     Main hybrid processor supporting reference-based and adaptive mastering
@@ -81,7 +72,6 @@ class HybridProcessor:
     hybrid_mode: "HybridMode"
     performance_optimizer: "PerformanceOptimizer"
     _process_lock: threading.RLock
-    _closed: bool
     current_targets: dict[str, Any] | None
     last_content_profile: dict[str, Any]
 
@@ -94,37 +84,7 @@ class HybridProcessor:
         debug(f"Hybrid processor initialized in {config.adaptive.mode} mode with psychoacoustic EQ")
 
     def close(self) -> None:
-        """Disposal hook for an evicted processor. **Releases nothing today.**
-
-        Called by every cache eviction path (the module-level `_processor_cache`
-        here, `ProcessorFactory` and `ProcessorPool` in auralis-web/backend) so a
-        dropped processor can let go of anything it owns. It has nothing to let
-        go of (#4744): #3746 added it for `fingerprint_analyzer`'s 5-thread
-        executor, since rewritten into a thin Rust facade whose `close()` is a
-        documented no-op. Kept so the next resource needn't plumb a new hook.
-
-        Forwarding is generic (every *owned* attribute with a callable `close()`
-        is closed, not `fingerprint_analyzer` by name); sub-component failures
-        are logged and swallowed because eviction runs on shutdown/cache-clear
-        paths. Idempotent: `_closed` is set *before* the loop so a sub-component
-        holding a back-reference (``target_generator`` gets ``self``) can't recurse.
-        """
-        if self._closed:
-            return
-        self._closed = True
-
-        for name, component in list(vars(self).items()):
-            if name.startswith("_") or name in _NOT_OWNED_BY_PROCESSOR:
-                continue
-            if component is self:
-                continue
-            close_fn = getattr(component, "close", None)
-            if not callable(close_fn):
-                continue
-            try:
-                close_fn()
-            except Exception as exc:  # pragma: no cover - defensive
-                debug(f"HybridProcessor.close: {name}.close() failed: {exc}")
+        """No-op eviction hook. This processor owns no resources requiring cleanup."""
 
     def set_fixed_mastering_targets(self, targets: dict[str, Any] | None) -> None:
         """

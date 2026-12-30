@@ -1,9 +1,8 @@
 {
   "_comment": "Tests with no assertion of any kind (#5807). A test listed here is known-weak; CI fails on any offender NOT listed. The list may shrink, never grow. Regenerate with: python scripts/check_weak_assertions.py --zero --update",
-  "count": 28,
+  "count": 27,
   "offenders": [
     "tests/auralis/core/test_cross_dimensional_interactions.py::test_value_error_in_compare_quality_is_swallowed",
-    "tests/auralis/core/test_hybrid_processor_close_4744.py::test_components_without_close_are_skipped",
     "tests/auralis/core/test_processing_params_contract_4856.py::test_generator_params_survive_their_consumers",
     "tests/auralis/io/test_ffmpeg_protocol_guard_4834.py::test_allows_plain_paths_including_a_literal_colon",
     "tests/auralis/io/test_ffmpeg_protocol_guard_4834.py::test_allows_windows_drive_letters",
