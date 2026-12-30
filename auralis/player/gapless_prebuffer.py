@@ -154,13 +154,13 @@ class PrebufferMixin:
                 if self._shutdown.is_set():
                     return
 
-                # #5583: re-peek before storing; a queue edit during the decode would
-                # leave a buffer advance_with_prebuffer discards (#2303) -- loop instead.
-                latest = self.queue.peek_next_track()
-                if not self._entries_match(latest, next_track):
-                    debug("Queue changed during prebuffer load; re-peeking")
-                    continue
+                # #5583/#6878: final match and store under one update_lock hold so
+                # on_queue_changed() cannot invalidate between peek and store.
                 with self.update_lock:
+                    latest = self.queue.peek_next_track()
+                    if not self._entries_match(latest, next_track):
+                        debug("Queue changed during prebuffer load; re-peeking")
+                        continue
                     self.next_track_buffer = audio_data
                     self.next_track_info = latest
                     self.next_track_sample_rate = sample_rate
