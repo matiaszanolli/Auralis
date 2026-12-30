@@ -190,7 +190,8 @@ class PlayerStreamingMixin:
                 # Ignoring that re-armed the spawn in the finally block, so every
                 # get_audio_chunk() call retried (thousands of attempts a second).
                 # Finish once, unless the user's stop() is what made it False.
-                if not self._stop_requested.is_set():
+                if (not self._stop_requested.is_set()
+                        and not self._cleanup_in_progress.is_set()):
                     self._finish_playback()
         except Exception:
             # next_track() failed (e.g. queue race before lock fix, file error).

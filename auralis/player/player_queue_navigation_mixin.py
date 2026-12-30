@@ -103,6 +103,11 @@ class PlayerQueueNavigationMixin:
             # installed. Lock nesting `_audio_lock → PlaybackController._lock`
             # matches `get_audio_chunk()`, so no inversion risk.
             nonlocal current_file
+            # A cleanup() landing between the engine's abort poll and this hook
+            # must not reset position or arm fingerprinting on a dying player
+            # (#6877).
+            if self._cleanup_in_progress.is_set():
+                return
             # Reset position to 0 for the incoming track (#2283). Both the
             # prebuffer and fallback paths bypass AudioPlayer.load_file(), so
             # the playback.stop() that normally resets position never runs.
@@ -120,6 +125,11 @@ class PlayerQueueNavigationMixin:
 
         if not advanced:
             return False
+        # cleanup() may have started while the advance was completing; skip its
+        # post-swap side effects so nothing touches a closed processor or
+        # fingerprint service (#6877).
+        if self._cleanup_in_progress.is_set():
+            return False
 
         if completed:
             self.integration.record_track_completion()
@@ -130,7 +140,7 @@ class PlayerQueueNavigationMixin:
         # mastering keeps the previous track's fingerprint, and any
         # in-flight fingerprint thread for the previous file would pass
         # the staleness guard and be applied to the new track (#3463).
-        if current_file:
+        if current_file and not self._cleanup_in_progress.is_set():
             self._schedule_fingerprint_load(current_file)
 
         # #3712: use `_stop_requested.is_set()` for the cancellation

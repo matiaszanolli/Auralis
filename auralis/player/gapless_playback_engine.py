@@ -201,7 +201,7 @@ class GaplessPlaybackEngine(PrebufferMixin):
             # Under _audio_lock so get_audio_chunk() never slices the old array mid-swap (#2423); `on_swap`
             # (the caller's seek(0, …) reset) runs in the same hold, atomic with chunk reads (#3717, #2283).
             with self.file_manager._audio_lock:
-                if self.file_manager.closed:  # cleanup() ran after the abort poll (#6528)
+                if self.file_manager.closed or (abort is not None and abort()):  # #6528, #6877
                     return False
                 self.file_manager.audio_data = audio_data
                 self.file_manager.sample_rate = sample_rate
