@@ -26,6 +26,10 @@ from ..models.base import track_playlist
 from .base import BaseRepository
 
 
+class StalePlaylistOrder(Exception):
+    """The requested move refers to a previous playlist order."""
+
+
 class PlaylistOrderingMixin(BaseRepository):
     """Remove/clear/reorder operations, sharing the repository's session factory.
 
@@ -106,7 +110,9 @@ class PlaylistOrderingMixin(BaseRepository):
             info(f"Cleared playlist: {playlist.name}")
             return True
 
-    def reorder_track(self, playlist_id: int, from_index: int, to_index: int) -> bool:
+    def reorder_track(
+        self, playlist_id: int, from_index: int, to_index: int, expected_track_ids: list[int] | None = None
+    ) -> bool:
         """Reorder a track within a playlist.
 
         #3725: operates directly on the explicit ``position`` column
@@ -153,6 +159,8 @@ class PlaylistOrderingMixin(BaseRepository):
                 .order_by(track_playlist.c.position, track_playlist.c.track_id)
             ).scalars().all())
 
+            if expected_track_ids is not None and ordered_track_ids != expected_track_ids:
+                raise StalePlaylistOrder("Playlist changed, refresh before editing")
             size = len(ordered_track_ids)
             if not (0 <= from_index < size):
                 error(f"Invalid from_index: {from_index} (playlist size {size})")

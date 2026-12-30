@@ -205,14 +205,14 @@ class QueueController(QueueLockedStateMixin, QueueLoadingMixin):
             self._notify_changed()
         return removed
 
-    def remove_if_index_matches_current(self, index: int) -> tuple[bool, bool]:
+    def remove_if_index_matches_current(self, index: int, revision: str | None = None) -> tuple[bool, bool]:
         """Atomically remove a track and report whether it was current (#5360).
 
         See QueueManager.remove_if_index_matches_current for the race this
         closes — a two-step "read current_index, then remove" is vulnerable
         to a concurrent advance/next/previous landing in between.
         """
-        result: tuple[bool, bool] = self.queue.remove_if_index_matches_current(index)
+        result: tuple[bool, bool] = self.queue.remove_if_index_matches_current(index, revision)
         if result[0]:
             self._notify_changed()
         return result
@@ -241,16 +241,16 @@ class QueueController(QueueLockedStateMixin, QueueLoadingMixin):
             self._notify_changed()
         return restored
 
-    def reorder_tracks(self, new_order: list[int]) -> bool:
+    def reorder_tracks(self, new_order: list[int], revision: str | None = None) -> bool:
         """Reorder tracks according to new index order"""
-        reordered: bool = self.queue.reorder_tracks(new_order)
+        reordered: bool = self.queue.reorder_tracks(new_order, revision)
         if reordered:
             self._notify_changed()
         return reordered
 
-    def move_track(self, from_index: int, to_index: int) -> bool:
+    def move_track(self, from_index: int, to_index: int, revision: str | None = None) -> bool:
         """Move one track while preserving the currently selected track."""
-        moved: bool = self.queue.move_track(from_index, to_index)
+        moved: bool = self.queue.move_track(from_index, to_index, revision)
         if moved:
             self._notify_changed()
         return moved

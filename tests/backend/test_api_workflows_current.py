@@ -59,11 +59,15 @@ def test_a_track_is_listed_fetched_and_favourited_then_unfavourited(client, thre
     assert one["artists"] == ["Workflow Artist 0"]
 
     assert _write(client, "post", f"/api/library/tracks/{three_tracks[0]}/favorite").json()["favorite"] is True
-    favourites = client.get("/api/library/tracks/favorites").json()["tracks"]
+    response = client.get("/api/library/tracks/favorites")
+    assert response.status_code == 200
+    favourites = response.json()["tracks"]
     assert three_tracks[0] in {t["id"] for t in favourites}
 
     assert _write(client, "delete", f"/api/library/tracks/{three_tracks[0]}/favorite").json()["favorite"] is False
-    favourites = client.get("/api/library/tracks/favorites").json()["tracks"]
+    response = client.get("/api/library/tracks/favorites")
+    assert response.status_code == 200
+    favourites = response.json()["tracks"]
     assert three_tracks[0] not in {t["id"] for t in favourites}
 
 
@@ -100,10 +104,15 @@ def test_a_queue_is_set_edited_and_read_back(client, three_tracks):
     assert _write(client, "post", "/api/player/queue/add-track", json={"track_id": c}).status_code == 200
     assert [t["id"] for t in client.get("/api/player/queue").json()["tracks"]] == [a, b, c]
 
-    assert _write(client, "put", "/api/player/queue/move", json={"from_index": 2, "to_index": 0}).status_code == 200
+    params = {"revision": client.get("/api/player/queue").json()["revision"]}
+    move = {"from_index": 2, "to_index": 0}
+    for status in (200, 409):
+        assert _write(client, "put", "/api/player/queue/move", params=params, json=move).status_code == status
     assert [t["id"] for t in client.get("/api/player/queue").json()["tracks"]] == [c, a, b]
 
-    assert _write(client, "delete", "/api/player/queue/1").status_code == 200
+    params = {"revision": client.get("/api/player/queue").json()["revision"]}
+    for status in (200, 409):
+        assert _write(client, "delete", "/api/player/queue/1", params=params).status_code == status
     assert [t["id"] for t in client.get("/api/player/queue").json()["tracks"]] == [c, b]
 
     assert _write(client, "post", "/api/player/queue/clear").status_code == 200
@@ -174,3 +183,19 @@ def test_enhancement_settings_round_trip_and_reject_unknown_presets(client):
     assert client.get("/api/player/enhancement/status").json()["preset"] == "adaptive"
 
     _write(client, "post", "/api/player/enhancement/intensity", json={"intensity": status["intensity"]})
+
+
+def test_duplicate_queue_entries_survive_retries(client, three_tracks):
+    a, b, c = three_tracks
+    url = "/api/player/queue"
+    assert _write(client, "post", url, json={"tracks": [a, b, b, c]}).status_code == 200
+    assert _write(client, "delete", url + "/1").status_code == 422
+    for method, suffix, kwargs in [
+        ("delete", "/1", {}),
+        ("put", "/reorder", {"json": {"new_order": [1, 0, 2]}}),
+    ]:
+        revision = client.get(url).json()["revision"]
+        for status in (200, 409):
+            response = _write(client, method, url + suffix, params={"revision": revision}, **kwargs)
+            assert response.status_code == status
+    assert [t["id"] for t in client.get(url).json()["tracks"]] == [b, a, c]

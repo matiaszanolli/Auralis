@@ -221,6 +221,13 @@ async def process_job(engine: "ProcessingEngine", job: ProcessingJob) -> None:
             await persist(engine, job)
 
 
+def signal_decode_stop(engine: "ProcessingEngine", job_id: str) -> None:
+    """Task cancellation alone cannot stop a decoder running in a thread."""
+    event = engine._cancel_events.get(job_id)
+    if event is not None:
+        event.set()
+
+
 async def cancel_job(engine: "ProcessingEngine", job_id: str) -> bool:
     """Cancel a job.
 
@@ -242,14 +249,7 @@ async def cancel_job(engine: "ProcessingEngine", job_id: str) -> bool:
         if was_queued:
             engine._worker.job_queue.discard(job)
 
-    # Signal the loader to terminate any in-flight FFmpeg child (#4496).
-    # task.cancel() alone injects CancelledError only at the next await, but
-    # the task is parked inside a to_thread FFmpeg decode that cannot be
-    # interrupted that way; setting the event kills the child promptly and
-    # frees the worker thread. Safe to set even if no decode is in flight.
-    cancel_event = engine._cancel_events.get(job_id)
-    if cancel_event is not None:
-        cancel_event.set()
+    signal_decode_stop(engine, job_id)
 
     # Cancel the asyncio Task outside the lock — the await would block under
     # the lock. cancel_task() is the single lookup-and-cancel implementation

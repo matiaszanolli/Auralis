@@ -124,9 +124,16 @@ async def stream_normal_audio(
             with sf.SoundFile(filepath) as audio_file:
                 return audio_file.samplerate, audio_file.channels, audio_file.frames
 
-        sample_rate, channels, total_frames = await asyncio.to_thread(
-            _get_audio_info, streaming_filepath
-        )
+        try:
+            sample_rate, channels, total_frames = await asyncio.wait_for(
+                asyncio.to_thread(_get_audio_info, streaming_filepath),
+                timeout=_asc.CHUNK_PROCESS_TIMEOUT,
+            )
+        except TimeoutError:
+            await controller._send_error(
+                websocket, track_id, "Storage timeout reading audio header", stream_continues=False
+            )
+            return
 
         # Calculate chunks (NO overlap for normal streaming - no crossfade
         # applied). #3775: pulls CHUNK_DURATION from chunk_boundaries instead
@@ -136,8 +143,7 @@ async def stream_normal_audio(
         from .chunk_boundaries import normal_stream_plan
         plan = normal_stream_plan(total_frames, sample_rate, start_position)
         duration = plan.duration
-        # Report playback position to the cache manager so the streamlined
-        # cache worker can prefetch chunks for this track (#5959).
+        # Publishing the normal preset suspends processed prefetch.
         await streamlined_cache_manager.update_position(
             track_id=track_id,
             position=plan.effective_position,
@@ -157,22 +163,7 @@ async def stream_normal_audio(
             + (f", seek={start_position:.1f}s (chunk {start_chunk})" if start_chunk > 0 else "")
         )
 
-        # When resuming mid-track (start_position > 0), emit is_seek=true so
-        # the client preserves its AudioContext + PCMStreamBuffer instead of
-        # tearing them down (click-free WS reconnect resume, fixes #3755;
-        # mirrors the enhanced path since #3185). chunk_interval ==
-        # chunk_duration here (no overlap), so seek_offset is the
-        # within-chunk offset of start_position.
-        #
-        # #4560: seek_offset is INFORMATIONAL. This path used to locate the
-        # containing chunk correctly and then stream it from its start,
-        # delegating the trim to the client by advertising seek_offset — but no
-        # client ever consumed that field, so up to CHUNK_DURATION (15 s) of
-        # already-heard audio was replayed on every normal-mode seek and every
-        # WS reconnect-resume, while the UI jumped to the requested position.
-        # The server is now authoritative and trims the first chunk itself,
-        # matching the enhanced path (stream_seek.py). Only one side may trim:
-        # adding a client-side trim on top of this would double-skip.
+        # Preserve the client buffer on resume. Only the server trims the first chunk.
         seek_offset = plan.seek_offset
         first_chunk_trim_samples = plan.first_chunk_trim_samples
         seek_kwargs: dict[str, Any] = {}
@@ -189,19 +180,9 @@ async def stream_normal_audio(
             intensity=1.0,   # Full intensity (original)
             sample_rate=sample_rate,
             channels=channels,
-            # #3768: emit the FULL track's chunk count as a stable
-            # denominator across seeks; start_chunk (via seek_kwargs)
-            # lets the client offset the numerator (matches enhanced
-            # path convention since #3185).
+            # Count and duration describe the full track across seeks.
             total_chunks=total_chunks,
             chunk_duration=chunk_duration,
-            # #4431: full track duration, not duration remaining from the
-            # seek point — matches stream_enhanced.py/stream_seek.py's
-            # `total_duration=processor.duration` convention (and this same
-            # function's own `total_chunks`, which is already the full,
-            # seek-stable count per #3768 immediately above). The FE only
-            # ever read this field inside a DEBUG console.log, never stored
-            # it, so this was latent drift rather than an observed bug.
             total_duration=duration,
             **seek_kwargs,
         ):

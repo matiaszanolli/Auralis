@@ -91,22 +91,20 @@ class TestPlaylistAddAtPosition:
 
 class TestPlaylistReorder:
     def test_moves_a_track_rather_than_duplicating_it(self, client, library):
-        db, playlist_id, _ = library
-
+        db, playlist_id, ids = library
         with patch.dict("main.globals_dict", {"repository_factory": db.repositories}):
-            response = client.put(
-                f"/api/playlists/{playlist_id}/tracks/reorder", json={"from_index": 0, "to_index": 2}
-            )
-
-        assert response.status_code == 200
+            body = {"from_index": 0, "to_index": 2, "expected_track_ids": ids[:3]}
+            for status in (200, 409):
+                response = client.put(f"/api/playlists/{playlist_id}/tracks/reorder", json=body)
+                assert response.status_code == status
         assert _titles(db, playlist_id) == ["B", "C", "A"]
 
     def test_an_index_past_the_end_is_a_400_and_changes_nothing(self, client, library):
-        db, playlist_id, _ = library
+        db, playlist_id, ids = library
 
         with patch.dict("main.globals_dict", {"repository_factory": db.repositories}):
             response = client.put(
-                f"/api/playlists/{playlist_id}/tracks/reorder", json={"from_index": 0, "to_index": 9}
+                f"/api/playlists/{playlist_id}/tracks/reorder", json={"from_index": 0, "to_index": 9, "expected_track_ids": ids[:3]}
             )
 
         assert response.status_code == 400

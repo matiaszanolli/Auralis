@@ -7,8 +7,6 @@ Simple background worker that builds two-tier caches:
 - Priority 2: Full track cache (Tier 2) - enables instant seeking
 - Priority 3: Previous track - enables instant back button
 
-Replaces complex multi-tier worker (373 lines) with simple predictive logic (~150 lines).
-
 This module is the public facade (#5037): it owns the worker lifecycle and the
 per-chunk processing entry point, and composes three siblings: the processor
 cache (``core/streamlined_processor_cache.py``), its render leases and close
@@ -70,6 +68,7 @@ class StreamlinedCacheWorker(WorkerLifecycleMixin):
         self._worker_task: asyncio.Task[None] | None = None
 
         # Tier-2 builder state (#5977)
+        self._building_status: object | None = None
         self._building_track_id: int | None = None
         self._building_chunk_idx: int = 0
         self._building_attempts, self._tier2_complete_logged_for = 0, None
@@ -232,7 +231,7 @@ class StreamlinedCacheWorker(WorkerLifecycleMixin):
 
             await asyncio.sleep(_CHUNK_YIELD_S)
 
-            return chunk_path
+            return chunk_path or None
 
         except Exception as e:
             logger.error(f"[{tier}] Failed to process chunk {chunk_idx}: {e}", exc_info=True)

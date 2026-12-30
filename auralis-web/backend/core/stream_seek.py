@@ -165,5 +165,5 @@ async def stream_enhanced_audio_from_position(
 
     await run_enhanced_stream(
         controller, track_id, preset, intensity, websocket,
-        flavour=_FLAVOUR, validate_file_path=validate_file_path, body=body,
+        start_position=start_position, flavour=_FLAVOUR, validate_file_path=validate_file_path, body=body,
     )

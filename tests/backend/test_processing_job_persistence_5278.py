@@ -221,3 +221,37 @@ def test_a_v19_library_gains_the_table_on_upgrade(db_path: Path) -> None:
     with closing(sqlite3.connect(db_path)) as connection:
         versions = [v for (v,) in connection.execute("SELECT version FROM schema_version")]
     assert max(versions) == __db_schema_version__
+
+
+@pytest.mark.parametrize("completed", [True, False])
+async def test_shutdown_during_decode_or_cleanup(db_path, completed):
+    import threading
+
+    engine = _engine(db_path)
+    job_id = await _create(engine)
+    job = engine.jobs[job_id]
+    engine._worker.job_queue.discard(job)
+    token = engine._cancel_events[job_id] = threading.Event()
+    job.status = ProcessingStatus.COMPLETED if completed else ProcessingStatus.PROCESSING
+    if completed:
+        job.completed_at = datetime.now()
+    task = asyncio.create_task(asyncio.sleep(0 if completed else 60))
+    engine._worker._tasks[job_id] = task
+    await engine.stop_worker()
+    assert token.is_set() == (not completed)
+    assert task.cancelled() == (not completed)
+    assert _rows(db_path)[job_id] == ("completed" if completed else "interrupted")
+
+
+async def test_failed_expiry_delete_preserves_other_jobs(db_path):
+    engine = _engine(db_path)
+    valid = await _create(engine)
+    old = engine.jobs[await _create(engine)]
+    old.status = ProcessingStatus.FAILED
+    old.completed_at = datetime.now() - timedelta(days=2)
+    await engine.job_store.save(old)
+    repo = engine.job_store._repository()
+    with patch.object(type(repo), "delete", side_effect=RuntimeError("busy")) as delete:
+        restored = await engine.job_store.restore(1)
+    delete.assert_called_once_with([old.job_id])
+    assert [job.job_id for job in restored] == [valid]

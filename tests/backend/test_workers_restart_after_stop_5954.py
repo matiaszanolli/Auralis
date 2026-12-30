@@ -98,3 +98,27 @@ async def test_auto_scanner_runs_again_after_stop():
 
     assert before >= 1
     assert cycles > before  # the restarted loop actually ran
+
+
+@pytest.mark.parametrize("shutdown", [False, True])
+async def test_refused_reset_waits_for_old_pool_before_resuming(monkeypatch, shutdown):
+    from config.background_workers import WORKER_STOP_KWARGS, stop_background_workers
+
+    queue = _queue(1, linger=0.08)
+    await queue.start()
+    old = queue.workers[0]
+    monkeypatch.setitem(WORKER_STOP_KWARGS, "fingerprint_queue", {"timeout": 0.001})
+    refused = []
+    await stop_background_workers({"fingerprint_queue": queue}.get, refused)
+    assert refused == ["fingerprint_queue"]
+    assert queue.should_stop
+    if shutdown:
+        await queue.stop()
+    try:
+        async with asyncio.timeout(2):
+            while not shutdown and queue.should_stop:
+                await asyncio.sleep(0.01)
+        assert not old.is_alive()
+        assert sum(w.is_alive() for w in queue.workers) == (0 if shutdown else 1)
+    finally:
+        await queue.stop()

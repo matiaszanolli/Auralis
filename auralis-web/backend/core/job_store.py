@@ -150,7 +150,11 @@ class JobStore:
                     expired.append(job.job_id)
                 else:
                     kept.append(job)
-            repository.delete(expired)
+            if expired:
+                try:
+                    repository.delete(expired)
+                except Exception:
+                    logger.warning("Could not delete expired jobs during restore", exc_info=True)
             return kept
 
         try:

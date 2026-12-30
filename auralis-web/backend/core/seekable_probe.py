@@ -5,15 +5,12 @@ Seekable Audio Probe
 Decides whether libsndfile can read a track in place (`can_seek_natively`), so
 `SeekableSource` converts only the files that genuinely need it.
 
-Trigger on capability, not on extension (#4737): libsndfile 1.2.x opens MP3, OGG
-and FLAC natively although `FFMPEG_FORMATS` lists MP3 and OGG, so converting on
-suffix would ADD a full decode for `.mp3`, the dominant library format. The
-decision is made by actually trying to open the file.
+Prefer native access when the two decoders agree on the timeline.
 
 Opening is not the same as reading all of it (#6314). For an MP3 with no Xing
 header libsndfile opens fine but sizes the file wrongly and silently stops
 short. For the FFmpeg formats, `can_seek_natively` therefore also requires
-libsndfile's length to match ffprobe's; only a disagreement pays the decode.
+libsndfile's length and frame rate to match ffprobe's.
 
 :copyright: (C) 2024 Auralis Team
 :license: AGPL-3.0-or-later (dual-licensed, see LICENSE / COMMERCIAL_LICENSE.md)
@@ -37,8 +34,8 @@ _PROBE_CACHE_SIZE = 64  # ffprobe durations remembered, keyed by path + content 
 
 
 @functools.lru_cache(maxsize=_PROBE_CACHE_SIZE)
-def _ffprobe_duration(filepath: str, signature: str) -> float:
-    """ffprobe's duration for this exact file content; raises when it has none.
+def _ffprobe_duration(filepath: str, signature: str) -> tuple[float, int]:
+    """ffprobe's duration and sample rate for this exact file content; raises when it has none.
 
     Keyed on the signature so an edited file re-probes, and a failure is raised
     (never cached) so a transient ffprobe error is retried next time.
@@ -47,17 +44,19 @@ def _ffprobe_duration(filepath: str, signature: str) -> float:
     duration = meta.get("duration_seconds")
     if meta.get("error") or not duration or duration <= 0:
         raise LookupError(f"no ffprobe duration for {Path(filepath).name}")
-    return float(duration)
+    return float(duration), int(meta.get("sample_rate") or 0)
 
 
-def _length_agrees_with_ffmpeg(filepath: str, libsndfile_duration: float) -> bool:
+def _length_agrees_with_ffmpeg(filepath: str, libsndfile_duration: float, rate: int) -> bool:
     """False when libsndfile reads materially less (or more) than FFmpeg decodes."""
     if Path(filepath).suffix.lower() not in FFMPEG_FORMATS:
         return True  # libsndfile is the reference decoder for these
     try:
-        reference = _ffprobe_duration(filepath, FileSignatureService.generate(filepath))
+        reference, reference_rate = _ffprobe_duration(filepath, FileSignatureService.generate(filepath))
     except Exception:
         return True  # nothing to compare against: keep the in-place read
+    if reference_rate and rate != reference_rate:
+        return False
     tolerance = max(LENGTH_AGREEMENT_TOLERANCE_S, LENGTH_AGREEMENT_TOLERANCE_FRACTION * reference)
     return abs(libsndfile_duration - reference) <= tolerance
 
@@ -74,7 +73,8 @@ def can_seek_natively(filepath: str) -> bool:
         import soundfile as sf
 
         with sf.SoundFile(filepath) as handle:
-            duration = handle.frames / handle.samplerate if handle.samplerate else 0.0
+            rate = handle.samplerate
+            duration = handle.frames / rate if rate else 0.0
     except Exception:
         return False
-    return _length_agrees_with_ffmpeg(filepath, duration)
+    return _length_agrees_with_ffmpeg(filepath, duration, rate)

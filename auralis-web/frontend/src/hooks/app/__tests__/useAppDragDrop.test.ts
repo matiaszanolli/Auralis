@@ -17,6 +17,12 @@ describe('useAppDragDrop', () => {
 
     // Set up MSW handlers for drag-drop endpoints
     server.use(
+      http.get('/api/player/queue', () => HttpResponse.json({
+        revision: 'v1', tracks: [2, 1, 3, 4].map(id => ({ id })),
+      })),
+      http.get('/api/playlists/:id', () => HttpResponse.json({
+        tracks: [1, 2, 3].map(id => ({ id })),
+      })),
       // Add to playlist
       http.post('/api/playlists/:id/tracks/add', () => {
         return HttpResponse.json({ success: true });

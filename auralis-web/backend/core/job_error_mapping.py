@@ -22,6 +22,10 @@ from core.encoding import WAVEncoderError
 
 __all__ = ["_safe_error_message"]
 
+class MissingReferenceError(FileNotFoundError):
+    """A required reference disappeared between submission and decoding."""
+
+
 # Maps exception types to user-safe messages.  Order matters: first
 # match wins, so put specific types before broad ones.
 _ERROR_CATEGORIES: list[tuple[type[BaseException], str]] = [
@@ -32,6 +36,7 @@ _ERROR_CATEGORIES: list[tuple[type[BaseException], str]] = [
     # lost the mapping and reported encoder failures under the generic
     # message. It now comes from the core.encoding package, which is a normal
     # relative sibling and cannot fail to import, so it is stated inline.
+    (MissingReferenceError, "Required reference audio file is missing"),
     (WAVEncoderError, "Audio encoding failed"),
     # #6107: used to be a silent bypass reported as "Processing complete".
     (FingerprintUnavailable, "Audio analysis failed; the track was not mastered"),

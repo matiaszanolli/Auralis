@@ -77,7 +77,10 @@ async def stop_background_workers(
         if worker is None:
             continue
         try:
-            if await _maybe_await(worker.stop(**WORKER_STOP_KWARGS.get(key, {}))) is False:
+            kwargs = WORKER_STOP_KWARGS.get(key, {})
+            if key == "fingerprint_queue" and unstopped is not None:
+                kwargs = {**kwargs, "resume_on_timeout": True}
+            if await _maybe_await(worker.stop(**kwargs)) is False:
                 logger.warning("Background worker %s did not stop within its timeout", key)
                 if unstopped is not None:
                     unstopped.append(key)

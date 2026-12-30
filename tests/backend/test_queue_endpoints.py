@@ -81,7 +81,7 @@ class TestRemoveFromQueue:
             'player_state_manager': mock_state
         }), patch('main.manager', mock_ws):
 
-            response = client.delete("/api/player/queue/2")
+            response = client.delete("/api/player/queue/2", params={"revision": queue_manager.get_queue_info()["revision"]})
             assert response.status_code == 200
 
             data = response.json()
@@ -101,7 +101,7 @@ class TestRemoveFromQueue:
             'player_state_manager': mock_state
         }):
             # Index 999 is out of range
-            response = client.delete("/api/player/queue/999")
+            response = client.delete("/api/player/queue/999", params={"revision": queue_manager.get_queue_info()["revision"]})
             assert response.status_code == 400
             assert "Invalid index" in response.json()['detail']
 
@@ -117,13 +117,13 @@ class TestRemoveFromQueue:
             'audio_player': mock_player,
             'player_state_manager': mock_state
         }):
-            response = client.delete("/api/player/queue/-1")
+            response = client.delete("/api/player/queue/-1", params={"revision": queue_manager.get_queue_info()["revision"]})
             assert response.status_code == 422
 
     def test_remove_no_player(self, client):
         """Test removing when player is not available"""
         with patch.dict('main.globals_dict', {'audio_player': None}):
-            response = client.delete("/api/player/queue/0")
+            response = client.delete("/api/player/queue/0", params={"revision": "unused"})
             assert response.status_code == 503
 
     def test_remove_uses_the_atomic_check_not_a_separate_read_and_remove(self, client, queue_manager):
@@ -140,9 +140,9 @@ class TestRemoveFromQueue:
         real_atomic = queue_manager.remove_if_index_matches_current
         calls: list[int] = []
 
-        def _spy(index):
+        def _spy(index, revision):
             calls.append(index)
-            return real_atomic(index)
+            return real_atomic(index, revision)
 
         queue_manager.remove_if_index_matches_current = _spy
         queue_manager.remove_track = Mock(side_effect=AssertionError(
@@ -156,7 +156,7 @@ class TestRemoveFromQueue:
         }), patch('main.manager', mock_ws):
             # Index 0 == queue_manager.current_index (fixture default) — the
             # was_current=True path, which is the one this issue is about.
-            response = client.delete("/api/player/queue/0")
+            response = client.delete("/api/player/queue/0", params={"revision": queue_manager.get_queue_info()["revision"]})
 
         assert response.status_code == 200
         assert calls == [0]
@@ -180,7 +180,7 @@ class TestReorderQueue:
         }), patch('main.manager', mock_ws):
 
             new_order = [4, 3, 2, 1, 0]  # Reverse order
-            response = client.put("/api/player/queue/reorder", json={
+            response = client.put("/api/player/queue/reorder", params={"revision": queue_manager.get_queue_info()["revision"]}, json={
                 "new_order": new_order
             })
 
@@ -199,7 +199,7 @@ class TestReorderQueue:
             'audio_player': mock_player,
             'player_state_manager': mock_state
         }):
-            response = client.put("/api/player/queue/reorder", json={
+            response = client.put("/api/player/queue/reorder", params={"revision": queue_manager.get_queue_info()["revision"]}, json={
                 "new_order": [0, 1, 2]  # Too few
             })
             assert response.status_code == 400
@@ -215,7 +215,7 @@ class TestReorderQueue:
             'audio_player': mock_player,
             'player_state_manager': mock_state
         }):
-            response = client.put("/api/player/queue/reorder", json={
+            response = client.put("/api/player/queue/reorder", params={"revision": queue_manager.get_queue_info()["revision"]}, json={
                 "new_order": [0, 0, 0, 0, 0]  # All duplicates
             })
             assert response.status_code == 400
@@ -231,7 +231,7 @@ class TestReorderQueue:
             'audio_player': mock_player,
             'player_state_manager': mock_state
         }):
-            response = client.put("/api/player/queue/reorder", json={
+            response = client.put("/api/player/queue/reorder", params={"revision": queue_manager.get_queue_info()["revision"]}, json={
                 "new_order": [0, 1, 2, 3, 999]  # 999 is invalid
             })
             assert response.status_code == 400
@@ -337,10 +337,10 @@ class TestQueueIntegration:
         # Just verify endpoints exist (they may return 503 if player not initialized)
         # But they should not return 404 (not found)
 
-        response = client.delete("/api/player/queue/0")
+        response = client.delete("/api/player/queue/0", params={"revision": "unused"})
         assert response.status_code != 404  # Endpoint exists
 
-        response = client.put("/api/player/queue/reorder", json={"new_order": []})
+        response = client.put("/api/player/queue/reorder", params={"revision": "unused"}, json={"new_order": []})
         assert response.status_code != 404
 
         response = client.post("/api/player/queue/clear")
@@ -367,11 +367,11 @@ class TestQueueIntegration:
         }), patch('main.manager', mock_ws):
 
             # 1. Remove a track
-            response = client.delete("/api/player/queue/1")
+            response = client.delete("/api/player/queue/1", params={"revision": queue_manager.get_queue_info()["revision"]})
             assert response.status_code == 200
 
             # 2. Reorder queue
-            response = client.put("/api/player/queue/reorder", json={
+            response = client.put("/api/player/queue/reorder", params={"revision": queue_manager.get_queue_info()["revision"]}, json={
                 "new_order": [3, 2, 1, 0]
             })
             assert response.status_code == 200

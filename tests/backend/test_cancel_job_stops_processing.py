@@ -277,3 +277,36 @@ async def test_worker_continues_after_job_cancellation():
     assert "job-normal" in completed_jobs, (
         "Worker must continue processing after a job cancellation"
     )
+
+
+@pytest.mark.parametrize("reference", [False, True])
+async def test_shutdown_signals_the_active_decode(tmp_path, reference):
+    import numpy as np
+
+    engine = _make_engine()
+    job = _make_job()
+    engine.jobs[job.job_id] = job
+    ref = tmp_path / "ref.wav"
+    ref.touch()
+    if reference:
+        job.mode = "hybrid"
+        job.settings["reference_path"] = str(ref)
+    entered = threading.Event()
+    stopped = threading.Event()
+
+    def load(path, *, cancel_event):
+        if reference and path == job.input_path:
+            return np.zeros((100, 2), dtype=np.float32), 44100
+        entered.set()
+        if cancel_event.wait(3):
+            stopped.set()
+        raise RuntimeError("decode finished")
+
+    with patch("core.job_execution.load_audio", side_effect=load), \
+         patch.object(engine, "_get_or_create_processor", return_value=MagicMock()):
+        task = asyncio.create_task(engine._worker._run_job(job))
+        assert await asyncio.to_thread(entered.wait, 2)
+        await engine.stop_worker()
+        assert await asyncio.to_thread(stopped.wait, 1)
+        assert task.cancelled()
+        assert job.status == ProcessingStatus.INTERRUPTED

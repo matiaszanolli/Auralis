@@ -128,19 +128,15 @@ async def setup_connection(
     # it and returns; its `finally` is already guarded by None checks that
     # both hold here.
     await manager.connect(websocket)
-    connection_id = _ws_id(websocket)
-    heartbeat = HeartbeatManager()
-
-    heartbeat_task = spawn_background_task(
-        run_heartbeat_loop(websocket, heartbeat, connection_id),
-        name=f"ws_heartbeat_{connection_id}",
-    )
-
-    # Everything below is best-effort (each push is already independently
-    # guarded) and should never actually raise — but if it ever does, don't
-    # leak heartbeat_task: the caller has no access to it once this function
-    # raises, so it can never be cancelled from outside (#4771).
+    heartbeat_task = None
     try:
+        connection_id = _ws_id(websocket)
+        heartbeat = HeartbeatManager()
+        heartbeat_task = spawn_background_task(
+            run_heartbeat_loop(websocket, heartbeat, connection_id),
+            name=f"ws_heartbeat_{connection_id}",
+        )
+
         # Immediately send current enhancement settings so a reconnecting
         # frontend syncs its Redux store without waiting for the next
         # broadcast (fixes #2507).
@@ -176,8 +172,13 @@ async def setup_connection(
                 # Best-effort: don't fail the connection (#4368 — was a bare
                 # pass, hiding genuine send failures from debugging).
                 logger.debug("Initial player-state push failed", exc_info=True)
-    except Exception:
-        heartbeat_task.cancel()
+    except BaseException:
+        # Ownership passes to the endpoint only on a successful return.
+        try:
+            if heartbeat_task is not None:
+                await _stop_heartbeat(heartbeat_task)
+        finally:
+            await manager.disconnect(websocket)
         raise
 
     return connection_id, heartbeat, heartbeat_task
@@ -285,7 +286,9 @@ async def teardown_connection(
     """
     ws_id = _ws_id(websocket)
     try:
-        await _stop_heartbeat(heartbeat_task)
-        await _stop_stream(state, ws_id)
+        try:
+            await _stop_heartbeat(heartbeat_task)
+        finally:
+            await _stop_stream(state, ws_id)
     finally:
         await _release_connection(websocket, ws_id, manager, rate_limiter)

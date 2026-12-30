@@ -33,7 +33,6 @@ here.
 """
 
 import asyncio
-import logging
 import threading
 from datetime import datetime
 from pathlib import Path
@@ -49,6 +48,7 @@ from auralis.io.saver import save
 from auralis.io.unified_loader import load_audio
 
 from core.job_budget import run_job_dsp
+from core.job_error_mapping import MissingReferenceError
 from core.job_models import ProcessingJob, ProcessingStatus
 from core.job_store import persist
 
@@ -57,7 +57,6 @@ if TYPE_CHECKING:
 
 __all__ = ["prepare_job", "execute_job"]
 
-logger = logging.getLogger(__name__)
 
 
 def _reset_processor_state(processor: HybridProcessor) -> None:
@@ -162,34 +161,7 @@ async def execute_job(
                 )
             result = await run_job_dsp(timeout, processor.process, audio, reference_audio)
         else:
-            # Fall back to adaptive if the reference is unavailable. The
-            # config was already switched to reference/hybrid mode in
-            # _build_config, and `is_reference_mode() and reference is not
-            # None` is the only arm that accepts reference mode — so
-            # calling process(audio) without ALSO moving the config back
-            # raised ValueError instead of falling back at all (#4735).
-            #
-            # The router now rejects reference and hybrid jobs with no
-            # reference at submit time, so this is the narrow race where the
-            # file vanished between request and execution; make it degrade
-            # rather than crash, and say so in the log.
-            logger.warning(
-                "Job %s: mode=%s but reference %r is unavailable; "
-                "falling back to adaptive processing.",
-                job.job_id, job.mode, reference_path,
-            )
-            # The switch is scoped to this call (#5058). The processor is
-            # pooled and HybridProcessor keeps its config by reference, so a
-            # mode left at "adaptive" went back into the pool under the
-            # reference/hybrid key, and the next job with a real reference
-            # silently ran adaptive. A timed-out instance is discarded
-            # (#4727), so restoring under a still-running orphan is harmless.
-            original_mode = processor.config.adaptive.mode
-            processor.config.set_processing_mode("adaptive")
-            try:
-                result = await run_job_dsp(timeout, processor.process, audio)
-            finally:
-                processor.config.set_processing_mode(original_mode)
+            raise MissingReferenceError()
     else:
         # Adaptive mode
         result = await run_job_dsp(timeout, processor.process, audio)

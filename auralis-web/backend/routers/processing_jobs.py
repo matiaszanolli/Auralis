@@ -70,6 +70,9 @@ def _contained_output_path(job_id: str, output_path: str) -> Path:
     return resolved
 
 
+DOWNLOAD_TYPES = {".wav": "audio/wav", ".flac": "audio/flac", ".mp3": "audio/mpeg"}
+
+
 @with_error_handling("download job result")
 async def download_result(
     job_id: str,
@@ -98,12 +101,7 @@ async def download_result(
     output_path = await asyncio.to_thread(_contained_output_path, job_id, job.output_path)
 
     # Determine media type based on file extension
-    media_types = {
-        ".wav": "audio/wav",
-        ".flac": "audio/flac",
-        ".mp3": "audio/mpeg",
-    }
-    media_type = media_types.get(output_path.suffix, "application/octet-stream")
+    media_type = DOWNLOAD_TYPES.get(output_path.suffix, "application/octet-stream")
 
     return FileResponse(
         path=str(output_path),

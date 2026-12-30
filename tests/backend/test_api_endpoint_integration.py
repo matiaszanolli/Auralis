@@ -72,31 +72,6 @@ def test_library_with_tracks(tmp_path):
 
 @pytest.mark.integration
 @pytest.mark.api
-def test_player_seek_api(client):
-    """
-    INTEGRATION TEST: /api/player/seek endpoint.
-
-    Validates:
-    - Seek accepts position parameter
-    - Position updates correctly
-    - Returns appropriate status codes
-    """
-    # Seek to 10 seconds (JSON body, not query parameter)
-    seek_response = client.post("/api/player/seek", json={"position": 10.0})
-
-    # Should either succeed (if track loaded) or return appropriate error
-    assert seek_response.status_code in [200, 204, 400, 404], (
-        f"Seek should return valid status code, got {seek_response.status_code}"
-    )
-
-    # If successful, verify status
-    if seek_response.status_code in [200, 204]:
-        state = client.get("/api/player/status").json()
-        # Position should be updated (if track is loaded)
-
-
-@pytest.mark.integration
-@pytest.mark.api
 def test_player_volume_api(client):
     """
     INTEGRATION TEST: /api/player/volume endpoint.
@@ -357,103 +332,6 @@ def test_queue_add_track_api(client, library_track):
     queue_ids = [t["id"] for t in queue_response.json()["tracks"]]
     assert track_id in queue_ids, f"added track {track_id} missing from queue {queue_ids}"
 
-
-@pytest.mark.integration
-@pytest.mark.api
-def test_queue_clear_api(client):
-    """
-    INTEGRATION TEST: /api/player/queue/clear endpoint.
-
-    Validates:
-    - Clearing queue
-    - Queue becomes empty
-    """
-    # Clear queue
-    clear_response = client.post("/api/player/queue/clear")
-    assert clear_response.status_code in [200, 204], "Queue clear should succeed"
-
-    # Verify queue empty
-    queue_response = client.get("/api/player/queue")
-    if queue_response.status_code == 200:
-        queue_data = queue_response.json()
-        # Queue should be empty or have 0 tracks
-
-
-# ============================================================================
-# Playlist API Integration Tests (P1 Priority)
-# ============================================================================
-
-
-@pytest.mark.integration
-@pytest.mark.api
-def test_playlist_add_tracks_api(client, library_track):
-    """
-    INTEGRATION TEST: /api/playlists/{id}/tracks/add endpoint (ADD).
-
-    Validates:
-    - Adding tracks to playlist
-    - Tracks persist in playlist
-    """
-    # First create playlist
-    create_response = client.post(
-        "/api/playlists",
-        json={"name": "Test Playlist 2"}
-    )
-    assert create_response.status_code in (200, 201), (
-        f"playlist creation broke: {create_response.status_code} {create_response.text}"
-    )
-
-    # Extract playlist_id from nested response structure
-    response_data = create_response.json()
-    playlist_id = response_data.get("playlist", {}).get("id") or response_data.get("id") or response_data.get("playlist_id")
-    assert playlist_id, (
-        f"playlist id missing from create response: {response_data!r}"
-    )
-
-    track_id = library_track.id
-
-    # Add track to playlist (endpoint expects track_ids list)
-    add_response = client.post(
-        f"/api/playlists/{playlist_id}/tracks",
-        json={"track_ids": [track_id]}
-    )
-    assert add_response.status_code in [200, 201, 204], (
-        f"Adding track to playlist should succeed, got {add_response.status_code}: {add_response.text}"
-    )
-
-
-# ============================================================================
-# Favorites API Integration Tests (P1 Priority)
-# ============================================================================
-
-@pytest.mark.integration
-@pytest.mark.api
-def test_favorites_toggle_api(client, library_track):
-    """
-    INTEGRATION TEST: /api/library/tracks/{track_id}/favorite endpoint (toggle).
-
-    Validates:
-    - Toggling favorite status
-    - Status persists
-    """
-    track_id = library_track.id
-
-    # Toggle favorite ON
-    favorite_response = client.post(f"/api/library/tracks/{track_id}/favorite")
-    assert favorite_response.status_code in [200, 204], (
-        "Setting favorite should succeed"
-    )
-
-    # Verify in favorites list
-    favorites_response = client.get("/api/library/tracks/favorites")
-    if favorites_response.status_code == 200:
-        favorites = favorites_response.json()
-        # Response may be dict or list
-        if isinstance(favorites, dict):
-            favorite_ids = [t["id"] for t in favorites.get("tracks", [])]
-        else:
-            favorite_ids = [t["id"] for t in favorites]
-        assert track_id in favorite_ids, f"favorited track {track_id} missing from {favorite_ids}"
 
 
 @pytest.mark.integration

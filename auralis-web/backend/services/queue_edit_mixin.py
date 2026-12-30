@@ -30,19 +30,7 @@ class QueueEditMixin(QueueServiceBase):
     """Operations that add or remove queue entries."""
 
     async def add_track_to_queue(self, track_id: int, position: int | None = None) -> dict[str, Any]:
-        """
-        Add a track to queue at specific position.
-
-        Args:
-            track_id: Track ID to add
-            position: Position to insert at (None = append to end)
-
-        Returns:
-            dict: Success message and updated queue info
-
-        Raises:
-            Exception: If track not found or operation fails
-        """
+        """Insert at the requested position or append when omitted."""
         self._require_queue()
         require_collaborators(library=self.library_database)
 
@@ -203,19 +191,8 @@ class QueueEditMixin(QueueServiceBase):
             await asyncio.to_thread(self.audio_player.playback.stop)
             logger.info("Removed only/last track; stopped playback")
 
-    async def remove_track_from_queue(self, index: int) -> dict[str, Any]:
-        """
-        Remove track from queue at specified index.
-
-        Args:
-            index: Track index to remove
-
-        Returns:
-            dict: Success message and updated queue size
-
-        Raises:
-            Exception: If index invalid or operation fails
-        """
+    async def remove_track_from_queue(self, index: int, revision: str | None = None) -> dict[str, Any]:
+        """Check the supplied queue revision and remove the selected occurrence atomically."""
         self._require_queue()
 
         try:
@@ -227,14 +204,8 @@ class QueueEditMixin(QueueServiceBase):
                 raise InvalidRequest(f"Invalid index: {index}")
 
             async with self._queue_mutation():
-                # #5360: check whether the currently-playing track is the one
-                # being removed, and remove it, in one atomic call — a
-                # separate `index == queue_manager.current_index` read
-                # followed by a separate remove_track(index) call left a gap
-                # where auto-advance/next/previous/a second remove could move
-                # current_index in between, staling the #2403 was_current
-                # determination this reload/stop follow-up depends on.
-                success, was_current = queue_manager.remove_if_index_matches_current(index)
+                # Check current playback and the list revision in the same lock hold.
+                success, was_current = queue_manager.remove_if_index_matches_current(index, revision)
                 if not success:
                     raise OperationFailed("Failed to remove track")
 

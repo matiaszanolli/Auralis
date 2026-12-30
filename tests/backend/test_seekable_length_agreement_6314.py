@@ -115,3 +115,14 @@ def test_a_failed_probe_is_retried_not_cached(healthy_mp3):
         can_seek_natively(healthy_mp3)
         can_seek_natively(healthy_mp3)
     assert probe.call_count == 2
+
+
+def test_low_rate_opus_uses_the_stream_frame_clock(tmp_path):
+    path = str(tmp_path / "low.opus")
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+                    "sine=sample_rate=16000:duration=16", "-c:a", "libopus", path], check=True)
+    with SeekableSource(path) as source, sf.SoundFile(source.resolve()) as reader:
+        assert reader.samplerate == 48000
+        first = reader.read(15 * reader.samplerate)
+        assert reader.tell() == len(first) == 720000
+        assert len(reader.read()) == 48000

@@ -5,7 +5,8 @@ Playlist membership handlers: add, reorder, remove, clear (split from playlists.
 :license: AGPL-3.0-or-later (dual-licensed, see LICENSE / COMMERCIAL_LICENSE.md)
 """
 
-from fastapi import Depends, Path
+from fastapi import Depends, HTTPException, Path
+from auralis.library.repositories.playlist_ordering_mixin import StalePlaylistOrder
 from typing import Annotated, Any
 from websocket.outbound_messages import broadcast_typed
 import asyncio
@@ -137,9 +138,13 @@ async def reorder_playlist_track(
     Raises:
         HTTPException: 400 if the indices are out of range for the playlist
     """
-    reordered = await asyncio.to_thread(
-        repos.playlists.reorder_track, playlist_id, request.from_index, request.to_index
-    )
+    try:
+        reordered = await asyncio.to_thread(
+            repos.playlists.reorder_track, playlist_id, request.from_index, request.to_index,
+            request.expected_track_ids,
+        )
+    except StalePlaylistOrder as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     if not reordered:
         raise BadRequestError("Could not reorder track — index out of range for this playlist")

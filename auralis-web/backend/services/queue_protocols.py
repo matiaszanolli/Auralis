@@ -50,7 +50,7 @@ class QueueManager(Protocol):
         """Remove track at index."""
         ...
 
-    def remove_if_index_matches_current(self, index: int) -> tuple[bool, bool]:
+    def remove_if_index_matches_current(self, index: int, revision: str | None = None) -> tuple[bool, bool]:
         """Atomically remove a track and report whether it was current (#5360)."""
         ...
 
@@ -58,11 +58,11 @@ class QueueManager(Protocol):
         """Get the currently selected queue item."""
         ...
 
-    def reorder_tracks(self, new_order: list[int]) -> bool:
+    def reorder_tracks(self, new_order: list[int], revision: str | None = None) -> bool:
         """Reorder tracks."""
         ...
 
-    def move_track(self, from_index: int, to_index: int) -> bool:
+    def move_track(self, from_index: int, to_index: int, revision: str | None = None) -> bool:
         """Move one track within the queue."""
         ...
 

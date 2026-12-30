@@ -7,6 +7,7 @@ Settings router bodies and the enhancement-settings field list (split from setti
 
 import logging
 from config.limits import MAX_CONCURRENT_SCANS_LIMIT, MAX_SCAN_INTERVAL_S, MIN_SCAN_INTERVAL_S
+from pydantic.json_schema import SkipJsonSchema
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from schemas import DEFAULT_PRESET, BitDepth, EnhancementIntensity, EnhancementPresetLiteral
 import math
@@ -40,46 +41,46 @@ class SettingsUpdateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     # Library
-    scan_folders: list[str] | None = None
-    file_types: list[str] | None = None
-    auto_scan: bool | None = None
-    scan_interval: int | None = Field(default=None, ge=MIN_SCAN_INTERVAL_S, le=MAX_SCAN_INTERVAL_S)
+    scan_folders: list[str] | SkipJsonSchema[None] = Field(default_factory=lambda: None)
+    file_types: list[str] | SkipJsonSchema[None] = Field(default_factory=lambda: None)
+    auto_scan: bool | SkipJsonSchema[None] = Field(default_factory=lambda: None)
+    scan_interval: int | SkipJsonSchema[None] = Field(default_factory=lambda: None, ge=MIN_SCAN_INTERVAL_S, le=MAX_SCAN_INTERVAL_S)
     # Playback
     # 0.0-1.0, NOT the 0-100 scale used by SetVolumeRequest and PlayerState
     # (#4711). Two different scales share the field name across this API; the
     # persisted UserSettings.volume column is normalised (default 0.8), so the
     # scale is stated here rather than renamed — a rename would need a column
     # migration and a stored 0.8 misread as 0-100 is near-silent.
-    volume: float | None = Field(
-        default=None,
+    volume: float | SkipJsonSchema[None] = Field(
+        default_factory=lambda: None,
         ge=0.0,
         le=1.0,
         description="Default playback volume, normalised 0.0-1.0. Note this is "
                     "NOT the 0-100 scale used by POST /api/player/volume.",
     )
     # Audio output
-    output_device: str | None = None
-    bit_depth: BitDepth | None = None
-    sample_rate: int | None = Field(default=None, gt=0)
+    output_device: str | SkipJsonSchema[None] = Field(default_factory=lambda: None)
+    bit_depth: BitDepth | SkipJsonSchema[None] = Field(default_factory=lambda: None)
+    sample_rate: int | SkipJsonSchema[None] = Field(default_factory=lambda: None, gt=0)
     # Interface
-    theme: str | None = None
-    language: str | None = None
-    show_visualizations: bool | None = None
-    mini_player_on_close: bool | None = None
-    single_key_shortcuts: bool | None = None
+    theme: str | SkipJsonSchema[None] = Field(default_factory=lambda: None)
+    language: str | SkipJsonSchema[None] = Field(default_factory=lambda: None)
+    show_visualizations: bool | SkipJsonSchema[None] = Field(default_factory=lambda: None)
+    mini_player_on_close: bool | SkipJsonSchema[None] = Field(default_factory=lambda: None)
+    single_key_shortcuts: bool | SkipJsonSchema[None] = Field(default_factory=lambda: None)
     # Enhancement
     # Constrained to the shared preset enum so an invalid value 422s at the
     # boundary instead of silently falling back to adaptive downstream (#4424).
-    default_preset: EnhancementPresetLiteral | None = None
-    auto_enhance: bool | None = None
+    default_preset: EnhancementPresetLiteral | SkipJsonSchema[None] = Field(default_factory=lambda: None)
+    auto_enhance: bool | SkipJsonSchema[None] = Field(default_factory=lambda: None)
     # Shared constraint (#4600) — same definition the enhancement router uses,
     # so the two cannot drift back apart.
-    enhancement_intensity: EnhancementIntensity | None = None
+    enhancement_intensity: EnhancementIntensity | SkipJsonSchema[None] = Field(default_factory=lambda: None)
     # Advanced
-    cache_size: int | None = Field(default=None, ge=0)
-    max_concurrent_scans: int | None = Field(default=None, ge=1, le=MAX_CONCURRENT_SCANS_LIMIT)
-    enable_analytics: bool | None = None
-    debug_mode: bool | None = None
+    cache_size: int | SkipJsonSchema[None] = Field(default_factory=lambda: None, ge=0)
+    max_concurrent_scans: int | SkipJsonSchema[None] = Field(default_factory=lambda: None, ge=1, le=MAX_CONCURRENT_SCANS_LIMIT)
+    enable_analytics: bool | SkipJsonSchema[None] = Field(default_factory=lambda: None)
+    debug_mode: bool | SkipJsonSchema[None] = Field(default_factory=lambda: None)
 
     @model_validator(mode="before")
     @classmethod

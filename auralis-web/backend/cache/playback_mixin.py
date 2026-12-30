@@ -13,6 +13,7 @@ cache/manager.py (#5238).
 import asyncio
 import logging
 
+from core.intensity_key import intensity_cache_key
 from core.chunk_boundaries import chunk_for_position, content_chunk_count
 from schemas import DEFAULT_INTENSITY, DEFAULT_PRESET
 
@@ -111,7 +112,8 @@ class CachePlaybackMixin(CacheEvictionMixin):
         """
         async with self._lock:
             track_changed = track_id != self.current_track_id
-            preset_changed = preset != self.current_preset
+            preset_changed = (preset != self.current_preset or
+                              intensity_cache_key(intensity) != intensity_cache_key(self.intensity))
             # Captured before the write so the change log below reports the
             # real transition; it previously read the already-updated fields
             # and always printed "X -> X".
@@ -125,12 +127,18 @@ class CachePlaybackMixin(CacheEvictionMixin):
             self.intensity = intensity
 
             # Initialize track status if new track
-            if track_changed and track_duration:
+            if (track_changed or preset_changed) and track_duration:
                 total_chunks = self._calculate_total_chunks(track_duration)
                 self.track_status[track_id] = TrackCacheStatus(
                     track_id=track_id,
                     total_chunks=total_chunks,
                     total_duration=track_duration,
+                    cached_chunks_processed={
+                        chunk.chunk_idx for chunk in self.tier2_cache.values()
+                        if chunk.track_id == track_id and chunk.preset == preset
+                        and intensity_cache_key(chunk.intensity) == intensity_cache_key(intensity)
+                        and 0 <= chunk.chunk_idx < total_chunks
+                    },
                 )
                 logger.info(f"Track {track_id}: {total_chunks} chunks needed ({track_duration:.1f}s)")
 
@@ -143,6 +151,12 @@ class CachePlaybackMixin(CacheEvictionMixin):
             if preset_changed and track_id in self.track_status:
                 await self._clear_tier2_processed_chunks(track_id)
                 logger.info(f"Preset changed: {previous_preset} -> {preset}, cleared processed chunks")
+
+    async def advance_position(self, track_id: int, position: float) -> None:
+        """Delivery progress must never reactivate a stopped or replaced track."""
+        async with self._lock:
+            if self.current_track_id == track_id and self.current_preset != "none":
+                self.current_position = position
 
     async def clear_position(self) -> None:
         """Clear the cache manager's playback position so the streamlined

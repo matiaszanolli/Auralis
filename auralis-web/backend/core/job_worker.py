@@ -5,9 +5,7 @@ Job worker loop for the ProcessingEngine
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Owns the job queue, concurrency semaphore, per-job task registry, and the
-dispatch loop. Extracted from processing_engine.py (#4250); the slot lifecycle,
-fire-and-forget dispatch, and cancellation/stop semantics are unchanged
-(preserves #2332, #2299, #2459, #3531/BE-NEW-73, #2217, #3512/BE-NEW-54, #2746).
+dispatch loop. Shutdown drains terminal jobs and interrupts unfinished work.
 
 The worker holds a back-reference to the engine only to reach the job-lifecycle
 surface it must drive: process_job(), cleanup_old_jobs(), the jobs registry, and
@@ -25,7 +23,8 @@ from datetime import datetime
 from functools import partial
 from typing import TYPE_CHECKING
 
-from core.job_models import ProcessingJob, ProcessingStatus
+from core.job_lifecycle import signal_decode_stop
+from core.job_models import TERMINAL_STATUSES, ProcessingJob, ProcessingStatus
 from core.job_store import INTERRUPTED_MESSAGE, persist
 from core.queued_jobs import QueuedJobs
 from core.task_cancellation import await_cancelled_task
@@ -140,16 +139,20 @@ class JobWorker:
         # did not finish because the BACKEND stopped, not because a user asked:
         # INTERRUPTED, exactly what a restart after a crash reports for them
         # (#5994). cancel_job keeps CANCELLED for the user's own cancel.
-        cancelled: list[asyncio.Task[None]] = []
-        interrupted: list[ProcessingJob] = []
+        draining: list[asyncio.Task[None]] = []
+        to_save: list[ProcessingJob] = []
         for job_id, task in list(self._tasks.items()):
-            if not task.done():
-                task.cancel()
-                cancelled.append(task)
-                job = self._engine.jobs.get(job_id)
-                if job and job.status in (ProcessingStatus.QUEUED, ProcessingStatus.PROCESSING):
-                    self._interrupt(job)
-                    interrupted.append(job)
+            if task.done():
+                continue
+            draining.append(task)
+            job = self._engine.jobs.get(job_id)
+            if job:
+                to_save.append(job)
+                if job.status in TERMINAL_STATUSES:
+                    continue  # Allow final cleanup to finish within the same drain budget.
+                self._interrupt(job)
+            signal_decode_stop(self._engine, job_id)
+            task.cancel()
 
         # #4543: wait for the cancelled tasks to actually unwind, or a job parked
         # in asyncio.to_thread(processor.process, ...) keeps a thread and a
@@ -159,9 +162,9 @@ class JobWorker:
         # wait_for cancels the inner future and then *awaits* it, so a task that
         # swallows CancelledError would hang stop() forever; asyncio.wait leaves
         # stragglers pending and returns.
-        if cancelled:
+        if draining:
             _, still_pending = await asyncio.wait(
-                cancelled, timeout=self.STOP_DRAIN_TIMEOUT_SECONDS
+                draining, timeout=self.STOP_DRAIN_TIMEOUT_SECONDS
             )
             if still_pending:
                 logger.warning(
@@ -178,14 +181,10 @@ class JobWorker:
             self.job_queue.task_done()
             if job.status == ProcessingStatus.QUEUED:
                 self._interrupt(job)
-                interrupted.append(job)
+                to_save.append(job)
 
-        # Persist each interrupted job once, now that everything has unwound. A
-        # running job's own finally also saves it, but a task cancelled before
-        # its first step and every queued job would otherwise be reloaded as
-        # "interrupted by a hard kill" only if the process died, never on a
-        # graceful stop (#5994).
-        for job in interrupted:
+        # Include terminal jobs still in cleanup when the drain timed out.
+        for job in to_save:
             await persist(self._engine, job)
 
         # Drop the finished task so a later `if worker._worker_task:` check

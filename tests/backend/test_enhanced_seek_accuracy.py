@@ -293,3 +293,11 @@ class TestSeekMathUsesSharedConstants:
                 f"{module_path} still contains the naive core-timeline "
                 f"position -> chunk derivation ({forbidden!r}) (#4791)"
             )
+
+
+@pytest.mark.parametrize("tail", [1, 4800, 23999, 24000, 24001])
+def test_end_seek_retains_half_second_across_boundary(tail):
+    duration = 25 + tail / 48000
+    index, offset, pos = chunk_for_position(duration, 3, total_duration=duration)
+    assert emitted_chunk_start(index) + offset == pytest.approx(pos)
+    assert round((duration - pos) * 48000) == 24000

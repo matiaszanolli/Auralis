@@ -436,3 +436,15 @@ class TestFileSignatureInvalidation:
             for call in worker.cache_manager.add_chunk.call_args_list
         ]
         assert recorded_signatures == ["sig-before", "sig-after"]
+
+
+async def test_empty_wav_path_is_a_worker_failure(worker, tmp_path):
+    path = tmp_path / "audio.wav"
+    path.touch()
+    processor = Mock()
+    processor.process_chunk_safe = AsyncMock(return_value=("", None))
+    with patch("core.streamlined_worker.get_or_build_processor", AsyncMock(return_value=processor)):
+        result = await worker._process_chunk(Mock(filepath=str(path)), 1, 0, "adaptive", 1.0, "tier2")
+    processor.process_chunk_safe.assert_awaited_once_with(0)
+    assert result is None
+    worker.cache_manager.add_chunk.assert_not_awaited()

@@ -21,7 +21,7 @@ if _BACKEND not in sys.path:
 
 from analysis.fingerprint_queue import FingerprintQueue  # noqa: E402
 from core.audio_stream_controller import ws_id as _ws_id  # noqa: E402
-from ws_handlers.connection import teardown_connection  # noqa: E402
+from ws_handlers.connection import setup_connection, teardown_connection  # noqa: E402
 from ws_handlers.context import StreamState  # noqa: E402
 
 pytestmark = pytest.mark.asyncio
@@ -77,6 +77,7 @@ async def test_cancelling_teardown_propagates_and_still_disconnects(site):
     idle = asyncio.create_task(asyncio.sleep(3600))
     if site == "heartbeat":
         heartbeat = slow.task
+        state.active_tasks[_ws_id(ws)] = idle
     else:
         heartbeat = idle
         state.active_tasks[_ws_id(ws)] = slow.task
@@ -88,6 +89,9 @@ async def test_cancelling_teardown_propagates_and_still_disconnects(site):
         await waiter
     manager.disconnect.assert_awaited_once_with(ws)
     limiter.cleanup.assert_called_once_with(ws)
+    assert state.active_tasks == {}
+    if site == "heartbeat":
+        assert idle.cancelled()
     idle.cancel()
 
 
@@ -129,3 +133,22 @@ async def test_fingerprint_queue_stop_completes_normally():
     queue._worker_task = asyncio.create_task(asyncio.sleep(3600))
     await queue.stop()
     assert queue._worker_task is None
+
+
+async def test_cancel_initial_sync_unregisters_socket():
+    manager = AsyncMock()
+    ws = AsyncMock()
+    sending = asyncio.Event()
+
+    async def stalled_send(_text):
+        sending.set()
+        await asyncio.Event().wait()
+
+    ws.send_text.side_effect = stalled_send
+    task = asyncio.create_task(setup_connection(ws, manager, dict, None))
+    await asyncio.wait_for(sending.wait(), 2)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    manager.disconnect.assert_awaited_once_with(ws)
+    assert all(t.get_name() != f"ws_heartbeat_{_ws_id(ws)}" for t in asyncio.all_tasks())

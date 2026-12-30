@@ -130,7 +130,7 @@ class TestWindowedComputeOffload:
         assert fpg._compute_windowed_fingerprint_in_thread("/fake.wav") is None
 
     @pytest.mark.asyncio
-    async def test_fingerprint_compute_runs_off_thread(self):
+    async def test_fingerprint_compute_runs_off_thread(self, tmp_path):
         """_generate_via_rust runs the compute on an executor worker, not the
         event loop."""
         main_thread = threading.current_thread()
@@ -145,7 +145,9 @@ class TestWindowedComputeOffload:
         orig = fpg._compute_windowed_fingerprint_in_thread
         fpg._compute_windowed_fingerprint_in_thread = _fake_compute
         try:
-            result = await gen._generate_via_rust(filepath="/fake.wav", track_id=1)
+            path = tmp_path / "audio.wav"
+            path.touch()
+            result = await gen._generate_via_rust(filepath=str(path), track_id=1)
         finally:
             fpg._compute_windowed_fingerprint_in_thread = orig
 
@@ -154,3 +156,15 @@ class TestWindowedComputeOffload:
         assert seen[0] is not main_thread, (
             "the fingerprint compute must run on an executor worker, not the event-loop thread"
         )
+
+
+def test_change_during_analysis_discards_result(tmp_path, monkeypatch):
+    path = tmp_path / "track.wav"
+    path.touch()
+
+    def replace_file(filepath):
+        Path(filepath).write_bytes(b"changed")
+        return {"lufs": -14.0}
+
+    monkeypatch.setattr(fpg, "_compute_windowed_fingerprint_in_thread", replace_file)
+    assert fpg._compute_if_unchanged(str(path)) is None

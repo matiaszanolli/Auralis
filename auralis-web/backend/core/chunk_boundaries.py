@@ -64,9 +64,7 @@ def silence_fallback(sample_rate: int, channels: int, dtype: "np.typing.DTypeLik
     return np.zeros((int(FALLBACK_SILENCE_SECONDS * sample_rate), channels), dtype=dtype)
 
 
-# Minimum amount of new audio the first chunk of a seek must still carry.
-# Below this, the seek advances to the next chunk instead: an immediate
-# buffer underrun is worse than starting a fraction of a second late.
+# Skip a sliver at a seek boundary only when the next chunk still has this much audio.
 SEEK_MIN_CHUNK_REMAINDER = 0.5
 
 
@@ -149,6 +147,7 @@ def chunk_for_position(
     if (
         index < total_chunks - 1
         and emitted_chunk_length(index) - offset < min_remainder
+        and (total_duration is None or emitted_chunk_start(index + 1) <= duration - min_remainder)
     ):
         index += 1
         offset = 0.0

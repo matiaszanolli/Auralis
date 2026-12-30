@@ -48,6 +48,17 @@ from .fingerprint_executor import (  # noqa: E402  (body-used)
 )
 
 
+def _compute_if_unchanged(filepath: str) -> dict[str, Any] | None:
+    path = Path(filepath)
+    before = path.stat()
+    result = _compute_windowed_fingerprint_in_thread(filepath)
+    after = path.stat()
+    if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
+        logger.warning("Audio changed during fingerprint generation, discarding result")
+        return None
+    return result
+
+
 class FingerprintGenerator:
     """
     Manages fingerprint generation via PyO3 Rust bindings.
@@ -138,16 +149,6 @@ class FingerprintGenerator:
                 logger.warning(f"Fingerprint incomplete for track {track_id}, not storing")
                 return None
 
-            # Check if file changed during analysis (like the extractor does)
-            import os
-            from pathlib import Path
-            filepath_obj = Path(filepath)
-            pre_stat = filepath_obj.stat()
-            post_stat = filepath_obj.stat()
-            if pre_stat != post_stat:
-                logger.warning(f"Audio file changed during fingerprint generation for track {track_id}, not storing")
-                return None
-
             # Offload the sync DB write (#3854). Use upsert with expected_filepath guard.
             upserted = await asyncio.to_thread(
                 fingerprint_repo.upsert,
@@ -198,7 +199,7 @@ class FingerprintGenerator:
             fingerprint = await asyncio.wait_for(
                 loop.run_in_executor(
                     executor,
-                    _compute_windowed_fingerprint_in_thread,
+                    _compute_if_unchanged,
                     filepath,
                 ),
                 timeout=self.TIMEOUT

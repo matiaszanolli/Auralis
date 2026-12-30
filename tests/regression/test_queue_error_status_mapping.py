@@ -133,14 +133,14 @@ class TestSiblingHandlerMapping:
             'audio_player': mock_player,
             'player_state_manager': Mock(),
         }):
-            response = client.delete("/api/player/queue/999")
+            response = client.delete("/api/player/queue/999", params={"revision": "unused"})
 
         assert response.status_code == 400
         assert "Invalid index" in response.json()['detail']
 
     def test_remove_no_player_returns_503(self, client):
         with patch.dict('main.globals_dict', {'audio_player': None}):
-            response = client.delete("/api/player/queue/0")
+            response = client.delete("/api/player/queue/0", params={"revision": "unused"})
 
         assert response.status_code == 503
 
@@ -175,7 +175,7 @@ class TestSiblingHandlerMapping:
         """Previously 400: reorder mapped *every* ValueError to a client error."""
         with patch.dict('main.globals_dict', {'audio_player': None}):
             response = client.put(
-                "/api/player/queue/reorder",
+                "/api/player/queue/reorder", params={"revision": "unused"},
                 json={"new_order": [0, 1, 2]},
             )
 
@@ -192,7 +192,7 @@ class TestSiblingHandlerMapping:
             'player_state_manager': Mock(),
         }), patch('main.manager', mock_ws):
             response = client.put(
-                "/api/player/queue/reorder",
+                "/api/player/queue/reorder", params={"revision": "unused"},
                 json={"new_order": [0, 0, 0]},
             )
 
@@ -202,7 +202,7 @@ class TestSiblingHandlerMapping:
         """Previously 400 for the same reason as reorder."""
         with patch.dict('main.globals_dict', {'audio_player': None}):
             response = client.put(
-                "/api/player/queue/move",
+                "/api/player/queue/move", params={"revision": "unused"},
                 json={"from_index": 0, "to_index": 1},
             )
 
