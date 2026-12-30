@@ -24,8 +24,8 @@ sys.path.insert(0, str(_BACKEND))
 from routers import metadata_deps  # noqa: E402
 
 
-def _direct_calls_in_async_defs(path: Path) -> list[int]:
-    """Lines where `validate_file_path(...)` is called directly inside an async function."""
+def _direct_calls_in_async_defs(path: Path, names: set[str]) -> list[int]:
+    """Lines where any of *names* is called directly inside an async function."""
     tree = ast.parse(path.read_text())
     lines = []
     for func in ast.walk(tree):
@@ -35,7 +35,7 @@ def _direct_calls_in_async_defs(path: Path) -> list[int]:
             if (
                 isinstance(node, ast.Call)
                 and isinstance(node.func, ast.Name)
-                and node.func.id == "validate_file_path"
+                and node.func.id in names
             ):
                 lines.append(node.lineno)
     return lines
@@ -43,7 +43,22 @@ def _direct_calls_in_async_defs(path: Path) -> list[int]:
 
 @pytest.mark.parametrize("path", sorted((_BACKEND / "routers").glob("*.py")), ids=lambda p: p.name)
 def test_no_router_calls_validate_file_path_directly_in_a_coroutine(path):
-    assert _direct_calls_in_async_defs(path) == []
+    assert _direct_calls_in_async_defs(path, {"validate_file_path"}) == []
+
+
+# Directory-validation / allowlist wrappers that do filesystem I/O and must not
+# run on the event loop (#6827).
+_DIR_VALIDATION_WRAPPERS = {
+    "validate_directory_list",
+    "validate_user_chosen_directory",
+    "register_allowed_directory",
+    "unregister_allowed_directory",
+}
+
+
+@pytest.mark.parametrize("path", sorted((_BACKEND / "routers").glob("*.py")), ids=lambda p: p.name)
+def test_no_router_calls_dir_validation_wrappers_directly_in_a_coroutine(path):
+    assert _direct_calls_in_async_defs(path, _DIR_VALIDATION_WRAPPERS) == []
 
 
 # Path methods that hit the disk (not str-shared names like replace), and the modules whose calls all do.

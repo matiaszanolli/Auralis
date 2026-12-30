@@ -13,25 +13,12 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 class LibraryScanRequest(BaseModel):
     """Library scan request (POST /api/library/scan)."""
-    directories: list[str] = Field(description="List of directory paths to scan")
+
+    directories: list[str] = Field(
+        description="List of directory paths to scan", max_length=1000
+    )
     recursive: bool = Field(default=True, description="Whether to scan subdirectories")
     skip_existing: bool = Field(default=True, description="Skip files already in library")
-
-    @field_validator('directories')
-    @classmethod
-    def validate_directory_paths(cls, v: list[str]) -> list[str]:
-        """Validate all directory paths to prevent path traversal.
-
-        Shared with PUT /api/settings' scan_folders handling via
-        validate_directory_list (#4765) — see its docstring.
-        """
-        from security.path_errors import PathValidationError
-        from security.path_security import validate_directory_list
-
-        try:
-            return validate_directory_list(v)
-        except PathValidationError as e:
-            raise ValueError(str(e))
 
     model_config = ConfigDict(json_schema_extra={
         "example": {

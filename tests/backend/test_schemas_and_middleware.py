@@ -57,45 +57,33 @@ from schemas import (
 # ============================================================================
 
 class TestLibraryScanRequest:
-    """Direct construction tests for the `directories` field_validator, which
-    wraps `security.path_security.validate_user_chosen_directory`. The
-    underlying security function is tested directly in
-    tests/security/test_scan_path_validation.py; these tests exercise the
-    Pydantic-validator wrapper itself, so a regression that drops the
-    `@field_validator` decorator (or returns the unvalidated input) fails
-    here even if the security function is untouched.
+    """Direct construction tests for the `directories` field.
+
+    Directory path validation (resolve + existence checks) moved out of the
+    Pydantic validator into the `scan_library` route handler (#6827), so these
+    tests only check structural constraints (max_length, defaults) that the
+    model still enforces.
     """
 
-    def test_valid_existing_directory_is_accepted(self, tmp_path):
+    def test_valid_directories_are_stored_as_is(self, tmp_path):
         request = LibraryScanRequest(directories=[str(tmp_path)])
-        # validate_user_chosen_directory resolves to an absolute path.
-        assert request.directories == [str(tmp_path.resolve())]
-
-    def test_path_traversal_is_rejected(self):
-        with pytest.raises(ValidationError, match="directory path"):
-            LibraryScanRequest(directories=["../../etc"])
-
-    def test_nonexistent_directory_is_rejected(self):
-        with pytest.raises(ValidationError, match="directory path"):
-            LibraryScanRequest(directories=["/definitely_does_not_exist_xyz_123"])
+        assert request.directories == [str(tmp_path)]
 
     def test_empty_directory_list_is_accepted(self):
-        """An empty list has nothing to validate and is not itself invalid —
-        the caller (routers/library.py) is responsible for deciding whether
-        zero directories is a meaningful scan request."""
+        """An empty list has nothing to validate — the caller (routers/library.py)
+        is responsible for deciding whether zero directories is meaningful."""
         request = LibraryScanRequest(directories=[])
         assert request.directories == []
-
-    def test_one_invalid_path_among_valid_ones_rejects_the_whole_request(self, tmp_path):
-        """The validator raises on the first bad path — a mixed batch must
-        not silently drop the invalid entry and proceed with the rest."""
-        with pytest.raises(ValidationError):
-            LibraryScanRequest(directories=[str(tmp_path), "../../etc"])
 
     def test_defaults(self, tmp_path):
         request = LibraryScanRequest(directories=[str(tmp_path)])
         assert request.recursive is True
         assert request.skip_existing is True
+
+    def test_max_length_is_enforced(self):
+        """directories is bounded to prevent unbounded validation work (#6827)."""
+        with pytest.raises(ValidationError):
+            LibraryScanRequest(directories=[f"/dir/{i}" for i in range(1001)])
 
 
 # ============================================================================

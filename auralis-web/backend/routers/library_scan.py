@@ -21,10 +21,12 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from schemas import LibraryScanRequest, ScanResultResponse
 
+from security.path_errors import PathValidationError
+from security.path_security import validate_directory_list
 from services.missing_tracks import current_scan_folders
 from services.scan_events import make_progress_callback
 
-from .errors import LibraryUnavailableError, handle_query_error
+from .errors import BadRequestError, LibraryUnavailableError, handle_query_error
 from .library_scan_events import broadcast_scan_error, publish_scan_result
 from .library_scan_lifecycle import (
     HTTP_CLIENT_CLOSED_REQUEST,
@@ -121,6 +123,14 @@ async def scan_library(
         # reached LibraryScanner as an opaque 500 (#4656).
         if library_database is None:
             raise LibraryUnavailableError()
+
+        # Validate directory paths off the event loop (#6827).
+        try:
+            request.directories = await asyncio.to_thread(
+                validate_directory_list, request.directories
+            )
+        except PathValidationError:
+            raise BadRequestError("One or more scan folders failed validation")
 
         scanner = LibraryScanner(library_database)
         folders_at_start = await current_scan_folders(library_database) or []  # #6556

@@ -67,7 +67,7 @@ async def _revoke_folder(deps: _SettingsDeps, folder: str, remaining: Sequence[s
     behave identically: trust revoked without the prune leaves visible-but-broken
     rows (#5467, #5523, #6425). ``remaining`` scan folders keep theirs (#5941).
     """
-    unregister_allowed_directory(Path(folder))
+    await asyncio.to_thread(unregister_allowed_directory, Path(folder))
     library_database = deps.get_library_database() if deps.get_library_database else None
     if library_database is not None:
         await prune_tracks_under_folder(library_database, folder, deps.connection_manager, remaining)
@@ -112,8 +112,10 @@ async def update_settings(
 
     if 'scan_folders' in payload and payload['scan_folders'] is not None:
         try:
-            payload['scan_folders'] = validate_directory_list(payload['scan_folders'])
-        except PathValidationError:
+            payload['scan_folders'] = await asyncio.to_thread(
+                validate_directory_list, payload['scan_folders']
+            )
+        except PathValidationError as exc:
             # str(e) used to be reflected verbatim -- validate_file_path's
             # variant of this exception names every allowed directory,
             # i.e. the user's entire configured library layout (#4807).
@@ -136,7 +138,7 @@ async def update_settings(
         previous_folders = set(previous_list)
         new_folders = set(payload['scan_folders'] or [])
         for added in new_folders - previous_folders:
-            register_allowed_directory(Path(added))
+            await asyncio.to_thread(register_allowed_directory, Path(added))
         for removed in previous_folders - new_folders:
             # Same revoke+prune as the dedicated delete endpoint (#5523): trust
             # revoked alone left the tracks behind, rejected with a 400.
@@ -163,7 +165,9 @@ async def add_scan_folder(
     if not body.folder or not body.folder.strip():
         raise BadRequestError("folder must be a non-empty path")
     try:
-        validated = validate_user_chosen_directory(body.folder.strip())
+        validated = await asyncio.to_thread(
+            validate_user_chosen_directory, body.folder.strip()
+        )
     except PathValidationError:
         # str(e) used to be reflected verbatim (#4807). validate_user_chosen_directory
         # already logs the rejection once (_logs_rejections); the client
@@ -171,7 +175,7 @@ async def add_scan_folder(
         raise BadRequestError("Invalid or inaccessible folder path")
     settings = await asyncio.to_thread(repo.add_scan_folder, str(validated))
     # Register so validate_file_path accepts files under this folder
-    register_allowed_directory(validated)
+    await asyncio.to_thread(register_allowed_directory, validated)
     await _notify_scanner(deps)
     return {"message": f"Scan folder added: {body.folder}", "settings": settings.to_dict()}
 

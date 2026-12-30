@@ -91,11 +91,10 @@ class TestScanDirectory:
             json={"directories": ["../../etc/passwd"]}
         )
 
-        # validate_directory_list()'s PathValidationError surfaces through a
-        # Pydantic field_validator, which FastAPI reports as 422, not 400.
-        assert response.status_code == 422
-        detail = response.json()["errors"][0]["message"]
-        assert "Path traversal" in detail
+        # validate_directory_list() is now called in the handler via
+        # asyncio.to_thread (#6827), so PathValidationError surfaces as
+        # BadRequestError (400), not a Pydantic ValidationError (422).
+        assert response.status_code == 400
 
     def test_scan_directory_absolute_path_outside_allowed(self, client):
         """Test that absolute paths outside allowed directories are rejected"""
@@ -104,14 +103,11 @@ class TestScanDirectory:
             json={"directories": ["/etc/passwd"]}
         )
 
-        # Rejected by the same field_validator as the traversal case above --
-        # 422, not 400/403 (#5089: this test used the wrong field name and
-        # therefore never actually reached path validation before). /etc is
-        # an operating-system tree, so the system-directory check fires
+        # Rejected by the same handler-side validation as the traversal case
+        # above (#6827: moved from Pydantic field_validator). /etc is an
+        # operating-system tree, so the system-directory check fires
         # before the is-a-directory check can.
-        assert response.status_code == 422
-        detail = response.json()["errors"][0]["message"]
-        assert "Operating-system directories" in detail
+        assert response.status_code == 400
 
     def test_scan_directory_regular_file_rejected(self, client, tmp_path):
         """A path that exists but is a file is not a valid scan root."""
@@ -123,32 +119,18 @@ class TestScanDirectory:
             json={"directories": [str(a_file)]}
         )
 
-        assert response.status_code == 422
-        detail = response.json()["errors"][0]["message"]
-        assert "not a directory" in detail
+        assert response.status_code == 400
 
     def test_scan_directory_nonexistent(self, client):
         """Test scanning non-existent directory"""
-        # No @patch('main.library_database')/@patch('main.connection_manager') here
-        # (#4788): those targets don't exist as module attributes on `main` any
-        # more — routers/library_scan.py's dependencies are bound via factory
-        # closures in config/routes.py at startup, not module-level lookups — so
-        # the patches only ever raised AttributeError before the request was made.
         response = client.post(
             "/api/library/scan",
             json={"directories": ["/tmp/nonexistent_auralis_test_dir_12345"]}
         )
 
-        # validate_user_chosen_directory() rejects a nonexistent path in the
-        # same Pydantic field_validator as the two tests above, so this is
-        # 422 with a "does not exist" detail, not the 503 "library manager
-        # not available" path -- that check only runs once the request body
-        # itself has validated (#5089: this test's field name meant it never
-        # got past the missing-required-field 422 either, coincidentally
-        # landing on the same status code for the wrong reason).
-        assert response.status_code == 422
-        detail = response.json()["errors"][0]["message"]
-        assert "does not exist" in detail
+        # validate_directory_list() rejects a nonexistent path in the handler
+        # (#6827: moved from Pydantic field_validator), so this is 400.
+        assert response.status_code == 400
 
     def test_scan_directory_library_unavailable(self, client, tmp_path):
         """Test scan when library manager not available"""
@@ -336,14 +318,13 @@ class TestFilesSecurityValidation:
 
             # None of these resolve to a real directory (the shell
             # metacharacters are inert here -- Path()/.resolve() never
-            # invokes a shell), so validate_user_chosen_directory() rejects
-            # them all the same way test_scan_directory_nonexistent does:
-            # 422 with a "does not exist" detail. The important security
-            # property is that nothing executes and no path outside the
-            # request is touched, which the 422 alone demonstrates.
-            assert response.status_code == 422
-            detail = response.json()["errors"][0]["message"]
-            assert "does not exist" in detail
+            # invokes a shell), so validate_directory_list() rejects them all
+            # the same way test_scan_directory_nonexistent does:
+            # 400 with a "does not exist" detail (#6827: moved from Pydantic
+            # field_validator to handler-side validation). The important
+            # security property is that nothing executes and no path outside
+            # the request is touched, which the 400 alone demonstrates.
+            assert response.status_code == 400
 
     def test_upload_filename_validation(self, client):
         """Test that dangerous filenames are handled safely"""
