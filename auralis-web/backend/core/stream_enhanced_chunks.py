@@ -39,6 +39,7 @@ from typing import Any, NamedTuple
 import numpy as np
 
 from fastapi import WebSocket
+from cache import streamlined_cache_manager
 
 from . import audio_stream_controller as _asc
 from .chunk_boundaries import emitted_chunk_start
@@ -156,6 +157,7 @@ class _EnhancedFlavour(ChunkPumpFlavour):
         return _recovery_position(chunk_idx, self.start_chunk_idx, self.effective_position)
 
     async def on_delivered(self, chunk_idx: int) -> None:
+        await streamlined_cache_manager.advance_position(self.track_id, self.recovery_position(chunk_idx))
         if self.on_progress:
             chunks_remaining = self.processor.total_chunks - self.start_chunk_idx
             chunks_done = chunk_idx - self.start_chunk_idx + 1

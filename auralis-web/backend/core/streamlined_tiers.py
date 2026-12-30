@@ -44,7 +44,7 @@ async def process_priorities(worker: Any) -> None:
     # end — and the `to_thread` DB round-trip below widened that window
     # from "between two attribute reads" to a full query.
     snapshot = await worker.cache_manager.get_playback_snapshot()
-    if snapshot is None:
+    if snapshot is None or snapshot.preset == "none":
         return  # No track playing
 
     track_id = snapshot.track_id
@@ -176,8 +176,10 @@ async def build_tier2_cache(
     if not status:
         return  # Track not initialized yet
 
-    # Reset building state if track changed
-    if worker._building_track_id != track_id:
+    # A replay can replace the status without changing the track ID.
+    if worker._building_status is not status:
+        worker._building_status = status
+        worker._tier2_complete_logged_for = None
         worker._building_track_id = track_id
         worker._building_chunk_idx = 0
         worker._building_attempts = 0
@@ -202,8 +204,8 @@ async def build_tier2_cache(
         )
         # Advance only past a chunk that was built, or that has failed too often to keep retrying
         # (_process_chunk returns None on timeout / missing file / error) (#5977).
-        if path is not None or worker._building_attempts + 1 >= MAX_CHUNK_ATTEMPTS:
-            if path is None:
+        if path or worker._building_attempts + 1 >= MAX_CHUNK_ATTEMPTS:
+            if not path:
                 logger.warning(f"Tier 2: giving up on chunk {chunk_idx} of track {track_id}")
             worker._building_chunk_idx = chunk_idx + 1
             worker._building_attempts = 0

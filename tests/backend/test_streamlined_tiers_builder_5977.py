@@ -109,3 +109,21 @@ async def test_tier1_never_renders_an_unprocessed_chunk(monkeypatch, tmp_path):
 
     assert worker.calls == [(0, "adaptive")]
     assert [preset for _, _, preset in worker.warmed] == ["adaptive"]  # type: ignore[attr-defined]
+
+
+async def test_replay_resets_attempts_and_respects_retained_chunks():
+    worker = _worker(3, {1: [False]})
+    await _drain(worker, 3)
+    worker.cache_manager.status = TrackCacheStatus(track_id=1, total_chunks=3, cached_chunks_processed={2})
+    await _drain(worker, 2)
+    assert worker.calls[-2:] == [(0, "adaptive"), (1, "adaptive")]
+    assert worker._building_attempts == 1
+
+
+async def test_empty_path_is_retried_before_advancing():
+    from unittest.mock import AsyncMock
+
+    worker = _worker(2, {})
+    worker._process_chunk = AsyncMock(side_effect=["", "written.wav"])
+    await _drain(worker, 2)
+    assert [call.args[2] for call in worker._process_chunk.await_args_list] == [0, 0]

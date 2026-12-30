@@ -70,6 +70,7 @@ async def run_enhanced_stream(
     websocket: WebSocket,
     *,
     flavour: StreamFlavour,
+    start_position: float = 0.0,
     validate_file_path: Callable[..., Any],
     body: Callable[[EnhancedStream, str], Awaitable[None]],
 ) -> None:
@@ -99,18 +100,6 @@ async def run_enhanced_stream(
             return
         _track, validated_filepath = resolved
 
-        # Report playback position to the cache manager so the streamlined
-        # cache worker can prefetch chunks for this track (#5959).
-        track_duration = getattr(_track, 'duration', None)
-        if track_duration:
-            await streamlined_cache_manager.update_position(
-                track_id=track_id,
-                position=0.0,
-                preset=preset,
-                intensity=intensity,
-                track_duration=track_duration,
-            )
-
         try:
             stream.processor = await asyncio.wait_for(
                 run_in_stream_init_executor(
@@ -132,6 +121,14 @@ async def run_enhanced_stream(
             await controller._send_error(websocket, track_id, flavour.init_timeout_message, **error_kwargs)
             return
 
+        from .chunk_boundaries import chunk_for_position
+        from .stream_enhanced_chunks import validate_processor_metadata
+
+        meta = validate_processor_metadata(stream.processor)
+        _, _, position = chunk_for_position(start_position, meta.total_chunks, total_duration=meta.duration)
+        await streamlined_cache_manager.update_position(
+            track_id=track_id, position=position, preset=preset, intensity=intensity, track_duration=meta.duration
+        )
         await body(stream, validated_filepath)
 
     except WebSocketDisconnect:
