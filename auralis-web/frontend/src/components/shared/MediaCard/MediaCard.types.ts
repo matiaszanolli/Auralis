@@ -8,8 +8,6 @@
 
 import type { AudioFingerprint } from '@/utils/fingerprintToGradient';
 
-export type MediaCardVariant = 'track' | 'album';
-
 /**
  * Base props shared by all media card variants
  */
@@ -68,13 +66,3 @@ export interface AlbumMediaCardProps extends BaseMediaCardProps {
  * Union type for all MediaCard variants
  */
 export type MediaCardProps = TrackMediaCardProps | AlbumMediaCardProps;
-
-/**
- * Metadata to display below artwork
- */
-export interface MediaMetadata {
-  /** Primary line (artist name) */
-  primary: string;
-  /** Secondary line (album name for tracks, track count + year for albums) */
-  secondary: string;
-}

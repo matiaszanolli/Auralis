@@ -227,7 +227,7 @@ last one it applied.
   "duration": number,            // seconds
   "volume": number,              // integer 0-100
   "is_muted": boolean,
-  "queue": TrackInfo[], "queue_index": number, "queue_size": number,
+  "queue_index": number, "queue_size": number,
   "shuffle_enabled": boolean,
   "repeat_mode": "off" | "all" | "one",
   "mastering_enabled": boolean,
@@ -235,6 +235,10 @@ last one it applied.
   "analysis": object | null
 }
 ```
+
+Fetch the initial track list with `GET /api/player/queue` and subscribe to `queue_changed`
+for edits. If a snapshot arrives while the GET is in flight, keep the newer snapshot.
+Initial and incremental `player_state` messages carry the queue index and size only.
 
 `TrackInfo` (`TrackPayload`): `id`, `title`, `artists: string[]`, `artist`,
 `album: string | null`, `duration`, `artwork_url: string | null`, `format`.

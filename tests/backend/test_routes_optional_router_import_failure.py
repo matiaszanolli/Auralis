@@ -117,6 +117,22 @@ def test_broken_optional_router_import_does_not_crash_setup(broken_module):
     assert any(p == "/api/library/tracks" for p in paths)
 
 
+def test_all_twenty_families_register_in_match_order():
+    from unittest.mock import Mock
+    from config.routes import setup_routers
+
+    app = Mock()
+    setup_routers(app, {**_base_deps(), "HAS_PROCESSING": True})
+    assert [call.args[0].routes[0].path for call in app.include_router.call_args_list] == [
+        "/api/processing/process", "/api/health", "/ws", "/api/settings", "/api/files/upload",
+        "/api/player/enhancement/toggle", "/api/albums/{album_id}/artwork", "/api/playlists",
+        "/api/library/stats", "/api/library/tracks", "/api/library/scan/status",
+        "/api/library/fingerprints/status", "/api/metadata/tracks/{track_id}/fields", "/api/albums",
+        "/api/artists", "/api/player/status", "/api/cache/stats", "/api/similarity/tracks/{track_id}/similar",
+        "/api/similarity/graph/build", "/api/similarity/fingerprint-queue/status",
+    ]
+
+
 def test_all_routers_register_when_nothing_is_broken():
     """Sanity check: with no broken imports, cache/similarity/wav-streaming
     routes are actually present (guards against the parametrized test above

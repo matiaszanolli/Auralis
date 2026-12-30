@@ -41,59 +41,53 @@ from routers.health import create_health_router
 logger = logging.getLogger(__name__)
 
 
+_Lookup = Callable[[str], Callable[[], Any]]
+
+
 def setup_routers(app: FastAPI, deps: dict[str, Any]) -> None:
-    """
-    Register all routers with FastAPI application.
+    """Register route families in match order. Components become available during lifespan."""
+    components = deps.get("globals", {})
+    settings = deps.get("enhancement_settings", {})
+    manager = deps.get("manager")
 
-    Args:
-        app: FastAPI application instance
-        deps: Dictionary of dependencies:
-            - HAS_AURALIS: bool
-            - HAS_PROCESSING: bool
-            - HAS_STREAMLINED_CACHE: bool
-            - HAS_SIMILARITY: bool
-            - manager: ConnectionManager
-            - enhancement_settings: dict
-            - create_track_info_fn: callable
-            - globals: Dict with component instances
-    """
-
-    HAS_PROCESSING: bool = deps.get('HAS_PROCESSING', False)
-    HAS_STREAMLINED_CACHE: bool = deps.get('HAS_STREAMLINED_CACHE', False)
-    HAS_SIMILARITY: bool = deps.get('HAS_SIMILARITY', False)
-    manager: Any = deps.get('manager')
-    enhancement_settings: dict[str, Any] = deps.get('enhancement_settings', {})
-    create_track_info_fn: Any = deps.get('create_track_info_fn')
-    globals_dict: dict[str, Any] = deps.get('globals', {})
-
-    # Helper to safely get global components
     def get_component(key: str) -> Callable[[], Any]:
-        return lambda: globals_dict.get(key)
+        return lambda: components.get(key)
 
-    # Include processing API routes (if available)
-    if HAS_PROCESSING:
-        try:
-            from routers.processing_api import create_processing_router
-            processing_router = create_processing_router(
-                get_component('processing_engine'),
-                get_enhancement_settings=lambda: enhancement_settings,
-            )
-            app.include_router(processing_router)
-            logger.debug("✅ Processing API router included")
-        except Exception as e:
-            # Catch all exceptions (not just ImportError) so syntax errors or
-            # missing transitive deps degrade gracefully rather than crashing
-            # startup (fixes #2324).
-            logger.warning(f"⚠️  Processing API router not available: {e}", exc_info=True)
+    if deps.get("HAS_PROCESSING"):
+        _processing(app, get_component, settings)
+    _system(app, get_component, settings, manager, deps.get("HAS_AURALIS", False))
+    _library(app, get_component, manager, components)
+    _player(app, get_component, manager, deps.get("create_track_info_fn"))
+    if deps.get("HAS_STREAMLINED_CACHE"):
+        _cache(app, get_component, manager)
+    if deps.get("HAS_SIMILARITY"):
+        _similarity(app, get_component)
+    logger.info("All routers configured and registered")
 
+
+def _processing(app: FastAPI, get_component: _Lookup, enhancement_settings: dict[str, Any]) -> None:
+    try:
+        from routers.processing_api import create_processing_router
+        processing_router = create_processing_router(
+            get_component('processing_engine'),
+            get_enhancement_settings=lambda: enhancement_settings,
+        )
+        app.include_router(processing_router)
+    except Exception as e:
+        # Catch all exceptions (not just ImportError) so syntax errors or
+        # missing transitive deps degrade gracefully rather than crashing
+        # startup (fixes #2324).
+        logger.warning(f"⚠️  Processing API router not available: {e}", exc_info=True)
+
+
+def _system(app: FastAPI, get_component: _Lookup, enhancement_settings: dict[str, Any], manager: Any, available: bool) -> None:
     # Health and version routes (extracted from system router in #4074)
     health_router: APIRouter = create_health_router(
-        HAS_AURALIS=deps.get('HAS_AURALIS', False),
+        HAS_AURALIS=available,
         get_library_database=get_component('library_database'),
         get_player_state_manager=get_component('player_state_manager'),
     )
     app.include_router(health_router)
-    logger.debug("✅ Health router registered")
 
     # WebSocket system router
     # Issue #2740: Pass get_state_manager so reconnecting WebSocket clients
@@ -107,7 +101,6 @@ def setup_routers(app: FastAPI, deps: dict[str, Any]) -> None:
         get_audio_player=get_component('audio_player'),
     )
     app.include_router(system_router)
-    logger.debug("✅ System router registered")
 
     # Create and include settings router (GET/PUT /api/settings, scan-folders management)
     # #4587: get_enhancement_settings/connection_manager let a settings save
@@ -121,14 +114,12 @@ def setup_routers(app: FastAPI, deps: dict[str, Any]) -> None:
         get_library_database=get_component('library_database'),
     )
     app.include_router(settings_router)
-    logger.debug("✅ Settings router registered")
 
     # Create and include files router (scan, upload, formats)
     files_router: APIRouter = create_files_router(
         get_repository_factory=get_component('repository_factory')
     )
     app.include_router(files_router)
-    logger.debug("✅ Files router registered (Phase 2 RepositoryFactory enabled)")
 
     # Create and include enhancement router
     enhancement_router: APIRouter = create_enhancement_router(
@@ -138,7 +129,6 @@ def setup_routers(app: FastAPI, deps: dict[str, Any]) -> None:
         get_repository_factory=get_component('repository_factory'),
     )
     app.include_router(enhancement_router)
-    logger.debug("✅ Enhancement router registered")
 
     # Create and include artwork router
     artwork_router: APIRouter = create_artwork_router(
@@ -146,7 +136,6 @@ def setup_routers(app: FastAPI, deps: dict[str, Any]) -> None:
         get_repository_factory=get_component('repository_factory')
     )
     app.include_router(artwork_router)
-    logger.debug("✅ Artwork router registered (Phase 2 RepositoryFactory enabled)")
 
     # Create and include playlists router (with Phase 2 RepositoryFactory support)
     playlists_router: APIRouter = create_playlists_router(
@@ -154,8 +143,9 @@ def setup_routers(app: FastAPI, deps: dict[str, Any]) -> None:
         connection_manager=manager
     )
     app.include_router(playlists_router)
-    logger.debug("✅ Playlists router registered (Phase 2 RepositoryFactory enabled)")
 
+
+def _library(app: FastAPI, get_component: _Lookup, manager: Any, globals_dict: dict[str, Any]) -> None:
     # Create and include library router (stats, browse, reset)
     library_router: APIRouter = create_library_router(
         get_repository_factory=get_component('repository_factory'),
@@ -170,14 +160,12 @@ def setup_routers(app: FastAPI, deps: dict[str, Any]) -> None:
         get_library_database=get_component('library_database'),
     )
     app.include_router(library_router)
-    logger.debug("✅ Library router registered (stats/browse/reset)")
 
     # Track-domain routes (listing, favorites, lyrics)
     tracks_router: APIRouter = create_tracks_router(
         get_repository_factory=get_component('repository_factory'),
     )
     app.include_router(tracks_router)
-    logger.debug("✅ Tracks router registered")
 
     # Scan route with async progress broadcast
     library_scan_router: APIRouter = create_library_scan_router(
@@ -185,14 +173,12 @@ def setup_routers(app: FastAPI, deps: dict[str, Any]) -> None:
         connection_manager=manager,
     )
     app.include_router(library_scan_router)
-    logger.debug("✅ Library scan router registered")
 
     # Fingerprint status routes
     fingerprint_status_router: APIRouter = create_fingerprint_status_router(
         get_repository_factory=get_component('repository_factory'),
     )
     app.include_router(fingerprint_status_router)
-    logger.debug("✅ Fingerprint status router registered")
 
     # Create and include metadata router
     metadata_router: APIRouter = create_metadata_router(
@@ -200,22 +186,21 @@ def setup_routers(app: FastAPI, deps: dict[str, Any]) -> None:
         broadcast_manager=manager
     )
     app.include_router(metadata_router)
-    logger.debug("✅ Metadata router registered (Phase 2 RepositoryFactory enabled)")
 
     # Create and include albums router
     albums_router: APIRouter = create_albums_router(
         get_repository_factory=get_component('repository_factory')
     )
     app.include_router(albums_router)
-    logger.debug("✅ Albums router registered (Phase 2 RepositoryFactory enabled)")
 
     # Create and include artists router
     artists_router: APIRouter = create_artists_router(
         get_repository_factory=get_component('repository_factory')
     )
     app.include_router(artists_router)
-    logger.debug("✅ Artists router registered (Phase 2 RepositoryFactory enabled)")
 
+
+def _player(app: FastAPI, get_component: _Lookup, manager: Any, create_track_info_fn: Any) -> None:
     # Create and include player router
     player_router: APIRouter = create_player_router(
         get_library_database=get_component('library_database'),
@@ -225,57 +210,43 @@ def setup_routers(app: FastAPI, deps: dict[str, Any]) -> None:
         create_track_info_fn=create_track_info_fn,
     )
     app.include_router(player_router)
-    logger.debug("✅ Player router registered")
 
-    # Include cache management router (if available).
-    # Register unconditionally when the module is importable; handlers
-    # return 503 until the cache manager is initialised during lifespan
-    # (fixes #2756 — router was never registered because globals_dict
-    # was still empty at setup_routers() time).
-    if HAS_STREAMLINED_CACHE:
-        try:
-            from routers.cache_streamlined import create_streamlined_cache_router
-            cache_router: APIRouter = create_streamlined_cache_router(
-                get_cache_manager=lambda: globals_dict.get('streamlined_cache'),
-                broadcast_manager=manager
-            )
-            app.include_router(cache_router)
-            logger.info("✅ Streamlined cache router registered")
-        except Exception as e:
-            logger.warning(f"⚠️  Failed to register streamlined cache router: {e}", exc_info=True)
 
-    # Create and include the similarity router family (if available). Split
-    # into three domain routers (#4270): similarity search, graph management,
-    # and fingerprint-queue admin. All three keep the /api/similarity prefix so
-    # existing route paths are unchanged. One try each (#6601): a broken import
-    # in one router used to drop the other two with it.
-    if HAS_SIMILARITY:
-        try:
-            from routers.similarity import create_similarity_router
-            app.include_router(create_similarity_router(
-                get_similarity_system=get_component('similarity_system'),
-                get_graph_builder=get_component('graph_builder'),
-                get_repository_factory=get_component('repository_factory')
-            ))
-        except Exception as e:
-            logger.warning(f"⚠️  Failed to register similarity search router: {e}", exc_info=True)
-        try:
-            from routers.similarity_graph import create_similarity_graph_router
-            app.include_router(create_similarity_graph_router(
-                get_graph_builder=get_component('graph_builder')
-            ))
-        except Exception as e:
-            logger.warning(f"⚠️  Failed to register similarity graph router: {e}", exc_info=True)
-        try:
-            from routers.fingerprint_queue import create_fingerprint_queue_router
-            app.include_router(create_fingerprint_queue_router(
-                get_repository_factory=get_component('repository_factory')
-            ))
-        except Exception as e:
-            logger.warning(f"⚠️  Failed to register fingerprint-queue router: {e}", exc_info=True)
-        logger.info("✅ Similarity router family registration attempted (search, graph, fingerprint-queue)")
+def _cache(app: FastAPI, get_component: _Lookup, manager: Any) -> None:
+    try:
+        from routers.cache_streamlined import create_streamlined_cache_router
+        cache_router: APIRouter = create_streamlined_cache_router(
+            get_cache_manager=get_component('streamlined_cache'),
+            broadcast_manager=manager
+        )
+        app.include_router(cache_router)
+        logger.info("✅ Streamlined cache router registered")
+    except Exception as e:
+        logger.warning(f"⚠️  Failed to register streamlined cache router: {e}", exc_info=True)
 
-    # Live playback is entirely WebSocket-based (play_normal / play_enhanced);
-    # there is no REST/MSE chunk-streaming router.
 
-    logger.info("✅ All routers configured and registered")
+def _similarity(app: FastAPI, get_component: _Lookup) -> None:
+    try:
+        from routers.similarity import create_similarity_router
+        app.include_router(create_similarity_router(
+            get_similarity_system=get_component('similarity_system'),
+            get_graph_builder=get_component('graph_builder'),
+            get_repository_factory=get_component('repository_factory')
+        ))
+    except Exception as e:
+        logger.warning(f"⚠️  Failed to register similarity search router: {e}", exc_info=True)
+    try:
+        from routers.similarity_graph import create_similarity_graph_router
+        app.include_router(create_similarity_graph_router(
+            get_graph_builder=get_component('graph_builder')
+        ))
+    except Exception as e:
+        logger.warning(f"⚠️  Failed to register similarity graph router: {e}", exc_info=True)
+    try:
+        from routers.fingerprint_queue import create_fingerprint_queue_router
+        app.include_router(create_fingerprint_queue_router(
+            get_repository_factory=get_component('repository_factory')
+        ))
+    except Exception as e:
+        logger.warning(f"⚠️  Failed to register fingerprint-queue router: {e}", exc_info=True)
+    logger.info("✅ Similarity router family registration attempted (search, graph, fingerprint-queue)")
