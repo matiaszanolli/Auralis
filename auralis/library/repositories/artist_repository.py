@@ -213,33 +213,18 @@ class ArtistRepository(ArtistPageMixin):
             return list(artists), total
 
     def get_all_artists(self) -> list[Artist]:
-        """Get all artists without pagination (for batch operations)
+        """Get every artist's scalar columns without eager-loading relationships.
 
-        Returns:
-            List of all artists in the database with tracks and albums eagerly loaded.
-
-        Note:
-            Uses selectinload to avoid DetachedInstanceError when accessing .tracks
-            or .albums on returned objects after the session is closed (fixes #2524).
+        The batch artwork CLI is the sole caller and reads only
+        id/name/artwork_url; eager-loading tracks/albums hydrated every Track
+        row (including lyrics/comments) for the whole library (#6399). Detached
+        through the same expunge_all() barrier as the other read helpers; a
+        to_dict() consumer degrades unloaded collections via _safe_collection.
         """
         with self._session_scope() as session:
-            artists = (
-                session.execute(
-                    select(Artist)
-                    # Deliberately distinct from both _ARTIST_DETAIL_OPTIONS and
-                    # _ARTIST_LIST_OPTIONS (#5028 CONSISTENCY check): this batch
-                    # export path skips Track.genres (neither constant's tracks
-                    # chain is reusable here) and, unlike _ARTIST_LIST_OPTIONS,
-                    # does need Artist.albums -> Album.tracks.
-                    .options(
-                        selectinload(Artist.tracks).selectinload(Track.album),
-                        selectinload(Artist.albums).selectinload(Album.tracks),
-                    )
-                ).scalars().all()
+            return self._all_detached(
+                session, select(Artist).order_by(Artist.id)
             )
-            for artist in artists:
-                session.expunge(artist)
-            return list(artists)
 
     def update_artwork(
         self,

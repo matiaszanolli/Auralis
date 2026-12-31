@@ -102,19 +102,17 @@ class AlbumArtworkMixin(AlbumArtworkLookupMixin, BaseRepository):
             True if deleted successfully
         """
         with self._session_scope() as session:
-            try:
-                album = session.execute(select(Album).where(Album.id == album_id)).scalars().first()
-                if album and album.artwork_path:
-                    # Delete file
-                    self.artwork_extractor.delete_artwork(album.artwork_path)
-                    # Clear database reference
-                    album.artwork_path = None
-                    session.commit()
-                    return True
+            album = session.execute(select(Album).where(Album.id == album_id)).scalars().first()
+            if not album or not album.artwork_path:
                 return False
-            except Exception:
-                session.rollback()  # fixes #2238: prevent dirty session in pool
-                raise
+            artwork_path = album.artwork_path
+            album.artwork_path = None
+            session.commit()
+            # Unlink only after the commit succeeds, matching update_artwork_path
+            # and prune_orphans (#6401): a failed commit must leave both the row
+            # and the file in place.
+            self.artwork_extractor.delete_artwork(artwork_path)
+            return True
 
     def update_artwork_path(self, album_id: int, artwork_path: str) -> Album | None:
         """
