@@ -142,18 +142,16 @@ class ContentAnalyzer(GenreClassificationMixin):
             "dynamic_range": self._estimate_dynamic_range(audio)
         }
 
-        # Extract 25D audio fingerprint if enabled
+        # Extract 25D audio fingerprint if enabled. Engine failures propagate:
+        # an adaptive/hybrid job must not silently proceed without the
+        # fingerprint-driven targets this profile expects (#6392).
         if self.use_fingerprint_analysis and self.fingerprint_analyzer is not None:
-            try:
-                fingerprint = fingerprint_preloaded(self.fingerprint_analyzer, audio, self.sample_rate)
-                content_profile["fingerprint"] = fingerprint
+            fingerprint = fingerprint_preloaded(self.fingerprint_analyzer, audio, self.sample_rate)
+            content_profile["fingerprint"] = fingerprint
 
-                debug(f"25D fingerprint extracted: LUFS={fingerprint.get('lufs', 0):.1f}, "
-                      f"Crest={fingerprint.get('crest_db', 0):.1f}dB, "
-                      f"Tempo={fingerprint.get('tempo_bpm', 0):.0f}BPM")
-            except Exception as e:
-                debug(f"Fingerprint extraction failed (non-critical): {e}")
-                content_profile["fingerprint"] = None
+            debug(f"25D fingerprint extracted: LUFS={fingerprint.get('lufs', 0):.1f}, "
+                  f"Crest={fingerprint.get('crest_db', 0):.1f}dB, "
+                  f"Tempo={fingerprint.get('tempo_bpm', 0):.0f}BPM")
 
         debug(f"Content analysis complete: genre={genre_info['primary']}, "
               f"energy={content_profile['energy_level']}, "
