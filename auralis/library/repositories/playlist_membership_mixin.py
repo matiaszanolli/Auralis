@@ -29,7 +29,7 @@ class PlaylistMembershipMixin(BaseRepository):
 
     Inherits ``BaseRepository`` directly for ``get_session``/
     ``_session_scope`` (#4604) — same mixin-composes-BaseRepository layout
-    the fingerprint mixins use (fingerprint_crud_mixin.py et al, #4511): a
+    the fingerprint mixins use (#4511): a
     bare ``Callable[[], AbstractContextManager[Session]]`` annotation for
     ``_session_scope`` does not type-check across sibling mixins composed
     on the same facade (mypy flags it as an incompatible base-class

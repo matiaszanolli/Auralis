@@ -4,9 +4,8 @@ Fingerprint Repository
 
 Data access layer for track fingerprint operations.
 
-Public facade (#4511) composing four per-concern mixins:
+The repository combines three mixins:
 
-- ``FingerprintCrudMixin`` — add/update/delete (ORM)
 - ``FingerprintUpsertMixin`` — upsert (raw-SQL, single round-trip write used
   by the extraction pipeline)
 - ``FingerprintQueryMixin`` — single/bulk lookups, listing, counting, exists
@@ -26,7 +25,6 @@ from collections.abc import Callable
 
 from sqlalchemy.orm import Session
 
-from .fingerprint_crud_mixin import FingerprintCrudMixin
 from .fingerprint_query_mixin import FingerprintQueryMixin
 from .fingerprint_similarity_mixin import FingerprintSimilarityMixin
 from .fingerprint_upsert_mixin import FingerprintUpsertMixin
@@ -35,7 +33,6 @@ __all__ = ["FingerprintRepository"]
 
 
 class FingerprintRepository(
-    FingerprintCrudMixin,
     FingerprintUpsertMixin,
     FingerprintQueryMixin,
     FingerprintSimilarityMixin,

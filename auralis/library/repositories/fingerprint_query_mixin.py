@@ -7,7 +7,7 @@ paginated listing, counting, existence checks, and the missing-fingerprint
 scan used to seed the extraction queue. Extracted from
 fingerprint_repository.py (#4511).
 
-Mixed into ``FingerprintRepository`` alongside ``FingerprintCrudMixin``,
+Mixed into ``FingerprintRepository`` alongside
 ``FingerprintUpsertMixin`` and ``FingerprintSimilarityMixin`` — same
 mixin-composes-BaseRepository layout as ``TrackRepository``'s
 ``track_repository_*.py`` split (#4511): each mixin inherits

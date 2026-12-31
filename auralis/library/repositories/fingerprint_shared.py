@@ -2,10 +2,7 @@
 Fingerprint Repository — Shared Constants & Guards
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Module-scope constants and pure helper functions shared by every
-fingerprint-repository concern module — the CRUD, query, and
-similarity/reference-cloud mixins, plus the ``FingerprintRepository`` facade
-itself (#4511 split).
+Shared constants and query guards for the fingerprint repository mixins.
 
 Kept in its own module (rather than in the facade) so no mixin needs to
 import ``fingerprint_repository`` directly, which would create a circular

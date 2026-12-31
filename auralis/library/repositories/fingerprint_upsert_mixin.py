@@ -2,14 +2,10 @@
 Fingerprint Upsert Mixin
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
-Raw-SQL ``INSERT ... ON CONFLICT DO UPDATE`` write paths for
-``FingerprintRepository`` — ``upsert()``, used by the extraction pipeline for
-single-round-trip writes. Extracted from
-fingerprint_repository.py (#4511); split out from the sibling
-``FingerprintCrudMixin`` (ORM add/update/delete) to keep both modules under
-the project's per-file line budget.
+The extraction pipeline writes fingerprints through ``upsert()``, which uses
+a single SQL ``INSERT ... ON CONFLICT DO UPDATE`` statement.
 
-Mixed into ``FingerprintRepository`` alongside ``FingerprintCrudMixin``,
+Mixed into ``FingerprintRepository`` alongside
 ``FingerprintQueryMixin`` and ``FingerprintSimilarityMixin`` — same
 mixin-composes-BaseRepository layout as ``TrackRepository``'s
 ``track_repository_*.py`` split (#4511): each mixin inherits

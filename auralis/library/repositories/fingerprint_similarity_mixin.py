@@ -12,7 +12,7 @@ Note: the K-NN graph itself (edges, neighbor queries) lives in
 flags/weights and dimension-range candidate pools that graph building reads
 from.
 
-Mixed into ``FingerprintRepository`` alongside ``FingerprintCrudMixin``,
+Mixed into ``FingerprintRepository`` alongside
 ``FingerprintUpsertMixin`` and ``FingerprintQueryMixin`` — same
 mixin-composes-BaseRepository layout as ``TrackRepository``'s
 ``track_repository_*.py`` split (#4511): each mixin inherits
