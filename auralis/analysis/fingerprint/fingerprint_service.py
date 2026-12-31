@@ -174,7 +174,9 @@ class FingerprintService:
                 # header probe covers the load-internally case.
                 try:
                     if audio is not None and sr:
-                        meta_sr, meta_duration = int(sr), len(audio) / sr
+                        # Audio is channels-first (channels, samples); the last
+                        # axis is always the sample count (#6393).
+                        meta_sr, meta_duration = int(sr), audio.shape[-1] / sr
                     elif audio_path.suffix.lower() in FFMPEG_FORMATS:
                         # libsndfile cannot open m4a/aac/wma/mp3: ffprobe reads the header (#6330).
                         from auralis.io.loaders.ffmpeg_probe import _probe_audio

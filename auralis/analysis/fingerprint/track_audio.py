@@ -38,6 +38,7 @@ from .windows import (
     FINGERPRINT_SEGMENT_MARGIN_S,
     FINGERPRINT_SEGMENT_S,
     analyses_whole_track,
+    probe_duration_s,
     stereo_window,
 )
 
@@ -71,24 +72,6 @@ def join_segments(
     if out is None:
         raise ValueError("whole-track load produced no audio")
     return out[..., :filled]
-
-
-def probe_duration_s(audio_path: Path) -> float | None:
-    """Track length from the container header, without decoding; None if unreadable."""
-    from auralis.io.formats import FFMPEG_FORMATS
-
-    try:
-        if audio_path.suffix.lower() in FFMPEG_FORMATS:
-            from auralis.io.loaders.ffmpeg_probe import _probe_audio
-
-            duration = _probe_audio(audio_path).get('duration')
-            return float(duration) if duration else None
-        import soundfile as sf
-
-        with sf.SoundFile(str(audio_path)) as handle:
-            return float(handle.frames) / float(handle.samplerate)
-    except Exception:
-        return None
 
 
 def _load_whole_file(audio_path: Path, total_s: float, spectrum: SourceSpectrum | None) -> np.ndarray:

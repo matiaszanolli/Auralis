@@ -13,6 +13,8 @@ it showed LUFS bias moving with the window (single window RMSE 1.96 dB vs
 :license: AGPL-3.0-or-later (dual-licensed, see LICENSE / COMMERCIAL_LICENSE.md)
 """
 
+from pathlib import Path
+
 import numpy as np
 
 #: Every input is normalised to this rate before analysis, so the same file yields
@@ -57,6 +59,30 @@ FINGERPRINT_BODY_POSITION: float = 0.50
 #: LUFS/crest are medianed with the body's to correct a single-window bias when
 #: the body lands on an ambient or instrumental intro.
 FINGERPRINT_PROBE_POSITIONS: tuple[float, float] = (0.25, 0.75)
+
+
+def probe_duration_s(audio_path: Path) -> float | None:
+    """Track length from the container header, without decoding; None if unreadable.
+
+    The one duration probe for the fingerprint loaders (#6393): FFmpeg-only
+    containers go through ffprobe, everything else through the soundfile
+    header. Any probe failure is None so callers fall back to the bounded
+    body window instead of guessing a duration.
+    """
+    from auralis.io.formats import FFMPEG_FORMATS
+
+    try:
+        if audio_path.suffix.lower() in FFMPEG_FORMATS:
+            from auralis.io.loaders.ffmpeg_probe import _probe_audio
+
+            duration = _probe_audio(audio_path).get('duration')
+            return float(duration) if duration else None
+        import soundfile as sf
+
+        with sf.SoundFile(str(audio_path)) as handle:
+            return float(handle.frames) / float(handle.samplerate)
+    except Exception:
+        return None
 
 
 def analyses_whole_track(total_s: float | None) -> bool:

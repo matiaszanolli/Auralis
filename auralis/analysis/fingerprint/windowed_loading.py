@@ -23,6 +23,7 @@ from .windows import (
     FINGERPRINT_PROBE_POSITIONS,
     FINGERPRINT_PROBE_WINDOW_S,
     FINGERPRINT_SAMPLE_RATE,
+    probe_duration_s,
     stereo_window,
     window_offset_s,
 )
@@ -92,10 +93,8 @@ def _decode_window(
 
 def load_ffmpeg_windows(audio_path: Path, spectrum: SourceSpectrum | None = None) -> WindowSet:
     """Seek only the body and two probes, even for multi-hour files (#5110)."""
-    from auralis.io.loaders.ffmpeg_probe import _probe_audio
-
     body_s, probe_s = FINGERPRINT_BODY_WINDOW_S, FINGERPRINT_PROBE_WINDOW_S
-    total_s = _probe_audio(audio_path).get('duration')
+    total_s = probe_duration_s(audio_path)
 
     def body(offset: float | None) -> np.ndarray:
         if spectrum is None:
@@ -132,12 +131,7 @@ def load_librosa_windows(audio_path: Path, spectrum: SourceSpectrum | None = Non
     import librosa
 
     body_s, probe_s = FINGERPRINT_BODY_WINDOW_S, FINGERPRINT_PROBE_WINDOW_S
-    try:  # total duration without loading audio
-        import soundfile as _sf
-        with _sf.SoundFile(str(audio_path)) as _f:
-            total_s: float | None = _f.frames / _f.samplerate
-    except Exception:
-        total_s = None
+    total_s = probe_duration_s(audio_path)
 
     if total_s is not None:  # body window: centred on 50 % of track duration
         body_offset = window_offset_s(FINGERPRINT_BODY_POSITION, total_s, body_s)
