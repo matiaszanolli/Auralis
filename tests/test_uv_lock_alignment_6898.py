@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import importlib.util
 from pathlib import Path
+from types import ModuleType
+
+import yaml
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 GUARD = REPO_ROOT / ".github" / "scripts" / "check_lock_matches_manifest.py"
 
 
-def _guard_module():
+def _guard_module() -> ModuleType:
     spec = importlib.util.spec_from_file_location("lock_guard", GUARD)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
@@ -46,6 +49,23 @@ def test_shipped_backend_manifest_mirrors_root() -> None:
         return sorted(lines)
 
     root = requirement_lines(REPO_ROOT / "requirements.txt")
-    shipped = requirement_lines(REPO_ROOT / "auralis-web" / "backend" / "requirements.txt")
+    shipped = requirement_lines(
+        REPO_ROOT / "auralis-web" / "backend" / "requirements.txt"
+    )
 
     assert shipped == root
+
+
+def test_pre_commit_tool_revisions_match_uv_lock() -> None:
+    guard = _guard_module()
+    locked = guard.uv_lock_pins(guard.UV_LOCK)
+    config = yaml.safe_load((REPO_ROOT / ".pre-commit-config.yaml").read_text())
+    revisions = {
+        hook["id"]: repo["rev"]
+        for repo in config["repos"]
+        if repo["repo"] != "local"
+        for hook in repo["hooks"]
+    }
+
+    for tool, prefix in (("black", ""), ("isort", ""), ("mypy", "v"), ("pylint", "v")):
+        assert revisions[tool] == prefix + locked[tool], tool

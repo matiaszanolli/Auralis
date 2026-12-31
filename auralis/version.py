@@ -5,6 +5,11 @@ Single source of truth for version across the entire project.
 
 from typing import Any
 
+# Database schema version (independent of app version). The live, authoritative
+# value lives in auralis/__version__.py (used by the migration manager); mirror
+# it here instead of hardcoding so this never drifts again (#4054).
+from auralis.__version__ import __db_schema_version__ as DB_SCHEMA_VERSION
+
 __version__ = "1.5.1"
 __version_info__ = (1, 5, 1, "", 0)
 __build_date__ = "2026-12-31"
@@ -19,11 +24,6 @@ VERSION_BUILD = ""  # Optional build metadata
 
 # User-friendly display version
 DISPLAY_VERSION = f"Auralis v{__version__}"
-
-# Database schema version (independent of app version). The live, authoritative
-# value lives in auralis/__version__.py (used by the migration manager); mirror
-# it here instead of hardcoding so this never drifts again (#4054).
-from auralis.__version__ import __db_schema_version__ as DB_SCHEMA_VERSION
 
 
 def get_version_info() -> dict[str, Any]:
@@ -60,4 +60,5 @@ def get_version_info() -> dict[str, Any]:
 if __name__ == "__main__":
     # Print version info when run directly
     import json
+
     print(json.dumps(get_version_info(), indent=2))

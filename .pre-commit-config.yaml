@@ -32,27 +32,30 @@ repos:
         always_run: true
 
   - repo: https://github.com/psf/black
-    rev: 26.10.1
+    rev: 26.12.0
     hooks:
       - id: black
 
   - repo: https://github.com/pycqa/isort
-    rev: 8.0.1
+    rev: 9.0.2
     hooks:
       - id: isort
         args: ["--profile", "black"]
 
   - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: v2.3.0
+    rev: v2.5.0
     hooks:
       - id: mypy
+        # The isolated hook lacks the full runtime stack. Follow imports for
+        # types, but report diagnostics only for files passed to the hook.
+        args: ["--ignore-missing-imports", "--scripts-are-modules", "--follow-imports=silent"]
         additional_dependencies: [types-psutil]
 
   - repo: https://github.com/pycqa/pylint
-    rev: v4.0.6
+    rev: v4.2.1
     hooks:
       - id: pylint
         args: [
           "--disable=C0111",  # missing-docstring
         ]
-        additional_dependencies: [pylint-pytest, psutil]
+        additional_dependencies: [pylint-pytest, psutil, PyYAML]
