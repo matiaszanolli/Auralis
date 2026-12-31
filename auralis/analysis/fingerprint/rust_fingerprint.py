@@ -41,6 +41,7 @@ from typing import Any
 
 import numpy as np
 
+from ...__version__ import FINGERPRINT_ALGORITHM_VERSION
 from .schema import CENTROID_NORMALIZATION_HZ, DIMENSION_SCHEMA, ROLLOFF_NORMALIZATION_HZ
 
 LOUDNESS_VARIATION_MAX_DB: float = DIMENSION_SCHEMA['loudness_variation_std'][2]
@@ -123,15 +124,29 @@ def rust_fingerprint_to_schema(raw: dict[str, Any]) -> dict[str, float]:
 
 
 def fingerprint_engine_error() -> str | None:
-    """None when the Rust engine imports, else the reason it does not.
+    """None when the Rust engine is usable, else the reason it is not.
 
     Startup logs it and ``/api/health`` reports it (#6107): without the wheel every
     fingerprint and every adaptive master fails, and nothing said so up front.
+    The compiled engine must also match the Python algorithm version, or stale
+    binaries would stamp rows and sidecars under the wrong algorithm (#6391).
     """
     try:
-        import auralis_dsp  # noqa: F401
+        import auralis_dsp
     except ImportError as e:
         return str(e)
+    engine_version = getattr(auralis_dsp, "ALGORITHM_VERSION", None)
+    if engine_version is None:
+        return (
+            "auralis_dsp does not expose ALGORITHM_VERSION; rebuild the Rust "
+            "engine (cd vendor/auralis-dsp && maturin develop)"
+        )
+    if not isinstance(engine_version, int) or engine_version != FINGERPRINT_ALGORITHM_VERSION:
+        return (
+            f"auralis_dsp algorithm version {engine_version!r} does not match "
+            f"FINGERPRINT_ALGORITHM_VERSION {FINGERPRINT_ALGORITHM_VERSION}; "
+            "rebuild the Rust engine"
+        )
     return None
 
 

@@ -9,6 +9,9 @@
 ///
 /// Do not add modules without a production Python caller (#5764, #5738).
 
+//: Must match FINGERPRINT_ALGORITHM_VERSION in auralis/__version__.py (#6391).
+pub const ALGORITHM_VERSION: u32 = 19;
+
 // Core DSP modules
 pub mod chroma;
 pub mod rhythm;

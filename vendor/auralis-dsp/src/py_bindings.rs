@@ -9,6 +9,7 @@ use pyo3::prelude::*;
 use pyo3::types::{PyModule, PyDict};
 use numpy::PyReadonlyArray1;
 use crate::fingerprint_compute;
+use crate::ALGORITHM_VERSION;
 use crate::frequency_analysis::{MAX_FRAME_SAMPLES, accumulate_into, accumulated_power};
 
 /// One full-band spectrum per track. Only the unfinished FFT frame survives a segment.
@@ -78,6 +79,7 @@ fn format_panic(e: Box<dyn std::any::Any + Send>) -> String {
 #[pymodule]
 fn auralis_dsp(_py: Python<'_>, m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<NativeSpectrum>()?;
+    m.add("ALGORITHM_VERSION", ALGORITHM_VERSION)?;
     // Fingerprint - register directly
     m.add_function(wrap_pyfunction!(compute_fingerprint_wrapper, m)?)?;
 
