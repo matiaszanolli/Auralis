@@ -35,9 +35,16 @@ All three read through `get_int_env` and are held as whole seconds in
 | `AURALIS_OBSERVER_JOIN_TIMEOUT_SECONDS` | `5` | How long the watchdog observer's `join()` may block before it is abandoned. |
 | `AURALIS_SHUTDOWN_TOTAL_TIMEOUT_SECONDS` | `30` | One deadline over all of the lifespan's stop steps. When it passes, the remaining steps are abandoned with an ERROR log; the library WAL checkpoint and thread-pool shutdown still run. |
 
-Worst-case teardown is `OBSERVER_JOIN_TIMEOUT_S + 3 x SHUTDOWN_STEP_TIMEOUT_S`
-(35 s at the defaults). The Electron wrapper's `BACKEND_KILL_GRACE_MS`
-(`desktop/main.js`) must stay above that sum.
+Uvicorn drains requests for up to 10 seconds before the 30-second stop deadline
+starts. The fingerprint queue gets at most one step or a third of that deadline,
+whichever is smaller (10 seconds by default). Library reset keeps its 30-second wait.
+
+Allow another step for the synchronous WAL checkpoint and pool cleanup. This is
+a reserve, not a timeout on SQLite. The default budget is 10 + 30 + 10 = 50 seconds.
+Keep `2 × SHUTDOWN_STEP_TIMEOUT_S + SHUTDOWN_TOTAL_TIMEOUT_S` below Electron's
+55-second `BACKEND_KILL_GRACE_MS` in `desktop/backend-shutdown.js` when tuning
+these values. On Windows, the launcher uses forced process-tree termination
+and this grace limits the taskkill command itself.
 
 ## Streaming and concurrency
 

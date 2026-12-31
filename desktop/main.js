@@ -8,11 +8,9 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { isSafeExternalUrl, isAllowedAppNavigation, isTrustedIpcSender, escapeControlChars, backendLogLines, DEV_ORIGIN_FLAG, APP_PORT, APP_ORIGIN, DEV_ORIGIN } = require('./url-safety');
 const { buildBackendEnv } = require('./backend-env');
-const { terminateBackend } = require('./backend-shutdown');
+const { BACKEND_KILL_GRACE_MS, terminateBackend } = require('./backend-shutdown');
 const { DIGEST_FILE, verifyBackendBinary } = require('./backend-integrity');
 const STARTUP_TIMEOUT_MS = 45000;
-// Allow the backend's bounded lifespan shutdown to flush its SQLite WAL and stop workers.
-const BACKEND_KILL_GRACE_MS = 40000;
 
 // Configure logging for auto-updater
 log.transports.file.level = 'info';

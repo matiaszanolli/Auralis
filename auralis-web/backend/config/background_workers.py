@@ -49,7 +49,7 @@ Resolve = Callable[[str], Any]
 
 
 async def stop_background_workers(
-    resolve: Resolve, unstopped: list[str] | None = None
+    resolve: Resolve, unstopped: list[str] | None = None, *, fingerprint_timeout: float | None = None
 ) -> list[str]:
     """Stop every registered background worker, best-effort.
 
@@ -66,6 +66,7 @@ async def stop_background_workers(
         resolve: ``resolve(key)`` returns the worker instance or ``None``.
         unstopped: When given, receives the keys whose ``stop()`` returned
             ``False``, so a destructive caller can refuse to proceed.
+        fingerprint_timeout: Override the queue join budget for lifespan shutdown only.
 
     Returns:
         The keys of the workers that stopped cleanly, so the caller can
@@ -78,8 +79,11 @@ async def stop_background_workers(
             continue
         try:
             kwargs = WORKER_STOP_KWARGS.get(key, {})
-            if key == "fingerprint_queue" and unstopped is not None:
-                kwargs = {**kwargs, "resume_on_timeout": True}
+            if key == "fingerprint_queue":
+                if fingerprint_timeout is not None:
+                    kwargs = {**kwargs, "timeout": fingerprint_timeout}
+                if unstopped is not None:
+                    kwargs = {**kwargs, "resume_on_timeout": True}
             if await _maybe_await(worker.stop(**kwargs)) is False:
                 logger.warning("Background worker %s did not stop within its timeout", key)
                 if unstopped is not None:

@@ -156,7 +156,11 @@ class TestHappyPath:
 
         await _run(g)
 
-        g['fingerprint_queue'].stop.assert_awaited_once_with(timeout=30.0)
+        from config.limits import SHUTDOWN_FINGERPRINT_TIMEOUT_S, SHUTDOWN_TOTAL_TIMEOUT_S
+
+        assert 0 < SHUTDOWN_FINGERPRINT_TIMEOUT_S <= SHUTDOWN_TOTAL_TIMEOUT_S / 3
+        g['fingerprint_queue'].stop.assert_awaited_once_with(timeout=SHUTDOWN_FINGERPRINT_TIMEOUT_S)
+        assert WORKER_STOP_KWARGS['fingerprint_queue']['timeout'] == 30.0
         g['auto_scanner'].stop.assert_awaited_once_with()
 
     async def test_absent_components_are_skipped(self):

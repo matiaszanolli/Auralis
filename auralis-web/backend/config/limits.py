@@ -273,23 +273,18 @@ WS_MESSAGE_WINDOW_SECONDS: float = 1.0
 WS_HEARTBEAT_INTERVAL_SECONDS: int = 30
 WS_HEARTBEAT_TIMEOUT_SECONDS: int = 10
 
-# Graceful-shutdown budgets (seconds). The lifespan's teardown steps each wait
-# at most SHUTDOWN_STEP_TIMEOUT_S (scanner task cancel, watchdog teardown await,
-# fingerprint executor drain); the observer join under them waits
-# OBSERVER_JOIN_TIMEOUT_S. Worst case the backend's teardown spends
-# OBSERVER_JOIN_TIMEOUT_S + 3 x SHUTDOWN_STEP_TIMEOUT_S = 35 s — the Electron
-# wrapper's kill grace (desktop/main.js BACKEND_KILL_GRACE_MS) must be read
-# against that sum; see auralis-web/backend/CONFIG.md. Env-tunable like the
-# scanner grace (services/scanner_stop.py).
+# Uvicorn drains for one step before the lifespan stop deadline starts.
+# Reserve another step afterwards for the synchronous WAL checkpoint and pools.
+# At defaults this is 10 + 30 + 10 = 50 s, below Electron's 55 s grace (#6842).
 SHUTDOWN_STEP_TIMEOUT_S: float = float(
     get_int_env("AURALIS_SHUTDOWN_STEP_TIMEOUT_SECONDS", 10)
 )
 OBSERVER_JOIN_TIMEOUT_S: float = float(
     get_int_env("AURALIS_OBSERVER_JOIN_TIMEOUT_SECONDS", 5)
 )
-# One deadline over all of the stop steps together (#5992): the per-step timeouts above can sum to
-# 35 s, and nothing bounded a step that has none. When it passes, the library database checkpoint
-# and thread-pool shutdown still run.
+# The observer join and individual worker waits fall inside this deadline.
 SHUTDOWN_TOTAL_TIMEOUT_S: float = float(
     get_int_env("AURALIS_SHUTDOWN_TOTAL_TIMEOUT_SECONDS", 30)
 )
+# Leave time for later cleanup even with a short configured total.
+SHUTDOWN_FINGERPRINT_TIMEOUT_S = min(SHUTDOWN_STEP_TIMEOUT_S, SHUTDOWN_TOTAL_TIMEOUT_S / 3)

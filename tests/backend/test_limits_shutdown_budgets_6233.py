@@ -6,6 +6,7 @@ grace must be read against. This locks the constants' existence, defaults
 and env-tunability (the AURALIS_* overrides, like the scanner grace).
 """
 
+import subprocess
 import sys
 from pathlib import Path
 
@@ -36,6 +37,14 @@ def test_shutdown_budgets_are_env_tunable(monkeypatch):
     assert limits.SHUTDOWN_STEP_TIMEOUT_S == 10.0  # module constant is import-time
 
 
-def test_worst_case_teardown_budget_is_the_documented_sum():
-    """The CONFIG.md sum: observer join + 3 budgeted steps."""
-    assert OBSERVER_JOIN_TIMEOUT_S + 3 * SHUTDOWN_STEP_TIMEOUT_S == 35.0
+def test_electron_grace_covers_drain_stop_steps_and_checkpoint():
+    from config.parent_lifeline import HARD_EXIT_AFTER_S
+
+    grace_ms = int(subprocess.check_output(
+        ["node", "-p", "require('./backend-shutdown.js').BACKEND_KILL_GRACE_MS"],
+        cwd=Path(__file__).resolve().parents[2] / "desktop",
+        timeout=10,
+    ))
+    budget = SHUTDOWN_STEP_TIMEOUT_S + limits.SHUTDOWN_TOTAL_TIMEOUT_S + SHUTDOWN_STEP_TIMEOUT_S
+    assert budget == HARD_EXIT_AFTER_S
+    assert budget * 1000 < grace_ms

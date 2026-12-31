@@ -15,7 +15,11 @@ import logging
 from typing import Any
 
 from config.background_workers import stop_background_workers
-from config.limits import SHUTDOWN_STEP_TIMEOUT_S, SHUTDOWN_TOTAL_TIMEOUT_S
+from config.limits import (
+    SHUTDOWN_FINGERPRINT_TIMEOUT_S,
+    SHUTDOWN_STEP_TIMEOUT_S,
+    SHUTDOWN_TOTAL_TIMEOUT_S,
+)
 
 from .rollback import (
     _clear_module_level_fingerprint_queue,
@@ -86,7 +90,9 @@ async def _stop_components(globals_dict: dict[str, Any]) -> None:
         # they are stopped (#4569 — this loop was re-implemented inline without
         # the helper's per-worker guard). Order matches BACKGROUND_WORKER_KEYS:
         # auto_scanner first (it may be mid-scan and enqueue into the queues).
-        for worker_key in await stop_background_workers(globals_dict.get):
+        for worker_key in await stop_background_workers(
+            globals_dict.get, fingerprint_timeout=SHUTDOWN_FINGERPRINT_TIMEOUT_S
+        ):
             logger.info(f"✅ Background worker stopped: {worker_key}")
         # #4803: clear the module-global mirror too — see
         # _clear_module_level_fingerprint_queue's docstring. Inert once the

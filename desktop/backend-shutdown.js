@@ -2,6 +2,9 @@
 
 const { execFile } = require('node:child_process');
 
+// Default drain, lifespan and checkpoint allowance total 50 s. Leave 5 s for exit.
+const BACKEND_KILL_GRACE_MS = 55_000;
+
 /**
  * Stop the spawned backend: SIGTERM, then SIGKILL (child and its process group) once the grace
  * period passes without an exit. Resolves when the child has exited or been killed, so a quitting
@@ -61,4 +64,4 @@ function terminateBackend(child, { graceMs, killGroup, log = () => {} }) {
   });
 }
 
-module.exports = { terminateBackend };
+module.exports = { BACKEND_KILL_GRACE_MS, terminateBackend };
