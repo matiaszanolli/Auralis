@@ -42,6 +42,19 @@ describe('retryTransient', () => {
     }
   });
 
+
+  it('retries a plain ApiError with a transient status and rethrows 4xx at once', async () => {
+    const retryable = vi.fn()
+      .mockRejectedValueOnce({ status: 503, message: 'starting' })
+      .mockResolvedValue('ok');
+    await expect(retryTransient(retryable, FAST)).resolves.toBe('ok');
+    expect(retryable).toHaveBeenCalledTimes(2);
+
+    const rejected = vi.fn().mockRejectedValue({ status: 400, message: 'bad request' });
+    await expect(retryTransient(rejected, FAST)).rejects.toEqual({ status: 400, message: 'bad request' });
+    expect(rejected).toHaveBeenCalledTimes(1);
+  });
+
   it('stops retrying once the caller has gone away', async () => {
     let cancelled = false;
     const attempt = vi.fn().mockImplementation(async () => {

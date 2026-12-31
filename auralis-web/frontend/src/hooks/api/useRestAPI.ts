@@ -15,6 +15,7 @@ import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import type { ApiError } from '@/types/api';
 import { ApiErrorHandler } from '@/types/api';
 import {
+  APIRequestError,
   DEFAULT_TIMEOUT_MS,
   buildUrl,
   fetchWithTimeout as fetchWithTimeoutImpl,
@@ -175,7 +176,8 @@ export function useRestAPI() {
             // A predicate guard narrows the body to the call's `T` — no cast (#5637).
             if (options?.validate) {
               if (!options.validate(data)) {
-                throw new Error(`Unexpected response shape from ${endpoint}`);
+                throw new APIRequestError(
+                  `Unexpected response shape from ${endpoint}`, response.status);
               }
               return data;
             }
@@ -196,7 +198,12 @@ export function useRestAPI() {
         if (isAbortError(err) || (err instanceof Error && err.name === 'StaleRequestError')) {
           throw err;
         }
-        const apiError = ApiErrorHandler.parse(err);
+        const hasHttpStatus = err instanceof APIRequestError
+          || (err instanceof Error && typeof (err as { status?: unknown }).status === 'number');
+        // Non-HTTP fetch failures are transport errors (status 0, #6402); JSON syntax errors stay 500.
+        const apiError: ApiError = !hasHttpStatus && !(err instanceof SyntaxError)
+          ? { status: 0, message: err instanceof Error ? err.message : 'Network error' }
+          : ApiErrorHandler.parse(err);
         setError(apiError);
         throw apiError;
       } finally {
