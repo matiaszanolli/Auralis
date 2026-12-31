@@ -29,11 +29,10 @@ _MASKING_SUBSTRINGS = ("local variable", "UnboundLocalError", "not associated wi
 
 @pytest.fixture
 def corrupt_mp3(tmp_path: Path) -> Path:
-    """2048 random bytes named .mp3 — ffprobe rejects it."""
-    import os
+    """Avoid random bytes that ffprobe can recognize as a container."""
 
     path = tmp_path / "corrupt.mp3"
-    path.write_bytes(os.urandom(2048))
+    path.write_bytes(bytes(2048))
     return path
 
 
