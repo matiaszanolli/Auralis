@@ -420,7 +420,7 @@ jobs:
   build-macos:
     needs: prepare
     if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 45
     env:
       RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
@@ -548,6 +548,8 @@ jobs:
       - name: Verify Apple Silicon application and DMG
         run: |
           test -f "dist/Auralis-${RELEASE_VERSION}-arm64.dmg"
+          plist="dist/mac-arm64/Auralis.app/Contents/Info.plist"
+          test "$(plutil -extract LSMinimumSystemVersion raw "$plist")" = "13.0"
           file "dist/mac-arm64/Auralis.app/Contents/MacOS/Auralis"
           file "dist/mac-arm64/Auralis.app/Contents/MacOS/Auralis" | grep -q arm64
           file "dist/mac-arm64/Auralis.app/Contents/Resources/backend/auralis-backend"

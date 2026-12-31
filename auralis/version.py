@@ -7,7 +7,7 @@ from typing import Any
 
 __version__ = "1.5.1"
 __version_info__ = (1, 5, 1, "", 0)
-__build_date__ = "2026-12-30"
+__build_date__ = "2026-12-31"
 __git_commit__ = ""  # Auto-populated during build
 
 # Version components for programmatic access
