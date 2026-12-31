@@ -65,7 +65,7 @@ class FeatureExtractor(TemporalFeaturesMixin):
         # sample_rate which are fixed for the lifetime of this instance.
         self._mel_filterbank: list[np.ndarray] = self._create_mel_filterbank(self.n_mfcc, self.N_BINS)
 
-    def extract_features(self, audio: np.ndarray) -> AudioFeatures:
+    def extract_features(self, audio: np.ndarray, *, include_unscored: bool = True) -> AudioFeatures:
         """
         Extract comprehensive features from audio
 
@@ -123,10 +123,14 @@ class FeatureExtractor(TemporalFeaturesMixin):
         # Energy distribution
         energy_low, energy_mid, energy_high = self._energy_distribution(mono_audio)
 
-        # Advanced features
-        mfcc_features = self._extract_mfcc(mono_audio)
-        chroma_features = self._extract_chroma(mono_audio)
-        tonnetz_features = self._extract_tonnetz(mono_audio)
+        # Advanced features (unscored by the genre classifier, #6394)
+        mfcc_features: list[float] = []
+        chroma_features: list[float] = []
+        tonnetz_features: list[float] = []
+        if include_unscored:
+            mfcc_features = self._extract_mfcc(mono_audio)
+            chroma_features = self._extract_chroma(mono_audio)
+            tonnetz_features = self._extract_tonnetz(mono_audio)
 
         return AudioFeatures(
             rms=float(rms_val),

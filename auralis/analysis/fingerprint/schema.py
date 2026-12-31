@@ -27,7 +27,7 @@ class Unit(str, Enum):
     """How a fingerprint dimension is encoded."""
 
     FRACTION = "fraction"          # 0.0 - 1.0
-    NORMALIZED = "normalized"      # 0.0 - 1.0, scale defined per dimension
+    NORMALIZED = "normalized"      # scaled value; range defined per dimension
     DECIBELS = "dB"                # true dB value
     LUFS = "LUFS"                  # ITU-R BS.1770 loudness
     BPM = "BPM"
@@ -89,7 +89,7 @@ DIMENSION_SCHEMA: dict[str, tuple[Unit, float, float]] = {
 
     # Stereo
     'stereo_width':              (Unit.NORMALIZED, 0.0, 1.0),
-    'phase_correlation':         (Unit.NORMALIZED, 0.0, 1.0),
+    'phase_correlation':         (Unit.NORMALIZED, -1.0, 1.0),
 }
 
 

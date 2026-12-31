@@ -82,7 +82,7 @@ class RuleBasedGenreClassifier:
             extractor = self.feature_extractor
         else:
             extractor = self._extractor_for(sample_rate)
-        features = extractor.extract_features(audio)
+        features = extractor.extract_features(audio, include_unscored=False)
 
         # Calculate scores for each genre
         scores = {}

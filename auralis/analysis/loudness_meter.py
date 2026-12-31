@@ -16,6 +16,11 @@ from .loudness_range import LoudnessRangeTracker
 from .loudness_true_peak import true_peak_linear
 from auralis.dsp.constants import DEFAULT_SAMPLE_RATE
 
+# ITU-R BS.1770 block/window durations; block counts below derive from these (#6394).
+_BLOCK_DURATION_S = 0.4
+_MOMENTARY_WINDOW_S = 0.4
+_SHORT_TERM_WINDOW_S = 3.0
+
 
 @dataclass
 class LUFSMeasurement:
@@ -48,9 +53,9 @@ class LoudnessMeter(KWeightingMixin):
         self._init_k_weighting_filter()
 
         # Measurement parameters
-        self.block_size = int(0.4 * sample_rate)  # 400ms blocks
-        self.short_term_blocks = 30  # 3 seconds worth of blocks
-        self.momentary_blocks = 4   # 400ms worth of blocks
+        self.block_size = int(_BLOCK_DURATION_S * sample_rate)  # 400ms blocks
+        self.short_term_blocks = max(1, round(_SHORT_TERM_WINDOW_S / _BLOCK_DURATION_S))
+        self.momentary_blocks = max(1, round(_MOMENTARY_WINDOW_S / _BLOCK_DURATION_S))
 
         # Storage for measurements.
         # `block_buffer` is bounded to `short_term_blocks` so the short-term

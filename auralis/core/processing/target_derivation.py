@@ -88,7 +88,7 @@ class DistanceStats:
 
     Used to z-score each feature so they contribute on equal footing to the
     Euclidean distance regardless of native unit (e.g. tempo_bpm spans
-    40-200 while phase_correlation spans 0-1).
+    40-200 while phase_correlation spans -1 to 1).
     """
 
     means: Mapping[str, float]

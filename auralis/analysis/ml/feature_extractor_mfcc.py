@@ -49,7 +49,7 @@ def _extract_chroma(extractor: FeatureExtractor, audio: np.ndarray) -> list[floa
     for i, freq in enumerate(freqs):
         if freq > 80:
             midi_note = 12 * np.log2(freq / 440.0) + 69
-            chroma_bin = int(midi_note) % 12
+            chroma_bin = int(round(midi_note)) % 12
             chroma[chroma_bin] += magnitude[i]
 
     total_energy = np.sum(chroma)

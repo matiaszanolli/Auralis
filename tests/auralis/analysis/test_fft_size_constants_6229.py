@@ -26,8 +26,10 @@ from auralis.analysis.spectrum_analyzer import SpectrumSettings
 # re-baselined once for #6142's whole-track windowing (a deliberate
 # feature-semantics change). The top contrast band was re-baselined for
 # #6709: its Nyquist edge now lands on bin 2048 on every libm, which is what
-# the CI runner already computed. Pins the current contract so any future
-# accidental drift (constants refactor, window change) fails loudly.
+# the CI runner already computed. Chroma/tonnetz were re-baselined for #6394:
+# the chroma bin now rounds the MIDI note instead of truncating it.
+# Pins the current contract so any future accidental drift (constants
+# refactor, window change) fails loudly.
 GOLDEN = {
     "rms": 0.19790193438529968,
     "spectral_centroid": 9659.417402296544,
@@ -42,11 +44,11 @@ GOLDEN = {
              0.5311861359207333, -0.7321944890225627, -1.254176394940333, -1.8977350602406386,
              -1.9924401954792383, -2.0090608187129293, -1.654001785833986, -1.2136390416095388,
              -0.6107718943478527],
-    "chroma": [0.07789742988405332, 0.08671398332728064, 0.08739208128793963, 0.09566007005743742,
-               0.08757706000439897, 0.05345460163161111, 0.060163459159711295, 0.06510210677807017,
-               0.07751218095243273, 0.1556835398348176, 0.07380703080696345, 0.07903645627528366],
-    "tonnetz": [-0.02508206381903312, 0.08248989859785137, 0.021624099586270006,
-                -0.056053491682917816, 0.08410674840402932, 0.013687410929616464],
+    "chroma": [0.07959499373279638, 0.07938977513453442, 0.08781865166612735, 0.09055550235961085,
+               0.09849698626677846, 0.06557484626675976, 0.05464631540611083, 0.06276976319288873,
+               0.06841676208781589, 0.16284897353606162, 0.0743716690681084, 0.07551576128240732],
+    "tonnetz": [-0.0004154729765726839, 0.106649589538096, 0.02967210594704345,
+                -0.07897256810244861, 0.08146867755186941, 0.015330530965237704],
     "harmonic_ratio": 1477.0239464770793,
     "fundamental_frequency": 441.0,
 }
