@@ -290,7 +290,6 @@ class TrackRepositoryLifecycleMixin(BaseRepository):
                 # without ondelete='CASCADE') — a code defect, not a runtime blip.
                 # It previously surfaced as an ordinary False, indistinguishable from
                 # "track not found", which is why #4598 went unnoticed (#4598).
-                session.rollback()
                 error(
                     f"Failed to delete track {track_id} — integrity constraint violated. "
                     f"A child relationship likely lacks passive_deletes=True: {e}"

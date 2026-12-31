@@ -245,19 +245,15 @@ class ArtistRepository(ArtistPageMixin):
             True if update successful, False if artist not found or update failed
         """
         with self._session_scope() as session:
-            try:
-                artist = session.execute(
-                    select(Artist).where(Artist.id == artist_id)
-                ).scalars().first()
-                if not artist:
-                    return False
+            artist = session.execute(
+                select(Artist).where(Artist.id == artist_id)
+            ).scalars().first()
+            if not artist:
+                return False
 
-                artist.artwork_url = artwork_url
-                artist.artwork_source = artwork_source
-                artist.artwork_fetched_at = artwork_fetched_at or datetime.now(timezone.utc)
+            artist.artwork_url = artwork_url
+            artist.artwork_source = artwork_source
+            artist.artwork_fetched_at = artwork_fetched_at or datetime.now(timezone.utc)
 
-                session.commit()
-                return True
-            except Exception:
-                session.rollback()
-                raise
+            session.commit()
+            return True

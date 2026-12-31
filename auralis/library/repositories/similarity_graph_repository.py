@@ -56,14 +56,10 @@ class SimilarityGraphRepository(BaseRepository):
             Number of edges deleted
         """
         with self._session_scope() as session:
-            try:
-                count = session.execute(select(func.count()).select_from(SimilarityGraph)).scalar_one()
-                session.execute(delete(SimilarityGraph))
-                session.commit()
-                return count
-            except Exception:
-                session.rollback()
-                raise
+            count = session.execute(select(func.count()).select_from(SimilarityGraph)).scalar_one()
+            session.execute(delete(SimilarityGraph))
+            session.commit()
+            return count
 
     def replace_edges(self, track_ids: list[int], edges: list[dict[str, Any]]) -> int:
         """Atomically swap the outgoing edges of ``track_ids`` for ``edges``.
@@ -85,18 +81,14 @@ class SimilarityGraphRepository(BaseRepository):
 
     def _replace_edges_once(self, track_ids: list[int], edges: list[dict[str, Any]]) -> int:
         with self._session_scope() as session:
-            try:
-                for start in range(0, len(track_ids), _IN_BATCH):
-                    session.execute(delete(SimilarityGraph).where(
-                        SimilarityGraph.track_id.in_(track_ids[start:start + _IN_BATCH])
-                    ))
-                live = _edges_between_live_tracks(session, edges)
-                session.add_all([SimilarityGraph(**edge) for edge in live])
-                session.commit()
-                return len(live)
-            except Exception:
-                session.rollback()
-                raise
+            for start in range(0, len(track_ids), _IN_BATCH):
+                session.execute(delete(SimilarityGraph).where(
+                    SimilarityGraph.track_id.in_(track_ids[start:start + _IN_BATCH])
+                ))
+            live = _edges_between_live_tracks(session, edges)
+            session.add_all([SimilarityGraph(**edge) for edge in live])
+            session.commit()
+            return len(live)
 
     def prune_untracked(self) -> int:
         """Delete edges whose source track no longer has a current fingerprint.
@@ -106,16 +98,12 @@ class SimilarityGraphRepository(BaseRepository):
         edges would otherwise stay. Returns the number deleted.
         """
         with self._session_scope() as session:
-            try:
-                current = select(TrackFingerprint.track_id).where(_current_fingerprint_clause())
-                result = session.execute(
-                    delete(SimilarityGraph).where(SimilarityGraph.track_id.not_in(current))
-                )
-                session.commit()
-                return int(cast(CursorResult[Any], result).rowcount or 0)
-            except Exception:
-                session.rollback()
-                raise
+            current = select(TrackFingerprint.track_id).where(_current_fingerprint_clause())
+            result = session.execute(
+                delete(SimilarityGraph).where(SimilarityGraph.track_id.not_in(current))
+            )
+            session.commit()
+            return int(cast(CursorResult[Any], result).rowcount or 0)
 
     def add_edges(self, edges: list[dict[str, Any]]) -> int:
         """
@@ -129,17 +117,13 @@ class SimilarityGraphRepository(BaseRepository):
             Number of edges added (edges to a track that no longer exists are skipped, #6580)
         """
         with self._session_scope() as session:
-            try:
-                edge_objects = [
-                    SimilarityGraph(**edge_data)
-                    for edge_data in _edges_between_live_tracks(session, edges)
-                ]
-                session.add_all(edge_objects)
-                session.commit()
-                return len(edge_objects)
-            except Exception:
-                session.rollback()
-                raise
+            edge_objects = [
+                SimilarityGraph(**edge_data)
+                for edge_data in _edges_between_live_tracks(session, edges)
+            ]
+            session.add_all(edge_objects)
+            session.commit()
+            return len(edge_objects)
 
     def get_neighbors(
         self,

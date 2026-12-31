@@ -80,16 +80,12 @@ class AlbumArtworkMixin(AlbumArtworkLookupMixin, BaseRepository):
             True if updated successfully
         """
         with self._session_scope() as session:
-            try:
-                album = session.execute(select(Album).where(Album.id == album_id)).scalars().first()
-                if album:
-                    album.artwork_path = artwork_path
-                    session.commit()
-                    return True
-                return False
-            except Exception:
-                session.rollback()  # fixes #2238: prevent dirty session in pool
-                raise
+            album = session.execute(select(Album).where(Album.id == album_id)).scalars().first()
+            if album:
+                album.artwork_path = artwork_path
+                session.commit()
+                return True
+            return False
 
     def delete_artwork(self, album_id: int) -> bool:
         """
@@ -129,28 +125,24 @@ class AlbumArtworkMixin(AlbumArtworkLookupMixin, BaseRepository):
             Exception: If update fails
         """
         with self._session_scope() as session:
-            try:
-                album = session.execute(select(Album).where(Album.id == album_id)).scalars().first()
-                if not album:
-                    return None
+            album = session.execute(select(Album).where(Album.id == album_id)).scalars().first()
+            if not album:
+                return None
 
-                previous_path = album.artwork_path
-                album.artwork_path = artwork_path
-                session.commit()
-                session.refresh(album)
-                # Every other read path here eager-loads artist + tracks because
-                # Album.to_dict() reads both; refresh() does not re-apply query
-                # options, so force them in before detaching (#4641). The artwork
-                # router hands this album straight to to_dict().
-                _ = album.artist, album.tracks
-                session.expunge(album)
-                # Remove the superseded file now that the new path is
-                # committed (mirrors delete_artwork below; #4850) -- the
-                # download flow through here left the previous file on disk
-                # forever on every re-download that produced different bytes.
-                if previous_path and previous_path != artwork_path:
-                    self.artwork_extractor.delete_artwork(previous_path)
-                return album
-            except Exception:
-                session.rollback()
-                raise
+            previous_path = album.artwork_path
+            album.artwork_path = artwork_path
+            session.commit()
+            session.refresh(album)
+            # Every other read path here eager-loads artist + tracks because
+            # Album.to_dict() reads both; refresh() does not re-apply query
+            # options, so force them in before detaching (#4641). The artwork
+            # router hands this album straight to to_dict().
+            _ = album.artist, album.tracks
+            session.expunge(album)
+            # Remove the superseded file now that the new path is
+            # committed (mirrors delete_artwork below; #4850) -- the
+            # download flow through here left the previous file on disk
+            # forever on every re-download that produced different bytes.
+            if previous_path and previous_path != artwork_path:
+                self.artwork_extractor.delete_artwork(previous_path)
+            return album

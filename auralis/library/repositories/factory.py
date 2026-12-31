@@ -16,6 +16,7 @@ from typing import TypeVar
 from sqlalchemy.orm import Session
 
 from .album_repository import AlbumRepository
+from .base import BaseRepository
 from .artist_repository import ArtistRepository
 from .fingerprint_repository import FingerprintRepository
 from .fingerprint_scheduler_repository import FingerprintSchedulerRepository
@@ -31,7 +32,7 @@ from .track_repository import TrackRepository
 _Repo = TypeVar("_Repo")
 
 
-class RepositoryFactory:
+class RepositoryFactory(BaseRepository):
     """
     Factory for creating and caching repository instances.
 
@@ -70,7 +71,7 @@ class RepositoryFactory:
         Args:
             session_factory: Callable that returns a new SQLAlchemy Session
         """
-        self.session_factory = session_factory
+        super().__init__(session_factory)
         # Re-entrant: building `tracks` reads `albums` under the same lock.
         self._create_lock = threading.RLock()
 
@@ -175,8 +176,7 @@ class RepositoryFactory:
         from ..models.fingerprint import TrackFingerprint
         from .track_deletion import release_uploaded_files
 
-        session = self.session_factory()
-        try:
+        with self._session_scope() as session:
             session.execute(track_playlist.delete())
             session.execute(track_genre.delete())
             session.execute(track_artist.delete())
@@ -190,8 +190,3 @@ class RepositoryFactory:
             session.execute(delete(Genre))
 
             session.commit()
-        except Exception:
-            session.rollback()
-            raise
-        finally:
-            session.close()

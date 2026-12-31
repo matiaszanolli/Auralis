@@ -80,7 +80,6 @@ class TrackRepositoryMaintenanceMixin(BaseRepository):
                 debug(f"Set favorite={favorite} for track: {track.title}")
                 return True
             except Exception as e:
-                session.rollback()
                 error(f"Failed to set favorite: {e}")
                 raise
 
@@ -162,7 +161,6 @@ class TrackRepositoryMaintenanceMixin(BaseRepository):
                 debug(f"Removed {removed_count} tracks with missing files")
                 return removed_count
             except Exception as e:
-                session.rollback()
                 error(f"Failed to cleanup missing files: {e}")
                 raise
 
@@ -231,6 +229,5 @@ class TrackRepositoryMaintenanceMixin(BaseRepository):
                 debug(f"Removed {removed_count} tracks under removed scan folder {folder_path}")
                 return removed_count
             except Exception as e:
-                session.rollback()
                 error(f"Failed to remove tracks under folder {folder}: {e}")
                 raise

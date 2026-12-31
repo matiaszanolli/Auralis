@@ -117,40 +117,34 @@ class FingerprintSchedulerRepository(BaseRepository):
         Returns:
             The claimed Track, or None if the queue is empty. A database failure raises (#6334).
         """
-        with self._session_scope() as session:
-            # Next unfingerprinted track after the cursor, via LEFT JOIN.
-            # Only id and filepath are needed, so no Track row is loaded.
-            def find(after_id: int) -> Any:
-                return session.execute(
-                    select(Track.id, Track.filepath).outerjoin(
-                        TrackFingerprint,
-                        Track.id == TrackFingerprint.track_id
-                    ).where(
-                        TrackFingerprint.id == None,  # noqa: E711 — SQL IS NULL
-                        Track.filepath.isnot(None),
-                        Track.id > after_id,
-                    ).order_by(Track.id).limit(1)
-                ).first()
+        # Workers start together and find() the same row; the IntegrityError loser used to
+        # get None, which the worker reads as "queue empty" and quits for good, so a pool
+        # of 8 collapsed to ~3 (#6080). Losing a race moves the cursor past that track and
+        # looks for the next one instead. Each attempt gets its own session scope so the
+        # failed INSERT's transaction is rolled back by close() before the next attempt.
+        for _ in range(self._MAX_CLAIM_RACES):
+            with self._session_scope() as session:
+                # Next unfingerprinted track after the cursor, via LEFT JOIN.
+                # Only id and filepath are needed, so no Track row is loaded.
+                def find(after_id: int) -> Any:
+                    return session.execute(
+                        select(Track.id, Track.filepath).outerjoin(
+                            TrackFingerprint,
+                            Track.id == TrackFingerprint.track_id
+                        ).where(
+                            TrackFingerprint.id == None,  # noqa: E711 — SQL IS NULL
+                            Track.filepath.isnot(None),
+                            Track.id > after_id,
+                        ).order_by(Track.id).limit(1)
+                    ).first()
 
-            # Workers start together and find() the same row; the IntegrityError loser used to
-            # get None, which the worker reads as "queue empty" and quits for good, so a pool
-            # of 8 collapsed to ~3 (#6080). Losing a race moves the cursor past that track and
-            # looks for the next one instead.
-            for _ in range(self._MAX_CLAIM_RACES):
                 unfingerprinted = self._find_after_cursor(self._UNFINGERPRINTED, find)
-
                 if not unfingerprinted:
                     return None
 
-                # Save track ID and filepath BEFORE creating placeholder (minimize transaction time)
                 track_id = int(unfingerprinted[0])
                 filepath = unfingerprinted[1]
-
-                # Try to "claim" this track by creating a placeholder fingerprint.
-                # Minimal initialization — only required fields set, rest will be
-                # overwritten during upsert.
                 try:
-                    # Every dimension zeroed (overwritten by the upsert), LUFS marked.
                     zeroed = dict.fromkeys(DIMENSION_NAMES, 0.0)
                     zeroed['lufs'] = PLACEHOLDER_LUFS_SENTINEL
                     placeholder = TrackFingerprint(
@@ -161,24 +155,20 @@ class FingerprintSchedulerRepository(BaseRepository):
                     session.add(placeholder)
                     session.commit()
                     session.expunge_all()  # Clear session immediately after commit
-                    self._advance_cursor(self._UNFINGERPRINTED, track_id)
-
-                    # Create a simple Track object with just the essential fields
-                    # (avoid keeping session references that slow down claiming)
-                    claimed_track = Track()
-                    claimed_track.id = track_id
-                    claimed_track.filepath = filepath
-
-                    debug(f"Track {track_id} claimed by worker")
-                    return claimed_track
-
                 except IntegrityError:
                     # Another worker already claimed this track (UNIQUE constraint):
-                    # step past it and try the next one.
-                    session.rollback()
+                    # step past it and try the next one; exiting the scope rolls back.
                     debug(f"Track {track_id} already claimed by another worker")
                     self._advance_cursor(self._UNFINGERPRINTED, track_id)
-            return None
+                    continue
+
+                self._advance_cursor(self._UNFINGERPRINTED, track_id)
+                claimed_track = Track()
+                claimed_track.id = track_id
+                claimed_track.filepath = filepath
+                debug(f"Track {track_id} claimed by worker")
+                return claimed_track
+        return None
 
     def claim_next_outdated_fingerprint(self, current_version: int) -> Track | None:
         """Atomically claim the next fingerprint whose algorithm version is stale.
@@ -285,10 +275,6 @@ class FingerprintSchedulerRepository(BaseRepository):
             True if a claim was released, False if there was none.
         """
         with self._session_scope() as session:
-            try:
-                deleted, reset = release_claims(session, track_id)
-                session.commit()
-            except Exception:
-                session.rollback()
-                raise
+            deleted, reset = release_claims(session, track_id)
+            session.commit()
         return bool(deleted or reset)

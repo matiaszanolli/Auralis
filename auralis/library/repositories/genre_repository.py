@@ -123,7 +123,6 @@ class GenreRepository(BaseRepository):
                 session.expunge(genre)
                 return genre
             except Exception as e:
-                session.rollback()
                 logger.error(f"Failed to create genre: {e}")
                 raise
 
@@ -160,7 +159,6 @@ class GenreRepository(BaseRepository):
                 session.expunge(genre)
                 return genre
             except Exception as e:
-                session.rollback()
                 logger.error(f"Failed to update genre {genre_id}: {e}")
                 raise
 
@@ -189,7 +187,6 @@ class GenreRepository(BaseRepository):
                 session.commit()
                 return True
             except Exception as e:
-                session.rollback()
                 logger.error(f"Failed to delete genre {genre_id}: {e}")
                 raise
 

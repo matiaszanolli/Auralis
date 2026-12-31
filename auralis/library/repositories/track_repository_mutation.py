@@ -231,7 +231,6 @@ class TrackRepositoryMutationMixin(BaseRepository):
                 debug(f"Updated track metadata: {track.title}")
                 return track
             except Exception as e:
-                session.rollback()
                 error(f"Failed to update track metadata {track_id}: {e}")
                 raise
 
@@ -274,6 +273,5 @@ class TrackRepositoryMutationMixin(BaseRepository):
                 debug(f"Batch-updated metadata for {len(successful)} track(s)")
                 return successful
             except Exception as e:
-                session.rollback()
                 error(f"Failed to batch-update track metadata: {e}")
                 raise

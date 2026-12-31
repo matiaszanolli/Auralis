@@ -73,22 +73,18 @@ class FingerprintStatsRepository(BaseRepository):
             Exception: If cleanup fails
         """
         with self._session_scope() as session:
-            try:
-                # Same release the worker applies to one track after a failed
-                # extraction (#5308), so the two cannot disagree on what a
-                # claim sentinel is.
-                deleted_count, reset_count = release_claims(session)
+            # Same release the worker applies to one track after a failed
+            # extraction (#5308), so the two cannot disagree on what a
+            # claim sentinel is.
+            deleted_count, reset_count = release_claims(session)
 
-                total = deleted_count + reset_count
-                if total == 0:
-                    return 0
+            total = deleted_count + reset_count
+            if total == 0:
+                return 0
 
-                session.commit()
-                if deleted_count:
-                    info(f"Cleaned up {deleted_count} incomplete new-track fingerprint placeholder(s)")
-                if reset_count:
-                    info(f"Reset {reset_count} stale outdated-fingerprint claim(s) (version=0 → 1)")
-                return total
-            except Exception:
-                session.rollback()
-                raise
+            session.commit()
+            if deleted_count:
+                info(f"Cleaned up {deleted_count} incomplete new-track fingerprint placeholder(s)")
+            if reset_count:
+                info(f"Reset {reset_count} stale outdated-fingerprint claim(s) (version=0 → 1)")
+            return total

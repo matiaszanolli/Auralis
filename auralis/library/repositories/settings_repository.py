@@ -168,24 +168,20 @@ class SettingsRepository(BaseRepository):
     def add_scan_folder(self, folder: str) -> UserSettings:
         """Add a new folder to scan list (atomic read-modify-write, #3339, #4956)."""
         with self._settings_lock, self._session_scope() as session:
-            try:
-                settings = session.execute(select(UserSettings)).scalars().first()
-                if not settings:
-                    settings = UserSettings()
-                    session.add(settings)
+            settings = session.execute(select(UserSettings)).scalars().first()
+            if not settings:
+                settings = UserSettings()
+                session.add(settings)
 
-                folders = self._scan_folder_list(settings)
-                if folder not in folders:
-                    folders.append(folder)
-                    settings.scan_folders = json.dumps(folders)
+            folders = self._scan_folder_list(settings)
+            if folder not in folders:
+                folders.append(folder)
+                settings.scan_folders = json.dumps(folders)
 
-                session.commit()
-                session.refresh(settings)
-                session.expunge(settings)
-                return settings
-            except Exception:
-                session.rollback()
-                raise
+            session.commit()
+            session.refresh(settings)
+            session.expunge(settings)
+            return settings
 
     @staticmethod
     def _find_scan_folder(folders: list[str], folder: str) -> str | None:
@@ -211,22 +207,18 @@ class SettingsRepository(BaseRepository):
         only what was really configured (#5941).
         """
         with self._settings_lock, self._session_scope() as session:
-            try:
-                settings = session.execute(select(UserSettings)).scalars().first()
-                if not settings:
-                    settings = UserSettings()
-                    session.add(settings)
+            settings = session.execute(select(UserSettings)).scalars().first()
+            if not settings:
+                settings = UserSettings()
+                session.add(settings)
 
-                folders = self._scan_folder_list(settings)
-                removed = self._find_scan_folder(folders, folder)
-                if removed is not None:
-                    folders.remove(removed)
-                    settings.scan_folders = json.dumps(folders)
+            folders = self._scan_folder_list(settings)
+            removed = self._find_scan_folder(folders, folder)
+            if removed is not None:
+                folders.remove(removed)
+                settings.scan_folders = json.dumps(folders)
 
-                session.commit()
-                session.refresh(settings)
-                session.expunge(settings)
-                return settings, removed
-            except Exception:
-                session.rollback()
-                raise
+            session.commit()
+            session.refresh(settings)
+            session.expunge(settings)
+            return settings, removed

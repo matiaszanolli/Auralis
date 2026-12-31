@@ -116,13 +116,11 @@ class PlaylistMembershipMixin(BaseRepository):
                 landed = session.scalar(lookup)
                 if landed is None:
                     error(f"Insert failed for track {track_id} in playlist {playlist_id}")
-                    session.rollback()
                     return False
                 session.commit()
                 debug(f"Added track {track_id} to playlist {playlist_id} at position {landed}")
                 return True
             except IntegrityError as exc:
-                session.rollback()
                 error(f"Unexpected IntegrityError adding track to playlist: {exc}")
                 return True
 
