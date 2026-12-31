@@ -156,10 +156,9 @@ def claim_chunk_cache(chunk_dir: Path, owner_marker: Path) -> bool:
     start. Only the concurrent-instance case, which is the actual defect here,
     takes the new path.
 
-    Returns True when the caller should wipe. Always (re)claims the marker so
-    the *next* start sees this process as the owner.
+    Return True when the caller may wipe. Preserve a live owner's claim so
+    later starts still see it after this process exits (#6841).
     """
-    may_wipe = True
     # Only this user's own regular file counts (#6514): a marker another account pre-created, or a
     # symlink, is ignored rather than trusted to suppress the wipe.
     recorded = read_owned_marker(owner_marker) or ""
@@ -167,7 +166,7 @@ def claim_chunk_cache(chunk_dir: Path, owner_marker: Path) -> bool:
         other_pid = int(recorded)
         if other_pid != os.getpid() and pid_is_alive(other_pid):
             logger.info(f"🔒 Chunk cache is claimed by live PID {other_pid}; leaving {chunk_dir.name} alone (#4713)")
-            may_wipe = False
+            return False
 
     try:
         owner_marker.parent.mkdir(parents=True, exist_ok=True)
@@ -175,7 +174,7 @@ def claim_chunk_cache(chunk_dir: Path, owner_marker: Path) -> bool:
     except OSError as e:
         logger.debug(f"Could not claim chunk-cache owner marker: {e}")
 
-    return may_wipe
+    return True
 
 
 def reclaim_stale_temp_entries(dir_path: Path, max_age_hours: float) -> int:

@@ -294,6 +294,10 @@ class TestChunkCacheOwnership:
         marker.write_text(str(foreign))
 
         assert claim_chunk_cache(chunk_dir, marker) is False
+        assert marker.read_text() == str(foreign)
+        # A subsequent start still sees the original owner (#6841).
+        assert claim_chunk_cache(chunk_dir, marker) is False
+        assert marker.read_text() == str(foreign)
 
     def test_our_own_stale_marker_does_not_block_us(self, tmp_path):
         """A restart of the same PID (or a re-run in-process) must still wipe."""
