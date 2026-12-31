@@ -106,7 +106,7 @@ class MetadataExtractor:
                     # not just skipping the one inapplicable key.
                     continue
 
-                values = self._raw_values(value)
+                values = self._raw_values(value, field)
                 if field in MULTI_VALUED_FIELDS:
                     # Repeated ARTIST/GENRE (Vorbis), a multi-valued ID3 frame or an MP4 list: keep every
                     # value. A single one stays a string, so single-valued files read exactly as before.
@@ -123,9 +123,18 @@ class MetadataExtractor:
         return metadata
 
     @staticmethod
-    def _raw_values(value: Any) -> list[Any]:
+    def _raw_values(value: Any, field: str | None = None) -> list[Any]:
         """Every value a tag holds: a list as is, an ID3 TextFrame's ``text`` list (``str()`` of a
-        multi-valued frame is mutagen's NUL-joined text, #6133), otherwise the value itself."""
+        multi-valued frame is mutagen's NUL-joined text, #6133), otherwise the value itself.
+
+        Genre uses mutagen's ``TCON.genres`` resolver so ID3v1 numeric references
+        like ``(17)``, ``(17)Rock`` and ``17`` become ``Rock`` instead of becoming
+        genre rows (#6395). Existing bad rows are corrected by the next rescan.
+        """
+        if field == 'genre':
+            genres = getattr(value, 'genres', None)
+            if isinstance(genres, list):
+                return genres
         if isinstance(value, list):
             return value
         frame_text = getattr(value, 'text', None)
