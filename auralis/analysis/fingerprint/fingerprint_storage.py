@@ -228,7 +228,7 @@ class FingerprintStorage:
 
             return (fingerprint, targets or {})
 
-        except (json.JSONDecodeError, OSError, KeyError):
+        except (ValueError, OSError, AttributeError, TypeError):
             # Corrupted or invalid cache file
             return None
 
