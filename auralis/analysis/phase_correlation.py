@@ -11,7 +11,7 @@ import numpy as np
 from scipy import signal
 
 from ..dsp.utils.spectral import ANALYSIS_WINDOW_S, frames_for_seconds
-from .fingerprint.metrics import MetricUtils, SafeOperations
+from .fingerprint.metrics import MetricUtils
 from auralis.dsp.constants import DEFAULT_SAMPLE_RATE
 from auralis.dsp.basic import rms
 
@@ -241,17 +241,10 @@ class PhaseCorrelationAnalyzer:
         # ANALYSIS_WINDOW_S with the onset analysis and ML extractor).
         nperseg = frames_for_seconds(self.sample_rate, ANALYSIS_WINDOW_S)
 
-        # Use welch method for frequency domain analysis
-        f, left_psd = signal.welch(left, self.sample_rate, nperseg=nperseg)
-        f, right_psd = signal.welch(right, self.sample_rate, nperseg=nperseg)
-
-        # Calculate cross-power spectral density
-        f, cross_psd = signal.csd(left, right, self.sample_rate, nperseg=nperseg)
-
-        # Calculate coherence with safe division
-        numerator = np.abs(cross_psd)**2
-        denominator = left_psd * right_psd
-        coherence = SafeOperations.safe_divide(numerator, denominator, fallback=0.0)
+        # scipy.signal.coherence normalizes by each bin's PSDs itself, so a
+        # normal-level signal does not fall below the amplitude epsilon and
+        # read as zero coherence (#6389).
+        f, coherence = signal.coherence(left, right, self.sample_rate, nperseg=nperseg)
 
         # Average coherence in frequency bands
         freq_bands = [
