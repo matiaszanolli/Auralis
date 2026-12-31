@@ -48,6 +48,7 @@ interface RawSimilarTrack {
   rank: number | null;
   title: string | null;
   artist: string | null;
+  artists: string[];
   album: string | null;
 }
 
@@ -67,6 +68,8 @@ export interface SimilarTrack {
   title?: string;
   /** Track artist (if includeDetails=true) */
   artist?: string;
+  /** Track artists (if includeDetails=true) */
+  artists?: string[];
   /** Track album (if includeDetails=true) */
   album?: string;
 }
@@ -216,6 +219,7 @@ export function useSimilarTracks(): UseSimilarTracksReturn {
           rank: item.rank ?? undefined,
           title: item.title ?? undefined,
           artist: item.artist ?? undefined,
+          artists: item.artists ?? [],
           album: item.album ?? undefined,
         }));
 

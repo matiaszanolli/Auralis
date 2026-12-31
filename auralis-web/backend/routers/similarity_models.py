@@ -39,6 +39,7 @@ class SimilarTrack(BaseModel):
     # Optional track details
     title: str | None = None
     artist: str | None = None
+    artists: list[str] = Field(default_factory=list)
     album: str | None = None
 
 

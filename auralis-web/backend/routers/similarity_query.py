@@ -113,7 +113,8 @@ async def get_similar_tracks(
             t = tracks_map.get(r.track_id)
             if t:
                 r.title = t.title
-                r.artist = t.artists[0].name if t.artists else None
+                r.artists = [artist.name for artist in t.artists]
+                r.artist = ", ".join(r.artists) or None
                 r.album = t.album.title if t.album else None
 
     return results
