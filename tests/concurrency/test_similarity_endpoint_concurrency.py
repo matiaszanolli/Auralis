@@ -60,19 +60,16 @@ class TestConcurrentSimilarTracksRequests:
 
     @pytest.mark.asyncio
     async def test_ten_concurrent_requests_all_complete_in_parallel(self):
-        """10 concurrent find_similar calls run in parallel, not serialized.
-
-        Each mocked find_similar sleeps inside the real thread pool (via
-        asyncio.to_thread). If the endpoint ever reverted to a sync call on
-        the event loop, or a shared lock, wall time would approach
-        n_requests * call_latency. True concurrency keeps it close to a
-        single call's latency.
-        """
-        call_latency = 0.2
+        """Prove overlap directly, independent of CI scheduling latency."""
         n_requests = 10
+        # Even on one CPU the default executor has five workers. Require two
+        # groups of five to rendezvous. Serialized calls break the barrier.
+        overlap = threading.Barrier(5, timeout=10)
+        loop_thread = threading.get_ident()
 
         def slow_find_similar(track_id, n=10):
-            time.sleep(call_latency)
+            assert threading.get_ident() != loop_thread
+            overlap.wait()
             return [SimilarityResult(track_id=track_id + 1, distance=0.1, similarity_score=0.9)]
 
         similarity = Mock()
@@ -82,12 +79,10 @@ class TestConcurrentSimilarTracksRequests:
         router = _make_router(similarity, _mock_repos(), graph_builder=None)
         handler = _get_handler(router, "/api/similarity/tracks/{track_id}/similar")
 
-        start = time.monotonic()
         results = await asyncio.gather(*[
             handler(track_id=1, limit=10, use_graph=False, include_details=False)
             for _ in range(n_requests)
         ])
-        elapsed = time.monotonic() - start
 
         assert len(results) == n_requests
         for result in results:
@@ -95,13 +90,6 @@ class TestConcurrentSimilarTracksRequests:
             assert result[0].track_id == 2
 
         assert similarity.find_similar.call_count == n_requests
-        # Generous margin (3x a single call) — still far below the ~2s a
-        # serialized implementation would take.
-        assert elapsed < call_latency * 3, (
-            f"{n_requests} concurrent requests took {elapsed:.2f}s — expected "
-            f"close to {call_latency:.2f}s if truly parallel, not "
-            f"{call_latency * n_requests:.2f}s (serialized)"
-        )
 
     @pytest.mark.asyncio
     async def test_concurrent_requests_no_deadlock_under_error(self):

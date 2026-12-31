@@ -229,7 +229,8 @@ class TestFailedConversion:
 
 
 class TestNormalStreamSharesTheRegistry:
-    def test_normal_stream_holds_and_releases_through_the_registry(self):
+    @pytest.mark.asyncio
+    async def test_normal_stream_holds_and_releases_through_the_registry(self):
         """SIBLING: stream_normal.py used its own per-stream convert_to_temp_wav."""
         import inspect
 
@@ -237,7 +238,11 @@ class TestNormalStreamSharesTheRegistry:
 
         source = inspect.getsource(stream_normal.stream_normal_audio)
         assert "acquire_conversion(" in source and "converted_wavs" in source
-        assert "converted_wavs.release" in source
+        assert "_cleanup(conversion_key," in source
+        key = object()
+        with patch.object(stream_normal.converted_wavs, "release") as release:
+            await stream_normal._cleanup(key, None)
+            release.assert_called_once_with(key)
         assert "convert_to_temp_wav" not in source
 
 

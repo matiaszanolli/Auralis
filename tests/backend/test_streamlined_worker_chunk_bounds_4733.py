@@ -181,10 +181,10 @@ async def test_normal_then_seek_then_delivery(monkeypatch):
     await cache.update_position(7, 0, "none", 1.0, 180)
     await worker._process_priorities()
     worker.library_database.tracks.get_by_id.assert_not_called()
-    await cache.update_position(7, 90, "adaptive", 1.0, 180)
+    owner = await cache.update_position(7, 90, "adaptive", 1.0, 180)
     await worker._process_priorities()
     assert worker._ensure_tier1_chunk.await_args.args[2] == 9
-    pump = chunks._EnhancedFlavour(Mock(), Mock(), track_id=7, processor=Mock(), start_chunk_idx=8,
+    pump = chunks._EnhancedFlavour(Mock(), Mock(), track_id=7, processor=Mock(), start_chunk_idx=8, cache_owner=owner,
                                   seek_offset=5, effective_position=90, error_code="", label="", on_progress=None)
     await pump.on_delivered(9)
     await worker._process_priorities()
