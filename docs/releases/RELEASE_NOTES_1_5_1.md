@@ -42,12 +42,15 @@ required. Install FFmpeg for compressed formats such as MP3 and AAC.
 signing and notarization are unavailable. Windows may warn about an unknown
 publisher and Gatekeeper may block launch. The checksum file can detect a
 damaged download but cannot independently establish publisher identity.
-No trusted checksum-signing fingerprint has been published.
+`SHA256SUMS.txt` is unsigned. All five downloads matched their SHA-256 entries.
 
-Linux startup and backend readiness were checked on local builds. The complete
-installed-platform, upgrade, uninstall and repeated playback tests have not
-been completed for these release artifacts. Windows and macOS installers have
-not been tested on target machines for this release. Use the release page for
+The extracted Linux AppImage and Debian app launched under Xvfb. All three
+Linux packages, including the Flatpak backend in its runtime, reported version
+1.5.1, passed readiness checks and served the bundled frontend.
+
+Testing of installed apps, upgrades, uninstalls and repeated playback remains
+incomplete. The Windows and macOS packages have not been run on their target
+platforms for this release. Use the release page for
 manual downloads. Automatic update manifests are not included.
 
 See the [README](../../README.md), [changelog](CHANGELOG.md),

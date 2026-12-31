@@ -23,11 +23,11 @@ Install FFmpeg for formats such as MP3 and AAC.
 
 | Platform | Package | Getting started |
 |---|---|---|
-| Linux x86-64 | AppImage | Run `chmod +x Auralis-1.5.1.AppImage`, then `./Auralis-1.5.1.AppImage`. |
-| Linux x86-64 | Debian package | Run `sudo apt install ./auralis-desktop_1.5.1_amd64.deb`. |
-| Linux x86-64 | Flatpak | Run `flatpak install --user ./Auralis-1.5.1-x86_64.flatpak`. |
-| Windows x64 | EXE | Open the installer. Windows may warn about an unknown publisher. |
-| macOS 13+ on Apple Silicon | DMG | Drag Auralis to Applications. Gatekeeper may block launch. |
+| Linux x86-64 | [AppImage](https://github.com/matiaszanolli/Auralis/releases/download/v1.5.1/Auralis-1.5.1.AppImage) | Run `chmod +x Auralis-1.5.1.AppImage`, then `./Auralis-1.5.1.AppImage`. |
+| Linux x86-64 | [Debian package](https://github.com/matiaszanolli/Auralis/releases/download/v1.5.1/auralis-desktop_1.5.1_amd64.deb) | Run `sudo apt install ./auralis-desktop_1.5.1_amd64.deb`. |
+| Linux x86-64 | [Flatpak](https://github.com/matiaszanolli/Auralis/releases/download/v1.5.1/Auralis-1.5.1-x86_64.flatpak) | Run `flatpak install --user ./Auralis-1.5.1-x86_64.flatpak`. |
+| Windows x64 | [EXE](https://github.com/matiaszanolli/Auralis/releases/download/v1.5.1/Auralis-Setup-1.5.1.exe) | Open the installer. Windows may warn about an unknown publisher. |
+| macOS 13+ on Apple Silicon | [DMG](https://github.com/matiaszanolli/Auralis/releases/download/v1.5.1/Auralis-1.5.1-arm64.dmg) | Drag Auralis to Applications. Gatekeeper may block launch. |
 
 > **Unsigned release.** Windows builds lack Authenticode signing. The macOS app
 > lacks Developer ID signing and notarization. The installers have not completed
@@ -36,12 +36,12 @@ Install FFmpeg for formats such as MP3 and AAC.
 
 ### Verify a download
 
-Download `SHA256SUMS.txt` from the same release and compare the entry for your file.
+Download [`SHA256SUMS.txt`](https://github.com/matiaszanolli/Auralis/releases/download/v1.5.1/SHA256SUMS.txt) from the same release and compare the entry for your file.
 On Linux, run `sha256sum -c SHA256SUMS.txt --ignore-missing` in your download folder.
 On macOS, use `shasum -a 256` with the DMG filename. On Windows, use
 `Get-FileHash -Algorithm SHA256` with the installer filename in PowerShell.
 A matching checksum detects a damaged download. It cannot independently prove
-who published the file. No trusted signing-key fingerprint is published for this release.
+who published the file. The checksum manifest for v1.5.1 is unsigned.
 
 ## First listen
 

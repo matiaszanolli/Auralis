@@ -11,6 +11,29 @@ returned HTTP 200 from `/api/ready` and served the expected frontend. The local
 Flatpak backend also passed those checks in the 25.08 runtime. This evidence
 covers local builds, not installation of the final CI artifacts.
 
+## Release verification, 2026-12-31 UTC
+
+[Tag v1.5.1](https://github.com/matiaszanolli/Auralis/tree/v1.5.1) points to
+`e5a4c4057`. The [release workflow](https://github.com/matiaszanolli/Auralis/actions/runs/52870774605)
+built all five packages. Each downloaded draft asset matched the unsigned
+`SHA256SUMS.txt` manifest.
+
+- The extracted AppImage and Debian payload launched under Xvfb with separate
+  fresh profiles. The Flatpak backend ran in the 25.08 runtime. All three
+  returned ready, reported 1.5.1 and served the packaged frontend.
+- The Windows installer contains x64 app and backend executables. The DMG
+  contains an ARM64 app with version 1.5.1 and minimum system version 13.0.
+  These were file inspections. Windows and macOS launches remain untested.
+- Installed-app, upgrade, uninstall and repeated playback checks remain incomplete.
+
+```text
+440b8beabc7b17a3c23f520357bd5bf2038d9155940f19a55be5b44549dd5d88  Auralis-1.5.1.AppImage
+20851e961e0472e8574eaca550d7a47ebbdc76352ee833a06d9ef33dd60443b2  auralis-desktop_1.5.1_amd64.deb
+5662ff63a3da89d35a1b550bd6f64962d3eb9e8044d520c8382138e04ed1af03  Auralis-1.5.1-x86_64.flatpak
+069155f9c89fb4fdd49ed5de4f145fed7473d1c43c8cf3d8bca8aae3449e2b1c  Auralis-Setup-1.5.1.exe
+9442f2e4ee7908a48962d0f176b2acc8a89623e09227fb790fb224b71338df3f  Auralis-1.5.1-arm64.dmg
+```
+
 ## Preparation
 
 - [x] Canonical version advanced to `1.5.1`.
@@ -175,19 +198,19 @@ installed artifacts on their target systems.
 - [ ] Windows installer installs, launches, upgrades/uninstalls, and passes the smoke.
 - [ ] macOS Apple Silicon DMG passes the full working-state smoke. State the Gatekeeper
   limitation until the app bundle has a Developer ID signature and notarization.
-- [ ] The macOS app's `Contents/Info.plist` carries `LSMinimumSystemVersion` 13.0 or higher
+- [x] The macOS app's `Contents/Info.plist` carries `LSMinimumSystemVersion` 13.0 or higher
   (`build.mac.minimumSystemVersion`; Electron 44 dropped macOS 12), and the README, user guide,
   and release notes state the same floor.
 - [x] Signing status is stated for each platform. Authenticode, Developer ID, and notarization
   are not configured (#4905), and `verifyUpdateCodeSignature`, `hardenedRuntime`, and
   `gatekeeperAssess` stay disabled in `desktop/package.json` until they are.
-- [ ] SHA-256 checksums are generated and verified for every published artifact. The workflow
+- [x] SHA-256 checksums are generated and verified for every published artifact. The workflow
   signs `SHA256SUMS.txt` with GPG only when `RELEASE_GPG_PRIVATE_KEY` is configured; either
   publish the key fingerprint (README, Release Verification) or state that the checksums are
   unsigned.
-- [ ] Version displayed by `/api/version`, Electron metadata, filenames, and release title is
+- [x] Version displayed by `/api/version`, Electron metadata, filenames, and release title is
   exactly `1.5.1`.
-- [ ] Known limitations in the final GitHub release match the tested artifacts.
+- [x] Known limitations in the final GitHub release match the tested artifacts.
 
 ## Tag and publish
 
@@ -208,8 +231,8 @@ Review and smoke-test the attached artifacts before publishing the draft.
 
 ## Post-release
 
-- [ ] Publish only the tested draft.
+- [x] Publish only the tested draft.
 - [x] Update the README download table from v1.2.0-beta.2 to v1.5.1.
-- [ ] Mark the changelog entry with the actual release date.
-- [ ] Record checksums and platform test results.
+- [x] Mark the changelog entry with the actual release date.
+- [x] Record checksums and platform test results.
 - [x] Open the next `[Unreleased]` changelog section.

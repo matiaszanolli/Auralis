@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.5.1]
+## [1.5.1] - 2026-12-31
 
 Database schema 16 → 35 and fingerprint algorithm 4 → 19 relative to the 1.5.0 source milestone.
 An existing library migrates on first start (a pre-migration backup is kept) and its stored
